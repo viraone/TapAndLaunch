@@ -28,7 +28,7 @@ export async function POST(request: Request, context: { params: Promise<{ appSlu
   if (!config) return Response.json({ error: "This app has no voice chat" }, { status: 404 });
 
   if (!allowSearch(`voice:${clientAddress(request)}`, Date.now(), 12)) {
-    return Response.json({ error: "Too many turns. Wait a minute and try again." }, { status: 429 });
+    return Response.json({ error: "Too many turns. Wait a minute and try again.\nເວົ້າຫຼາຍເທື່ອເກີນໄປ, ລໍຖ້າໜຶ່ງນາທີແລ້ວລອງໃໝ່." }, { status: 429 });
   }
   const speech = speechConfig();
   const apiKey = process.env.DEEPSEEK_API_KEY;
@@ -50,6 +50,6 @@ export async function POST(request: Request, context: { params: Promise<{ appSlu
     return Response.json({ heard, reply, audio: Buffer.from(spoken).toString("base64") });
   } catch (error) {
     console.error("voice turn failed", error);
-    return Response.json({ error: "The voice service didn't answer. Try again." }, { status: 502 });
+    return Response.json({ error: "The voice service didn't answer. Try again.\nບໍລິການສຽງບໍ່ຕອບ, ລອງໃໝ່ອີກຄັ້ງ." }, { status: 502 });
   }
 }

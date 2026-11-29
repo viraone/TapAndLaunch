@@ -72,6 +72,10 @@ describe("voiceSystemPrompt", () => {
   it("adds the owner's description when there is one", () => {
     expect(voiceSystemPrompt(" A noodle shop in Seattle ")).toContain("what you help with: A noodle shop in Seattle");
   });
+  it("tells the model it can see the earlier turns", () => {
+    expect(voiceSystemPrompt()).toContain("earlier turns of this talk");
+    expect(voiceSystemPrompt("Helps with cooking")).toContain("earlier turns of this talk");
+  });
 });
 
 describe("parseHistory", () => {
