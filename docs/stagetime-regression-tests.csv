@@ -418,8 +418,8 @@ PLT-BLD-004,TL-006,TapAndLaunch platform,Builder & dashboard,Emulator / simulato
 TMR-SET-001,,Timer tab (hosts),Set length,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Timer tab shows the Who box and set length,UI,P1,"- You are signed in on your phone with a host account (ask Viradeth for one).
 - No set lengths have been changed tonight.",1. Go to https://stagetimepnw.tapandlaunch.com and tap Timer in the bottom bar.,"A ""Lineup board"" link is at the top.
 The ""Who"" box reads ""Everyone"".
-Under ""Set length"" is a number with ""min"", a minus and a plus button, and the line ""From the sheet"".
-A blue hint reads ""Tap – or + to change, then tap Set"".",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,"Seen 2026-11-29: ""Everyone"" shows the number of the first comic after the host, even when most comics have a different one.",Y
+Under ""Set length"" is a number with ""min"", a minus and a plus button. The line under it reads ""From the sheet"" when every comic has the same length, or ""Most are N min on the sheet, some differ"" when they do not.
+A blue hint reads ""Tap – or + to change, then tap Set"".",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,Fixed in 5743f72 (shows the most common length). Not yet live when written; run after it is pushed.,Y
 TMR-SET-002,,Timer tab (hosts),Set length,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Change the set length for everyone,Functional,P1,"- You are signed in on your phone with a host account (ask Viradeth for one).
 - It is NOT a show night. What you do here changes what every phone and the TV show. Put things back when you finish.","1. Go to https://stagetimepnw.tapandlaunch.com and tap Timer in the bottom bar.
 2. Tap + once.
@@ -434,21 +434,21 @@ TMR-SET-003,,Timer tab (hosts),Set length,Mobile browser,Pass 1.0 · Mobile,Mobi
 4. Tap + once.
 5. Tap ""Set <name> to N min"".","After step 2: a list shows ""Everyone"" and every comic with their minutes. The hosts' own row is not in the list.
 After step 3: the list closes and the box shows that comic's name.
-After step 5: a card reads ""Set <name> to N min"", and the line under the number reads ""Just <name> · everyone else N min"".
+After step 5: a card reads ""Set <name> to N min"", and the line under the number reads ""Just <name> · everyone else N min"" (or ""· most others N min"" when the sheet's lengths differ).
 Only that comic's row changes on Home.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
 TMR-SET-004,,Timer tab (hosts),Set length,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Put one comic back to the same as everyone,Functional,P2,"- You are signed in on your phone with a host account (ask Viradeth for one).
 - It is NOT a show night. What you do here changes what every phone and the TV show. Put things back when you finish.
 - One comic has their own length (do TMR-SET-003 first).","1. Go to https://stagetimepnw.tapandlaunch.com and tap Timer in the bottom bar.
 2. Pick that comic in the ""Who"" box.
 3. Tap ""Put <name> back to N min"".","A card reads ""<name> is back to the same as everyone"".
-The line under the number reads ""Same as everyone"" and the ""Put … back"" button is gone.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+The line under the number reads ""Same as everyone"" (or ""From the sheet"" when the sheet's lengths differ) and the ""Put … back"" button is gone.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
 TMR-SET-005,,Timer tab (hosts),Set length,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Set length cannot go below 1 or above 60,Functional / Negative,P3,- You are signed in on your phone with a host account (ask Viradeth for one).,"1. Go to https://stagetimepnw.tapandlaunch.com and tap Timer in the bottom bar.
 2. Tap minus until it stops.
 3. Tap plus until it stops. Do not tap Set.","The number stops at 1 and the minus button turns grey.
-The number stops at 60 and the plus button turns grey.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+The number stops at 60 and the plus button turns grey.","Stopped at 1 and at 60, with that button dim. Nothing was saved: after leaving the tab the number was back.",Pass (assistant run; confirm on iPhone),Mac / Chrome (wide window),Production: stagetimepnw.tapandlaunch.com,Claude,Nov 30,ed8018e,,Y
 TMR-SET-006,,Timer tab (hosts),Set length,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Picked comic is remembered after leaving the tab,Functional,P3,- You are signed in on your phone with a host account (ask Viradeth for one).,"1. Go to https://stagetimepnw.tapandlaunch.com and tap Timer in the bottom bar.
 2. Pick one comic in the ""Who"" box.
-3. Tap Home, then tap Timer.","The ""Who"" box still shows the comic you picked.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+3. Tap Home, then tap Timer.","The ""Who"" box still shows the comic you picked.",The picked comic was still in the Who box after Home and back. Put back to Everyone afterwards.,Pass (assistant run; confirm on iPhone),Mac / Chrome (wide window),Production: stagetimepnw.tapandlaunch.com,Claude,Nov 30,ed8018e,,Y
 TMR-SET-007,,Timer tab (hosts),Set length,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Save failure shows an error,Functional / Negative,P2,"- You are signed in on your phone with a host account (ask Viradeth for one).
 - You can turn on Airplane Mode.","1. Go to https://stagetimepnw.tapandlaunch.com and tap Timer in the bottom bar.
 2. Turn on Airplane Mode.
@@ -458,7 +458,7 @@ TMR-RST-001,,Timer tab (hosts),Restart the show,Mobile browser,Pass 1.0 · Mobil
 2. Tap ""Restart the show"" once.
 3. Wait 5 seconds without tapping.","Before step 2 the button reads ""Restart the show"" and ""Tap twice to start over"".
 After step 2 it reads ""Tap again to restart"" and ""Clears the timer and checks"".
-After step 3 it reads ""Restart the show"" again. Nothing was restarted.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+After step 3 it reads ""Restart the show"" again. Nothing was restarted.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,Left for a person: a second tap would restart the show.,Y
 TMR-RST-002,,Timer tab (hosts),Restart the show,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Second tap restarts the show,Functional,P1,"- You are signed in as a host who is a show admin.
 - It is NOT a show night. What you do here changes what every phone and the TV show. Put things back when you finish.
 - At least one comic has been started and stopped.","1. Go to https://stagetimepnw.tapandlaunch.com and tap Timer in the bottom bar.
@@ -469,7 +469,7 @@ TMR-RST-003,,Timer tab (hosts),Restart the show,Mobile browser,Pass 1.0 · Mobil
 SHW-BAR-001,,Show clock & lineup rows,Host clock bar,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Home before the show starts (host),UI,P1,"- You are signed in on your phone with a host account (ask Viradeth for one).
 - The show clock has not been started (if it has, use Timer tab > Restart the show).",1. Go to https://stagetimepnw.tapandlaunch.com and tap Home in the bottom bar.,"The first row has a ""HOSTS"" tag. The next row has an ""ON DECK"" tag with a yellow outline.
 Later rows show ""Est."" above their times.
-A bar above the bottom tabs shows the hosts' set length, a dim STOP button and a lit START button.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+A bar above the bottom tabs shows the hosts' set length, a dim STOP button and a lit START button.","HOSTS and ON DECK tags, ""Est."" on later rows, bar at 5:00 with STOP dim and START lit.",Pass (assistant run; confirm on iPhone),Mac / Chrome (wide window),Production: stagetimepnw.tapandlaunch.com,Claude,Nov 30,ed8018e,,Y
 SHW-BAR-002,,Show clock & lineup rows,Host clock bar,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,First START times the hosts' own set,Functional,P1,"- You are signed in on your phone with a host account (ask Viradeth for one).
 - It is NOT a show night. What you do here changes what every phone and the TV show. Put things back when you finish.
 - The show clock has not been started (if it has, use Timer tab > Restart the show).","1. Go to https://stagetimepnw.tapandlaunch.com and tap Home in the bottom bar.
@@ -517,7 +517,7 @@ SHW-SYN-001,,Show clock & lineup rows,Sync,Mobile browser,Pass 1.0 · Mobile,Mob
 - A second phone and a screen showing the TV page are next to you.","1. Go to https://stagetimepnw.tapandlaunch.com and tap Home in the bottom bar.
 2. Tap START.","Within a few seconds the second phone, the TV page and the lineup board show the same person performing, the same time left (within a second or two) and the same person on deck.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
 AIH-SCR-001,,DeepSeek lineup helper (hosts),Screen,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,DeepSeek tab opens with the Lineup helper,UI,P2,- You are signed in on your phone with a host account (ask Viradeth for one).,1. Go to https://stagetimepnw.tapandlaunch.com and tap DeepSeek in the bottom bar.,"The heading reads ""Lineup helper"" with ""Ask about the lineup, or tell me to add, move or remove a comic.""
-The box at the bottom reads ""Ask about the lineup…"" and the send button is dim while the box is empty.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+The box at the bottom reads ""Ask about the lineup…"" and the send button is dim while the box is empty.","Heading, line, box hint and dim send button as expected.",Pass (assistant run; confirm on iPhone),Mac / Chrome (wide window),Production: stagetimepnw.tapandlaunch.com,Claude,Nov 30,ed8018e,,Y
 AIH-CMD-001,,DeepSeek lineup helper (hosts),Sheet edits,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Add a comic,Functional,P1,"- You are signed in on your phone with a host account (ask Viradeth for one).
 - This changes the real sign-up sheet. Use only made-up people, and delete them when you finish.","1. Go to https://stagetimepnw.tapandlaunch.com and tap DeepSeek in the bottom bar.
 2. Type ""add Test Comic below <a name in the lineup>"" and send.
@@ -561,7 +561,7 @@ A question that starts ""Which one:"" and lists the matching names.
 ""<name> is already on the lineup.""
 The lineup does not change.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
 AIH-ERR-002,,DeepSeek lineup helper (hosts),Replies,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Undo is not available yet,Functional / Negative,P3,- You are signed in on your phone with a host account (ask Viradeth for one).,"1. Go to https://stagetimepnw.tapandlaunch.com and tap DeepSeek in the bottom bar.
-2. Type ""undo"" and send.","The reply starts ""I can't undo yet. Tell me the change to reverse"".",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+2. Type ""undo"" and send.","The reply starts ""I can't undo yet. Tell me the change to reverse"".","The reply was ""Sorry, undo isn't available yet."" Undo is correctly refused, but without the hint on how to reverse a change.",Fail,Mac / Chrome (wide window),Production: stagetimepnw.tapandlaunch.com,Claude,Nov 30,ed8018e,"Minor: the model answers in its own words instead of returning the undo command, so the app's fixed reply with the hint is not used.",Y
 AIH-ERR-003,,DeepSeek lineup helper (hosts),Replies,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,No connection keeps what you typed,Functional / Negative,P2,"- You are signed in on your phone with a host account (ask Viradeth for one).
 - You can turn on Airplane Mode.","1. Go to https://stagetimepnw.tapandlaunch.com and tap DeepSeek in the bottom bar.
 2. Type a question.
@@ -569,9 +569,9 @@ AIH-ERR-003,,DeepSeek lineup helper (hosts),Replies,Mobile browser,Pass 1.0 · M
 Your text is back in the box.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
 AIH-ACC-001,,DeepSeek lineup helper (hosts),Access,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Only hosts can use the helper,Functional / Privacy,P1,- You have a comic account that is not a host.,"1. Signed out, go to https://stagetimepnw.tapandlaunch.com/ai
 2. Sign in with the comic account and open the same address.","Signed out: ""Sign in to use the AI"" with a ""Go to Sign-Up"" button.
-Signed in as a comic: ""The AI is for the hosts"". There is no box to type in.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+Signed in as a comic: ""The AI is for the hosts"". There is no box to type in.","Signed out shows ""Sign in to use the AI"" and ""Go to Sign-Up"". The comic account half was not run.",Partly run (assistant),Mac / Claude browser,Local dev: stagetimepnw.localhost:3100,Claude,Nov 30,5743f72,,Y
 HST-CHT-001,,Hosts chat,Hosts chat,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Hosts tab shows the chat and the Comedians switch,UI,P2,- You are signed in on your phone with a host account (ask Viradeth for one).,1. Go to https://stagetimepnw.tapandlaunch.com and tap Hosts in the bottom bar.,"The heading reads ""Hosts"" with two switches, ""Hosts chat"" and ""Comedians"".
-A line reads ""Only <host names> can see this chat."" and the newest message is at the bottom.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+A line reads ""Only <host names> can see this chat."" and the newest message is at the bottom.","Both switches, the ""Only … can see this chat."" line, newest message at the bottom.",Pass (assistant run; confirm on iPhone),Mac / Chrome (wide window),Production: stagetimepnw.tapandlaunch.com,Claude,Nov 30,ed8018e,,Y
 HST-CHT-002,,Hosts chat,Hosts chat,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Send a message to the other hosts,Functional,P1,"- You are signed in on your phone with a host account (ask Viradeth for one).
 - A second host has the same screen open. The message is real, so tell the hosts first.","1. Go to https://stagetimepnw.tapandlaunch.com and tap Hosts in the bottom bar.
 2. Tap the ""Message"" box, type ""Test message"" and tap the send arrow.","Your message appears on the right in a red bubble and the box empties.
@@ -582,14 +582,14 @@ HST-CHT-003,,Hosts chat,Hosts chat,Mobile browser,Pass 1.0 · Mobile,Mobile · i
 HST-CHT-004,,Hosts chat,Hosts chat,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Empty box cannot be sent and Return makes a new line,Functional / Negative,P3,- You are signed in on your phone with a host account (ask Viradeth for one).,"1. Go to https://stagetimepnw.tapandlaunch.com and tap Hosts in the bottom bar.
 2. Look at the send arrow with the box empty.
 3. On a phone, type a word and tap Return.","The send arrow is dim and does nothing.
-Return starts a new line and does not send.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+Return starts a new line and does not send.",The send arrow is disabled with an empty box. The Return key on a phone was not tried.,Partly run (assistant),Mac / Chrome (wide window),Production: stagetimepnw.tapandlaunch.com,Claude,Nov 30,ed8018e,,Y
 HST-CHT-005,,Hosts chat,Hosts chat,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,No connection shows a send error,Functional / Negative,P2,"- You are signed in on your phone with a host account (ask Viradeth for one).
 - You can turn on Airplane Mode.","1. Go to https://stagetimepnw.tapandlaunch.com and tap Hosts in the bottom bar.
 2. Turn on Airplane Mode, type a message and send.","The line ""Your message didn't send. Try again."" appears.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
 HST-COM-001,,Hosts chat,Comedians threads,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Comedians list shows each thread,UI,P2,- You are signed in on your phone with a host account (ask Viradeth for one).,"1. Go to https://stagetimepnw.tapandlaunch.com and tap Hosts in the bottom bar.
 2. Tap ""Comedians"".","A line reads ""Comedians who wrote on Message the Hosts. Each thread is private to them and the hosts.""
 Each row shows a name, the last message (or ""Photo"") and when it was sent.
-Unread threads have a red dot and a bold name.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+Unread threads have a red dot and a bold name.","The line and rows with name, last message and date are right. No unread thread existed, so the red dot was not seen.",Partly run (assistant),Mac / Chrome (wide window),Production: stagetimepnw.tapandlaunch.com,Claude,Nov 30,ed8018e,,Y
 HST-COM-002,,Hosts chat,Comedians threads,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,"Open a thread, reply and go back",Functional,P1,"- You are signed in on your phone with a host account (ask Viradeth for one).
 - A test comic has sent a message to the hosts.","1. Go to https://stagetimepnw.tapandlaunch.com and tap Hosts in the bottom bar.
 2. Tap ""Comedians"", then the test comic's row.
@@ -599,11 +599,11 @@ The reply appears on the right. The test comic can read it.
 You are back on the list and that row is no longer marked unread.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
 HST-ACC-001,,Hosts chat,Access,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Comics and signed-out visitors cannot read the hosts' chat,Functional / Privacy,P1,- You have a comic account that is not a host.,"1. Signed out, go to https://stagetimepnw.tapandlaunch.com/hosts
 2. Sign in with the comic account and open the same address.","Signed out: ""Sign in to see the hosts' chat"" and a ""Sign in"" button.
-Signed in as a comic: ""This chat is only for the show's hosts."" No messages are shown.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+Signed in as a comic: ""This chat is only for the show's hosts."" No messages are shown.","Signed out shows ""Sign in to see the hosts' chat"" and ""Sign in"". The comic account half was not run.",Partly run (assistant),Mac / Claude browser,Local dev: stagetimepnw.localhost:3100,Claude,Nov 30,5743f72,,Y
 CNT-LST-001,,Intake & Contacts (owner),List,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Owner sees every sheet row as a card,UI,P1,- You are signed in with the account that owns the sign-up sheet (Viradeth).,"1. Go to https://stagetimepnw.tapandlaunch.com and tap Intake & Contacts in the bottom bar.
 2. Scroll to the bottom.","The page shows ""Show starts <time>"", ""Add person"" and ""Refresh"".
 Each card shows the name, time, and any email, Instagram and signed-up date, with minus and plus, a pencil and a trash can.
-The last card can be read in full above the bottom tabs.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,"Seen 2026-11-29: the tab label wraps to two lines; on desktop, scrolling past the end also nudged the whole page up.",Y
+The last card can be read in full above the bottom tabs.","""Show starts 7:00 PM"", Add person, Refresh and 9 cards. Scrolling to the last card was checked 2026-11-29 on 8d1e44e.",Pass (assistant run; confirm on iPhone),Mac / Chrome (wide window),Production: stagetimepnw.tapandlaunch.com,Claude,Nov 30,ed8018e,"Tab label wrapping fixed in 286c862, not yet live when run. On desktop, scrolling past the end also nudged the whole page up.",Y
 CNT-ADD-001,,Intake & Contacts (owner),Add person,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Add a person to the sheet,Functional,P1,"- You are signed in with the account that owns the sign-up sheet (Viradeth).
 - This changes the real sign-up sheet. Use only made-up people, and delete them when you finish.","1. Go to https://stagetimepnw.tapandlaunch.com and tap Intake & Contacts in the bottom bar.
 2. Tap ""Add person"".
@@ -613,7 +613,7 @@ CNT-ADD-001,,Intake & Contacts (owner),Add person,Mobile browser,Pass 1.0 · Mob
 Save is dim until there is a name.
 After Save the form closes and Test Comic is in the list and in the sheet.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
 CNT-ADD-002,,Intake & Contacts (owner),Add person,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Cancel adds nothing,Functional / Negative,P3,- You are signed in with the account that owns the sign-up sheet (Viradeth).,"1. Go to https://stagetimepnw.tapandlaunch.com and tap Intake & Contacts in the bottom bar.
-2. Tap ""Add person"", type a name, then tap Cancel.",The form closes and the list has not changed.,,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+2. Tap ""Add person"", type a name, then tap Cancel.",The form closes and the list has not changed.,"Save was disabled while the name was empty. After Cancel the form closed, still 9 cards and no new name.",Pass (assistant run; confirm on iPhone),Mac / Chrome (wide window),Production: stagetimepnw.tapandlaunch.com,Claude,Nov 30,ed8018e,,Y
 CNT-MIN-001,,Intake & Contacts (owner),Minutes,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Plus and minus change one set length,Functional,P1,"- You are signed in with the account that owns the sign-up sheet (Viradeth).
 - This changes the real sign-up sheet. Use only made-up people, and delete them when you finish.
 - Test Comic is in the list.","1. Go to https://stagetimepnw.tapandlaunch.com and tap Intake & Contacts in the bottom bar.
@@ -625,7 +625,7 @@ CNT-MIN-002,,Intake & Contacts (owner),Minutes,Mobile browser,Pass 1.0 · Mobile
 - This changes the real sign-up sheet. Use only made-up people, and delete them when you finish.","1. Go to https://stagetimepnw.tapandlaunch.com and tap Intake & Contacts in the bottom bar.
 2. Find a card with no length.
 3. Find or make a card with 1 minute.","A card with no length reads ""– min"" and its minus button is dim.
-At 1 minute the minus button is dim. At 60 minutes the plus button is dim.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+At 1 minute the minus button is dim. At 60 minutes the plus button is dim.",A card with no length had its minus button disabled. No 1 minute or 60 minute card existed to check.,Partly run (assistant),Mac / Chrome (wide window),Production: stagetimepnw.tapandlaunch.com,Claude,Nov 30,ed8018e,,Y
 CNT-EDT-001,,Intake & Contacts (owner),Edit,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Edit a person,Functional,P2,"- You are signed in with the account that owns the sign-up sheet (Viradeth).
 - This changes the real sign-up sheet. Use only made-up people, and delete them when you finish.
 - Test Comic is in the list.","1. Go to https://stagetimepnw.tapandlaunch.com and tap Intake & Contacts in the bottom bar.
@@ -649,18 +649,18 @@ CNT-ERR-001,,Intake & Contacts (owner),Errors,Mobile browser,Pass 1.0 · Mobile,
 2. Turn on Airplane Mode and tap ""Refresh"".","A message reads ""Could not reach the sheet"".",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
 CNT-ACC-001,,Intake & Contacts (owner),Access,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Nobody but the owner can read the list,Functional / Privacy,P1,- You have a host account that is not the owner.,"1. Signed out, go to https://stagetimepnw.tapandlaunch.com/contacts
 2. Sign in with the other host account and open the same address.","Signed out: ""Sign in to see the contacts"" and a ""Sign in"" button.
-Signed in as another host: ""This tab is only for the sheet owner."" No names or emails are shown.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+Signed in as another host: ""This tab is only for the sheet owner."" No names or emails are shown.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,Not run 2026-11-30: the local copy has no Contacts page and the live site could not be opened signed out.,Y
 BRD-SCR-001,,Lineup board,Public board,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Board opens without signing in,Functional,P2,- You are signed out. The lineup for the coming show is posted and visible.,1. Open https://stagetimepnw.tapandlaunch.com/lineup,"The show name, ""Next show"" or ""Tonight"", the date and a clock are at the top.
-The whole lineup is listed. There are no buttons that change anything.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+The whole lineup is listed. There are no buttons that change anything.","Signed out: show name, ""Next show"", date, clock and full lineup, with no buttons.",Pass (assistant run; confirm on iPhone),Mac / Claude browser,Local dev: stagetimepnw.localhost:3100,Claude,Nov 30,5743f72,,Y
 BRD-SCR-002,,Lineup board,Public board,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Board before the lineup is up,Copy / UI,P3,"- The lineup for the coming show is not posted yet, or it is too early to show it.",1. Open https://stagetimepnw.tapandlaunch.com/lineup,"The page reads ""We're putting the lineup together"" / ""Check back soon."", or ""The lineup goes up <time>"" / ""Check back then to see who's on.""",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
 BRD-LIV-001,,Lineup board,Live,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Board follows the show,Functional / Timed,P1,"- A host starts and stops sets on another phone.
 - It is NOT a show night. What you do here changes what every phone and the TV show. Put things back when you finish.","1. Open https://stagetimepnw.tapandlaunch.com/lineup
 2. Let one set run past zero.","""Performing now"" shows the name with a countdown, and the next comic is highlighted as ""On deck"".
 Past zero the box turns red, shows ""Time"" and counts up.
 The page changes by itself without reloading.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
-BRD-MOB-001,,Lineup board,Narrow phone,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Long names are readable on a phone,UI,P3,- The lineup has a long name. Use an iPhone SE or a narrow window.,1. Open https://stagetimepnw.tapandlaunch.com/lineup,The show name is in full and no row is cut off or runs off the screen.,,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+BRD-MOB-001,,Lineup board,Narrow phone,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Long names are readable on a phone,UI,P3,- The lineup has a long name. Use an iPhone SE or a narrow window.,1. Open https://stagetimepnw.tapandlaunch.com/lineup,The show name is in full and no row is cut off or runs off the screen.,"At 375 wide: long names wrap in full inside their rows, nothing runs off the screen.",Pass (assistant run; confirm on iPhone),Mac / Claude browser,Local dev: stagetimepnw.localhost:3100,Claude,Nov 30,5743f72,,Y
 TVS-SCR-001,,TV page (flatscreen),Before the show,Desktop browser,Desktop pass (next),Desktop · Chrome,Flyer and the host box before the first START,UI,P1,"- The show clock has not been started (if it has, use Timer tab > Restart the show).","1. On a computer or the TV, open https://stagetimepnw.tapandlaunch.com/flatscreen","The whole flyer is on the left, including the Venmo code, with nothing cut off.
-A box on the right reads ""Host"" with the host's name and set length, and ""On deck"" with the first comic.",,Not run,Desktop,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+A box on the right reads ""Host"" with the host's name and set length, and ""On deck"" with the first comic.","Whole flyer with the Venmo code; box reads ""Host"", name, 5:00 and the on-deck name.",Pass (assistant run; confirm on the TV),Mac / Chrome (wide window),Production: stagetimepnw.tapandlaunch.com,Claude,Nov 30,ed8018e,,Y
 TVS-LIV-001,,TV page (flatscreen),Running,Desktop browser,Desktop pass (next),Desktop · Chrome,Performing countdown,Functional / Timed,P1,"- A host starts a set from a phone.
 - It is NOT a show night. What you do here changes what every phone and the TV show. Put things back when you finish.","1. On a computer or the TV, open https://stagetimepnw.tapandlaunch.com/flatscreen","The box shows ""Performing"", the name in large type, a countdown, a progress bar and the on-deck name.",,Not run,Desktop,Production: stagetimepnw.tapandlaunch.com,,,,,Y
 TVS-LIV-002,,TV page (flatscreen),Running,Desktop browser,Desktop pass (next),Desktop · Chrome,Colour changes at 30 seconds and over time,UI / Timed,P1,"- A 1 minute set is running.
@@ -673,7 +673,7 @@ TVS-LIV-004,,TV page (flatscreen),After the show,Desktop browser,Desktop pass (n
 - It is NOT a show night. What you do here changes what every phone and the TV show. Put things back when you finish.","1. On a computer or the TV, open https://stagetimepnw.tapandlaunch.com/flatscreen",Only the flyer is on screen. There is no timer box.,,Not run,Desktop,Production: stagetimepnw.tapandlaunch.com,,,,,Y
 TVS-LAY-001,,TV page (flatscreen),Layout,Desktop browser,Desktop pass (next),Desktop · Chrome,Fits the TV at different sizes,UI,P2,- Use a computer browser.,"1. On a computer or the TV, open https://stagetimepnw.tapandlaunch.com/flatscreen
 2. Make the window wider and narrower.","The timer box grows and shrinks with the screen and stays inside it.
-The box never covers the flyer.",,Not run,Desktop,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+The box never covers the flyer.",,Not run,Desktop,Production: stagetimepnw.tapandlaunch.com,,,,Not run 2026-11-30: the browser window would not resize and the local copy shows no timer box.,Y
 PSE-OUT-001,,Week-off pause,Signed out,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Week off with its own message,Functional / Copy,P1,"- A week off is switched on for the sign-up page (only Viradeth can do this; ask first). It has its own message texts.
 - You are signed out.",1. Go to https://stagetimepnw.tapandlaunch.com/signup,"The card shows the week-off label, heading and explanation that were set. There is no email box and no ""Send my code"" button.
 A ""Hosts: sign in here"" link is on the card.
