@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { contactsUrlFor, valuesFor, expectFor, submittedLabel, callContacts } from "./contacts-sheet";
+import { contactsUrlFor, valuesFor, expectFor, submittedLabel, stepSet, callContacts } from "./contacts-sheet";
 
 describe("contactsUrlFor", () => {
   it("swaps the last segment", () => {
@@ -38,6 +38,30 @@ describe("submittedLabel", () => {
   });
   it("returns the value unchanged when the date is invalid", () => {
     expect(submittedLabel("abc")).toBe("abc");
+  });
+});
+
+describe("stepSet", () => {
+  it("increments", () => {
+    expect(stepSet("3", 1)).toBe("4");
+  });
+  it("decrements", () => {
+    expect(stepSet("3", -1)).toBe("2");
+  });
+  it("returns null when decrementing below 1", () => {
+    expect(stepSet("1", -1)).toBeNull();
+  });
+  it("returns null when incrementing above 60", () => {
+    expect(stepSet("60", 1)).toBeNull();
+  });
+  it("empty string increments to 1", () => {
+    expect(stepSet("", 1)).toBe("1");
+  });
+  it("empty string decrements to null", () => {
+    expect(stepSet("", -1)).toBeNull();
+  });
+  it("non-numeric returns null", () => {
+    expect(stepSet("abc", 1)).toBeNull();
   });
 });
 

@@ -37,6 +37,14 @@ export function submittedLabel(submitted: string): string {
   return d.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
+export function stepSet(set: string, delta: 1 | -1): string | null {
+  const current = set === "" ? 0 : Number(set);
+  if (!Number.isFinite(current)) return null;
+  const next = current + delta;
+  if (next < 1 || next > 60) return null;
+  return String(next);
+}
+
 export async function callContacts(args: {
   url: string;
   token: string;

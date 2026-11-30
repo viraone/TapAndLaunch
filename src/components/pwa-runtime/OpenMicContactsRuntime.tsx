@@ -13,12 +13,12 @@ import {
   callContacts,
   contactsUrlFor,
   expectFor,
-  submittedLabel,
   valuesFor,
   type ContactRow,
   type ContactValues,
   type ContactsRequest,
 } from "@/lib/openmic/contacts-sheet";
+import { OpenMicContactCard } from "./OpenMicContactCard";
 
 type FormState = null | { key: "new" } | { key: number; expect: ReturnType<typeof expectFor>; initial: ContactValues };
 
@@ -169,6 +169,7 @@ export function OpenMicContactsRuntime({ config }: { config: OpenMicSignupBlockC
     busyRef.current = true;
     setBusy(true);
     setError(null);
+    setListError(null);
     const code = await run(body);
     if (code === 200 || code === 409) setForm(null);
     if (code === 409) await run({ action: "list" });
@@ -179,11 +180,6 @@ export function OpenMicContactsRuntime({ config }: { config: OpenMicSignupBlockC
   const save = (values: ContactValues) => {
     if (!form) return;
     submit(form.key === "new" ? { action: "add", values } : { action: "update", row: form.key, expect: form.expect, values });
-  };
-
-  const del = () => {
-    if (!form || form.key === "new") return;
-    submit({ action: "delete", row: form.key, expect: form.expect });
   };
 
   return (
@@ -200,9 +196,9 @@ export function OpenMicContactsRuntime({ config }: { config: OpenMicSignupBlockC
           </button>
         </div>
       </header>
-      {listError && (
+      {(listError ?? (form ? null : error)) && (
         <p role="alert" className="mt-3 shrink-0 text-sm font-semibold text-red-500">
-          {listError}
+          {listError ?? (form ? null : error)}
         </p>
       )}
       <div className="mt-3 min-h-0 flex-1 space-y-2 overflow-y-auto">
@@ -224,26 +220,22 @@ export function OpenMicContactsRuntime({ config }: { config: OpenMicSignupBlockC
             <OpenMicContactForm
               key={row.row}
               initial={form.initial}
-              existing
+              existing={false}
               busy={busy}
               error={error}
               onSave={save}
               onCancel={() => setForm(null)}
-              onDelete={del}
+              onDelete={() => {}}
             />
           ) : (
-            <button key={row.row} type="button" className="block w-full rounded-xl bg-muted p-3 text-left" onClick={() => openRow(row)}>
-              <span className="flex items-baseline justify-between gap-3">
-                <span className="font-semibold">{row.name}</span>
-                <span className="shrink-0 text-sm text-muted-foreground">{row.time}</span>
-              </span>
-              <span className="block text-sm text-muted-foreground">
-                {[row.set !== "" ? `${row.set} min` : "", row.slotType].filter(Boolean).join(" · ")}
-              </span>
-              {row.email && <span className="block break-all text-sm text-muted-foreground">{row.email}</span>}
-              {row.instagram && <span className="block break-all text-sm text-muted-foreground">{row.instagram}</span>}
-              {row.submitted && <span className="block text-sm text-muted-foreground">Signed up {submittedLabel(row.submitted)}</span>}
-            </button>
+            <OpenMicContactCard
+              key={`${row.row}-${row.name}`}
+              row={row}
+              disabled={busy || form !== null}
+              onEdit={() => openRow(row)}
+              onDelete={(was) => submit({ action: "delete", row: was.row, expect: expectFor(was) })}
+              onSetMinutes={(set) => submit({ action: "update", row: row.row, expect: expectFor(row), values: { ...valuesFor(row), set } })}
+            />
           )
         )}
       </div>
