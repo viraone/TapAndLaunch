@@ -552,7 +552,7 @@ export interface OpenMicSignupBlockConfig {
    * (Votes tab, needs `votes_csv_url`); "ai": the hosts' lineup helper, a chat about the lineup from `lineup_url`
    * (AI tab); "automation": the owner's private reminder sender (Automation tab, see `automation_emails`); "tv": the
    * show's flyer full screen for a flat-screen TV at the venue (needs `flyer_url`). */
-  view?: "signup" | "profile" | "hosts" | "messages" | "lineup" | "tv" | "remote" | "votes" | "ai" | "automation";
+  view?: "signup" | "profile" | "hosts" | "messages" | "lineup" | "tv" | "remote" | "votes" | "ai" | "automation" | "contacts";
   /** The Google Sheet "Tally" tab published to the web as CSV (https://docs.google.com/spreadsheets/d/e/.../pub?...output=csv). */
   votes_csv_url?: string;
   /** Who may read the vote tally; any host when empty. */

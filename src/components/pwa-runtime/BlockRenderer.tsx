@@ -51,6 +51,7 @@ import { ListingDirectoryRuntime } from "@/components/pwa-runtime/ListingDirecto
 import { OpenMicSignupRuntime } from "@/components/pwa-runtime/OpenMicSignupRuntime";
 import { OpenMicProfileRuntime } from "@/components/pwa-runtime/OpenMicProfileRuntime";
 import { OpenMicHostsRuntime } from "@/components/pwa-runtime/OpenMicHostsRuntime";
+import { OpenMicContactsRuntime } from "@/components/pwa-runtime/OpenMicContactsRuntime";
 import { OpenMicMessagesRuntime } from "@/components/pwa-runtime/OpenMicMessagesRuntime";
 import { OpenMicLineupRuntime } from "@/components/pwa-runtime/OpenMicLineupRuntime";
 import { OpenMicFlatscreenRuntime } from "@/components/pwa-runtime/OpenMicFlatscreenRuntime";
@@ -194,6 +195,9 @@ function BlockBody({
       }
       if ((block.config as OpenMicSignupBlockConfig).view === "messages") {
         return live ? <OpenMicMessagesRuntime config={block.config as OpenMicSignupBlockConfig} /> : <OpenMicMessagesBlockView />;
+      }
+      if ((block.config as OpenMicSignupBlockConfig).view === "contacts") {
+        return live ? <OpenMicContactsRuntime config={block.config as OpenMicSignupBlockConfig} /> : <OpenMicContactsBlockView />;
       }
       if ((block.config as OpenMicSignupBlockConfig).view === "hosts") {
         return live ? <OpenMicHostsRuntime config={block.config as OpenMicSignupBlockConfig} /> : <OpenMicHostsBlockView />;
@@ -567,6 +571,17 @@ function OpenMicHostsBlockView() {
       <h2 className="text-lg font-semibold">Hosts</h2>
       <p className="mt-2 rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
         The show&apos;s hosts chat here, with text and photos. Only the hosts can see it.
+      </p>
+    </div>
+  );
+}
+
+function OpenMicContactsBlockView() {
+  return (
+    <div className="px-4 py-3">
+      <h2 className="text-lg font-semibold">Intake &amp; Contacts</h2>
+      <p className="mt-2 rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
+        Intake &amp; Contacts (shows live on the published app)
       </p>
     </div>
   );
