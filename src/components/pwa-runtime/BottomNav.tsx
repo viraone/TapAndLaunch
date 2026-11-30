@@ -123,7 +123,7 @@ export function BottomNav({
                 type="button"
                 onClick={() => onNavigate(item.page_path)}
                 aria-current={active ? "page" : undefined}
-                className={`flex min-h-[54px] flex-1 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1 transition active:scale-[0.97] ${
+                className={`flex min-h-[54px] flex-auto flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1 transition active:scale-[0.97] ${
                   active ? "bg-background text-foreground" : "text-foreground/90 [&:hover]:bg-foreground/10"
                 }`}
               >
