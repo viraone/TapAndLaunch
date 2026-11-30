@@ -9,7 +9,8 @@ AUTH-EML-002,SU-018,Authentication & sign-in,Email entry,Mobile browser,Pass 1.0
 - You are signed out. If the Sign-Up page shows a ""Signed in as"" row, tap Sign Out first.","1. Go to https://stagetimepnw.tapandlaunch.com/signup
 2. On the Sign-Up page, find the Email screen, the card under the green ""Open"" pill.","The card heading reads ""Request your spot"".
 Under it: ""Enter your email. We'll send a 6-digit code — no password needed.""
-Under the red Send my code button, a green line reads ""First time or returning, please enter in your email.""",Wording went through several rounds ('New here' to 'First time or returning' to the final line). Final text confirmed: user reported PASS. Steps and expected result rewritten Oct 3 in the new style; the earlier pass was against the previous wording.,Pass,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com/signup,Viradeth,Oct 3,c6a1bed,String changed on the tester's request,N
+Under the red Send my code button, a green line reads ""First time or returning, please enter in your email.""",Wording went through several rounds ('New here' to 'First time or returning' to the final line). Final text confirmed: user reported PASS. Steps and expected result rewritten Oct 3 in the new style; the earlier pass was against the previous wording.,Pass,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com/signup,Viradeth,Oct 3,c6a1bed,"String changed on the tester's request
+SCREEN CHANGED (checked against the code 2026-11-30): the card text now reads ""First time or returning, enter your email. We'll send a 6-digit code, no password."" and there is no separate green line. Update the expected result before running.",Y
 AUTH-EML-003,SU-019,Authentication & sign-in,Email entry,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Email and Code screens look clean and readable,UI,P3,"- Requests are open (the Sign-Up page shows the green ""Open"" pill).
 - You are signed out. If the Sign-Up page shows a ""Signed in as"" row, tap Sign Out first.
 - Use an address that has never signed up: vxayananh+look1@gmail.com. The part after the ""+"" is only a label; the email still arrives in the vxayananh@gmail.com inbox.","1. Go to https://stagetimepnw.tapandlaunch.com/signup
@@ -88,7 +89,7 @@ AUTH-SES-001,SU-007,Authentication & sign-in,Session & sign-out,Mobile browser,P
 2. Close the Safari tab.
 3. Open a new Safari tab and go to https://stagetimepnw.tapandlaunch.com/signup again.","The ""Signed in as"" row is still at the top.
 The Requested card is shown, with a heading that reads ""You're on the request list for Friday, …"".
-The Email screen does not appear.","Not reported as a separate test. User reached the 'request list' screen in REQ-SUB-001. Not yet run. The expected result is written from the code and the screen texts, not yet seen on screen.",Not recorded,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com/signup,Viradeth,,,,Y
+The Email screen does not appear.","Not reported as a separate test. User reached the 'request list' screen in REQ-SUB-001. Not yet run. The expected result is written from the code and the screen texts, not yet seen on screen.",Not recorded,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com/signup,Viradeth,,,"SCREEN CHANGED (checked against the code 2026-11-30): the Requested card heading now reads ""You're on the Request list"" (no date in it). Update the expected result before running.",Y
 AUTH-SES-002,SU-013,Authentication & sign-in,Session & sign-out,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Sign Out button signs you out,Functional / UI,P1,- You are signed in as a comic who has requested a spot this week (do REQ-SUB-001 first).,"1. Go to https://stagetimepnw.tapandlaunch.com/signup
 2. On the Sign-Up page, tap the Sign Out button on the ""Signed in as"" row.","The ""Signed in as"" row disappears.
 The Email screen appears, headed ""Request your spot"".
@@ -108,7 +109,7 @@ REQ-SUB-001,SU-001,Request submission & window,Submitting a request,Mobile brows
 8. Tap the Request my spot button.","After step 3: the Code screen appears and the code email arrives.
 After step 4: the ""Signed in as"" row appears at the top and the Request form is shown.
 After step 8: the Requested card appears, headed ""You're on the request list for Friday, …"", with the time you requested.
-The card has a ""What happens next"" box: ""Thursday — if you're selected, we'll email you.""",Completed end to end. User reported 'it worked!' and later 'I love the flow!' after reaching the last screen. Steps and expected result rewritten Oct 3 in the new style; the earlier pass was against the previous wording.,Pass,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com/signup,Viradeth,Oct 1,pre-/push (live block),,Y
+The card has a ""What happens next"" box: ""Thursday — if you're selected, we'll email you.""",Completed end to end. User reported 'it worked!' and later 'I love the flow!' after reaching the last screen. Steps and expected result rewritten Oct 3 in the new style; the earlier pass was against the previous wording.,Pass,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com/signup,Viradeth,Oct 1,pre-/push (live block),"SCREEN CHANGED (checked against the code 2026-11-30): the Requested card heading now reads ""You're on the Request list"" (no date in it); the next-steps box now reads ""Thursday"" / ""If you're selected, we'll notify you."". Update the expected result before running.",Y
 REQ-SUB-002,SU-002,Request submission & window,Submitting a request,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Request form is one screen,UI / Usability,P2,"- Requests are open (the Sign-Up page shows the green ""Open"" pill).
 - You are signed out. If the Sign-Up page shows a ""Signed in as"" row, tap Sign Out first.
 - Access to the Gmail inbox for vxayananh@gmail.com.
@@ -132,11 +133,11 @@ REQ-SUB-004,SU-016,Request submission & window,Submitting a request,Mobile brows
 6. Under ""Performed at this show before?"", tap Yes.
 7. Tick both agreement boxes.
 8. Tap the Request my spot button.","At the top, the ""Signed in as"" row shows a round avatar with the initials TR, the name Test Row, and a Sign Out button.
-Below it, the Requested card is headed ""You're on the request list for Friday, …"".",User reported 'THIS PASS'. Test request was cleared afterwards with the reset skill. Steps and expected result rewritten Oct 3 in the new style; the earlier pass was against the previous wording.,Pass,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com/signup,Viradeth,Oct 3,aceee4d,,Y
+Below it, the Requested card is headed ""You're on the request list for Friday, …"".",User reported 'THIS PASS'. Test request was cleared afterwards with the reset skill. Steps and expected result rewritten Oct 3 in the new style; the earlier pass was against the previous wording.,Pass,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com/signup,Viradeth,Oct 3,aceee4d,"SCREEN CHANGED (checked against the code 2026-11-30): the Requested card heading now reads ""You're on the Request list"" (no date in it). Update the expected result before running.",Y
 REQ-WIN-001,SU-015,Request submission & window,Request window & weekly reset,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Sign-Up page shows the next show date and the Open pill,Functional / Timed,P1,"- It is after Friday 9:40 PM and before Thursday 10:00 PM, Seattle time.
 - You are signed out. If the Sign-Up page shows a ""Signed in as"" row, tap Sign Out first.",1. Go to https://stagetimepnw.tapandlaunch.com/signup,"The date under ""READ THE ROOM"" is the coming Friday (for example ""Friday, Oct 9"").
 The green pill reads ""Open · closes Thu 10:00 PM"".
-The Email screen is shown below it.","User reported 'THIS PASS'. Screenshot shows Friday, Oct 9 and the open pill. Steps and expected result rewritten Oct 3 in the new style; the earlier pass was against the previous wording.",Pass,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com/signup,Viradeth,Oct 3,aceee4d,,Y
+The Email screen is shown below it.","User reported 'THIS PASS'. Screenshot shows Friday, Oct 9 and the open pill. Steps and expected result rewritten Oct 3 in the new style; the earlier pass was against the previous wording.",Pass,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com/signup,Viradeth,Oct 3,aceee4d,"SCREEN CHANGED (checked against the code 2026-11-30): the show date line is hidden; the open pill now starts ""Sign-up open · closes …"" and sits under the sign-up card. Update the expected result before running.",Y
 REQ-WIN-002,SU-017,Request submission & window,Request window & weekly reset,Backend,Pass 1.0 · Mobile,No device · database check,Weekly reset clears last week's list and keeps new requests,Backend / Timed,P1,"- It is after Friday 9:40 PM Seattle time (the reset runs every 30 minutes).
 - Access to the Supabase project rickshaw-open-mic.","1. In Supabase, open the project rickshaw-open-mic and go to Table Editor > signups.
 2. Sort the list by created_at, newest first.
@@ -147,12 +148,13 @@ Requests made after Friday 9:40 PM are still in the list.","Reset ran at Fri 10:
 REQ-WIN-003,SU-021,Request submission & window,Request window & weekly reset,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Open pill fits on one line,UI,P3,"- Requests are open (the Sign-Up page shows the green ""Open"" pill).
 - You are signed out. If the Sign-Up page shows a ""Signed in as"" row, tap Sign Out first.","1. Go to https://stagetimepnw.tapandlaunch.com/signup
 2. On the Sign-Up page, find the green pill under the show date.","The pill text ""Open · closes Thu 10:00 PM"" is on one line.
-The text is easy to read and nothing is cut off.",Pill made slightly bigger on request. Seen in the tester's live screenshots. Steps and expected result rewritten Oct 3 in the new style; the earlier pass was against the previous wording.,Pass,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com/signup,Viradeth,Oct 3,aceee4d,,N
+The text is easy to read and nothing is cut off.",Pill made slightly bigger on request. Seen in the tester's live screenshots. Steps and expected result rewritten Oct 3 in the new style; the earlier pass was against the previous wording.,Pass,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com/signup,Viradeth,Oct 3,aceee4d,"SCREEN CHANGED (checked against the code 2026-11-30): the open pill now starts ""Sign-up open · closes …"" and sits under the sign-up card. Update the expected result before running.",Y
 CLS-CPY-001,CL-001,Closed state (signed out),Closed-screen copy & layout,Not recorded,Pass 1.0 · Mobile,Mobile · iPhone Safari,Closed screen shows the closed message,Functional / Copy,P1,"- Requests are closed: any time from Thursday 10:00 PM until Friday 9:40 PM, Seattle time.
 - You are signed out. If the Sign-Up page shows a ""Signed in as"" row, tap Sign Out first.","1. Go to https://stagetimepnw.tapandlaunch.com/signup
 2. On the Sign-Up page, find the pill and the Closed screen card under the show date.","The pill reads ""Sign ups are closed - reopens after tonight's show"" (on Thursday night: ""…after tomorrow's show"").
 The card heading reads ""Sign ups for this Friday are closed"".
-Under it: ""They will reopen after tonight's show."" (on Thursday night: ""…tomorrow's show."")",Wording changed several rounds on the tester's feedback ('come back' removed; 'They will reopen after tonight's show' chosen). Final screen: user reported 'that a PASS for me!'. Steps and expected result rewritten Oct 3 in the new style; the earlier pass was against the previous wording.,Pass after fix,Local dev: stagetimepnw.localhost:3100/signup,Local dev: stagetimepnw.localhost:3100/signup,Viradeth,Oct 2,,Copy defects fixed,Y
+Under it: ""They will reopen after tonight's show."" (on Thursday night: ""…tomorrow's show."")",Wording changed several rounds on the tester's feedback ('come back' removed; 'They will reopen after tonight's show' chosen). Final screen: user reported 'that a PASS for me!'. Steps and expected result rewritten Oct 3 in the new style; the earlier pass was against the previous wording.,Pass after fix,Local dev: stagetimepnw.localhost:3100/signup,Local dev: stagetimepnw.localhost:3100/signup,Viradeth,Oct 2,,"Copy defects fixed
+SCREEN CHANGED (checked against the code 2026-11-30): the closed pill now reads ""Sign Ups Are Closed: Reopens <when>."". Update the expected result before running.",Y
 CLS-CPY-002,CL-002,Closed state (signed out),Closed-screen copy & layout,Not recorded,Pass 1.0 · Mobile,Mobile · iPhone Safari,Closed message is large and easy to read,UI / Usability,P1,"- Requests are closed: any time from Thursday 10:00 PM until Friday 9:40 PM, Seattle time.
 - You are signed out. If the Sign-Up page shows a ""Signed in as"" row, tap Sign Out first.","1. Go to https://stagetimepnw.tapandlaunch.com/signup
 2. On the Sign-Up page, find the Closed screen card.","The heading ""Sign ups for this Friday are closed"" is large and bold.
@@ -160,11 +162,12 @@ The line ""They will reopen…"" is large white text, not small grey text.
 You can read both without zooming in.","First run: paragraph 'grey and too small, I stop reading'. Changed to one big white line; retested OK. Steps and expected result rewritten Oct 3 in the new style; the earlier pass was against the previous wording.",Pass after fix,Local dev: stagetimepnw.localhost:3100/signup,Local dev: stagetimepnw.localhost:3100/signup,Viradeth,Oct 2,,"Defect found by tester, fixed",Y
 CLS-CPY-003,CL-004,Closed state (signed out),Closed-screen copy & layout,Not recorded,Pass 1.0 · Mobile,Mobile · iPhone Safari,Gap under the status pill is not too large,UI,P3,"- Requests are closed: any time from Thursday 10:00 PM until Friday 9:40 PM, Seattle time.
 - You are signed out. If the Sign-Up page shows a ""Signed in as"" row, tap Sign Out first.","1. Go to https://stagetimepnw.tapandlaunch.com/signup
-2. On the Sign-Up page, look at the space between the pill and the heading ""Sign ups for this Friday are closed"".",The space is about one line of text tall. It is not a large empty gap.,"User: 'everything looks good except the gap, too much space'. Fixed and rechecked. Steps and expected result rewritten Oct 3 in the new style; the earlier pass was against the previous wording.",Pass after fix,Local dev: stagetimepnw.localhost:3100/signup,Local dev: stagetimepnw.localhost:3100/signup,Viradeth,Oct 2,,"Defect found by tester, fixed",N
+2. On the Sign-Up page, look at the space between the pill and the heading ""Sign ups for this Friday are closed"".",The space is about one line of text tall. It is not a large empty gap.,"User: 'everything looks good except the gap, too much space'. Fixed and rechecked. Steps and expected result rewritten Oct 3 in the new style; the earlier pass was against the previous wording.",Pass after fix,Local dev: stagetimepnw.localhost:3100/signup,Local dev: stagetimepnw.localhost:3100/signup,Viradeth,Oct 2,,"Defect found by tester, fixed
+SCREEN CHANGED (checked against the code 2026-11-30): the status pill has moved below the sign-up card, so recheck this gap. Update the expected result before running.",Y
 CLS-CPY-004,CL-005,Closed state (signed out),Closed-screen copy & layout,Not recorded,Pass 1.0 · Mobile,Mobile · iPhone Safari,Closed status pill fits on one line,UI,P2,"- Requests are closed: any time from Thursday 10:00 PM until Friday 9:40 PM, Seattle time.
 - You are signed out. If the Sign-Up page shows a ""Signed in as"" row, tap Sign Out first.","1. Go to https://stagetimepnw.tapandlaunch.com/signup
 2. On the Sign-Up page, find the pill under the show date.","The text ""Sign ups are closed - reopens after tonight's show"" is on one line.
-The text is smaller on narrow phones, and nothing is cut off.",Text shrunk slightly on request. User reported 'that a PASS for me!'. Steps and expected result rewritten Oct 3 in the new style; the earlier pass was against the previous wording.,Pass after fix,Local dev: stagetimepnw.localhost:3100/signup (phone-size),Local dev: stagetimepnw.localhost:3100/signup,Viradeth,Oct 2,,,N
+The text is smaller on narrow phones, and nothing is cut off.",Text shrunk slightly on request. User reported 'that a PASS for me!'. Steps and expected result rewritten Oct 3 in the new style; the earlier pass was against the previous wording.,Pass after fix,Local dev: stagetimepnw.localhost:3100/signup (phone-size),Local dev: stagetimepnw.localhost:3100/signup,Viradeth,Oct 2,,"SCREEN CHANGED (checked against the code 2026-11-30): the closed pill now reads ""Sign Ups Are Closed: Reopens <when>."". Update the expected result before running.",Y
 CLS-SGN-001,CL-003,Closed state (signed out),Sign-in prompt,Not recorded,Pass 1.0 · Mobile,Mobile · iPhone Safari,Closed screen has a clear Sign in to see your status button,UI / Usability,P1,"- Requests are closed: any time from Thursday 10:00 PM until Friday 9:40 PM, Seattle time.
 - You are signed out. If the Sign-Up page shows a ""Signed in as"" row, tap Sign Out first.","1. Go to https://stagetimepnw.tapandlaunch.com/signup
 2. On the Sign-Up page, find the line ""Did you already request a spot for this week?"" on the Closed screen.
@@ -174,13 +177,13 @@ CLS-TIM-001,CL-006,Closed state (signed out),Real-clock behaviour,Mobile browser
 - You are signed out. If the Sign-Up page shows a ""Signed in as"" row, tap Sign Out first.","1. At about 9:55 PM, go to https://stagetimepnw.tapandlaunch.com/signup
 2. Leave the page open and wait until 10:01 PM.
 3. Without reloading, watch the pill and the card.","At step 1: the pill reads ""Open · closes Thu 10:00 PM"" and the Email screen is shown.
-By about 10:01 PM, within 30 seconds, the pill reads ""Sign ups are closed - reopens after tomorrow's show"" and the Closed screen replaces the Email screen.",Not yet run. Scheduled for Thu Oct 8 after 10 PM.,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com/signup,Viradeth,,,,Y
+By about 10:01 PM, within 30 seconds, the pill reads ""Sign ups are closed - reopens after tomorrow's show"" and the Closed screen replaces the Email screen.",Not yet run. Scheduled for Thu Oct 8 after 10 PM.,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com/signup,Viradeth,,,"SCREEN CHANGED (checked against the code 2026-11-30): the open pill now starts ""Sign-up open · closes …"" and sits under the sign-up card; the closed pill now reads ""Sign Ups Are Closed: Reopens <when>."". Update the expected result before running.",Y
 SHD-STA-001,SD-002,Show-day experience (signed in),Status screens,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Selected screen shows the You're in! card,Functional / Copy,P1,"- The phone preview is running: on the Mac, in the beezer folder, `npm run dev:phone` is running, and the iPhone is on the same Wi-Fi as the Mac.
 - The preview uses a made-up comic, Lori Peck, with the real lineup from the host's sheet. Nothing is saved or sent.","1. Go to http://10.0.0.149:3101/signup?preview=selected
 2. On the Sign-Up page, find the green card under the ""Signed in as"" row.","There is no green or amber pill under the show date.
 The ""Signed in as"" row shows Lori Peck.
 The green card has a check mark and the heading ""You're in!"", with the show name, venue and date under it. No time or set length is shown.
-The lineup card is below it.","Reviewed over several rounds with many visual changes on the tester's feedback (see the Lineup list, Scrolling and Account groups). Steps and expected result rewritten Oct 3 in the new style; the earlier pass was against the previous wording.",Pass after fix,iPhone 16 Pro Max / Safari,Local phone preview: 10.0.0.149:3101/signup?preview=...,Viradeth,Oct 2,,,Y
+The lineup card is below it.","Reviewed over several rounds with many visual changes on the tester's feedback (see the Lineup list, Scrolling and Account groups). Steps and expected result rewritten Oct 3 in the new style; the earlier pass was against the previous wording.",Pass after fix,iPhone 16 Pro Max / Safari,Local phone preview: 10.0.0.149:3101/signup?preview=...,Viradeth,Oct 2,,"SCREEN CHANGED (checked against the code 2026-11-30): the ""You're in!"" card now shows ""<show> at <venue> · spot N"" and two tiles, ""You're on"" (time) and ""Your set"" (length). Update the expected result before running.",Y
 SHD-STA-002,SD-003,Show-day experience (signed in),Status screens,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Not selected screen shows the kind message,Functional / Copy,P1,"- The phone preview is running: on the Mac, in the beezer folder, `npm run dev:phone` is running, and the iPhone is on the same Wi-Fi as the Mac.
 - The preview uses a made-up comic, Lori Peck, with the real lineup from the host's sheet. Nothing is saved or sent.","1. Go to http://10.0.0.149:3101/signup?preview=not-selected
 2. On the Sign-Up page, find the card under the ""Signed in as"" row.","The card heading reads ""Thanks for requesting a spot!"".
@@ -206,35 +209,38 @@ SHD-STA-006,SD-007,Show-day experience (signed in),Status screens,Mobile browser
 - The preview uses a made-up comic, Lori Peck, with the real lineup from the host's sheet. Nothing is saved or sent.","1. Go to http://10.0.0.149:3101/signup?preview=signed-out
 2. On the Sign-Up page, find the card under the show date.","The pill reads ""Sign ups are closed - reopens …"" and the card heading reads ""Sign ups for this Friday are closed"".
 The card has the ""Sign in to see your status"" button.
-There is no ""Signed in as"" row and no names from the lineup.",Tester explicitly did not want signed-out visitors to see the list. Passed earlier as the closed screen (Closed state suite). Steps and expected result rewritten Oct 3 in the new style; the earlier pass was against the previous wording.,Pass,iPhone 16 Pro Max / Safari,Local phone preview: 10.0.0.149:3101/signup?preview=...,Viradeth,Oct 2,,,Y
+There is no ""Signed in as"" row and no names from the lineup.",Tester explicitly did not want signed-out visitors to see the list. Passed earlier as the closed screen (Closed state suite). Steps and expected result rewritten Oct 3 in the new style; the earlier pass was against the previous wording.,Pass,iPhone 16 Pro Max / Safari,Local phone preview: 10.0.0.149:3101/signup?preview=...,Viradeth,Oct 2,,"SCREEN CHANGED (checked against the code 2026-11-30): the closed pill now reads ""Sign Ups Are Closed: Reopens <when>."". Update the expected result before running.",Y
 SHD-LST-001,SD-010,Show-day experience (signed in),Lineup list,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Lineup card shows the header band and comic count,UI,P2,"- The phone preview is running: on the Mac, in the beezer folder, `npm run dev:phone` is running, and the iPhone is on the same Wi-Fi as the Mac.
 - The preview uses a made-up comic, Lori Peck, with the real lineup from the host's sheet. Nothing is saved or sent.
 - The host's sheet has at least one selected comic.","1. Go to http://10.0.0.149:3101/signup?preview=selected
 2. On the Sign-Up page, find the lineup card below the green card.","A red-tinted header band sits above the list. On the left it reads ""TONIGHT'S LINEUP"" (or ""FRIDAY'S LINEUP""). On the right a pill reads ""N comics"" (for example ""24 comics"").
-The names sit in a rounded dark card, like a list in the iPhone Settings app, with thin lines between rows.","Several rounds on request (colours, bigger header and count pill). User: 'amazing! great job'. Steps and expected result rewritten Oct 3 in the new style; the earlier pass was against the previous wording.",Pass after fix,iPhone 16 Pro Max / Safari,Local phone preview: 10.0.0.149:3101/signup?preview=...,Viradeth,Oct 2,,,N
+The names sit in a rounded dark card, like a list in the iPhone Settings app, with thin lines between rows.","Several rounds on request (colours, bigger header and count pill). User: 'amazing! great job'. Steps and expected result rewritten Oct 3 in the new style; the earlier pass was against the previous wording.",Pass after fix,iPhone 16 Pro Max / Safari,Local phone preview: 10.0.0.149:3101/signup?preview=...,Viradeth,Oct 2,,"SCREEN CHANGED (checked against the code 2026-11-30): the lineup no longer has a header band or comic count; a ""Start time"" label sits above the times. Update the expected result before running.",Y
 SHD-LST-002,SD-011,Show-day experience (signed in),Lineup list,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,"Lineup rows show name, how long and time",UI,P2,"- The phone preview is running: on the Mac, in the beezer folder, `npm run dev:phone` is running, and the iPhone is on the same Wi-Fi as the Mac.
 - The preview uses a made-up comic, Lori Peck, with the real lineup from the host's sheet. Nothing is saved or sent.
 - The host's sheet has at least one selected comic with a set length and a time.","1. Go to http://10.0.0.149:3101/signup?preview=selected
 2. On the Sign-Up page, look at one row in the lineup card.","Each row has three columns: the comic's name (white, medium weight), how long (grey, for example ""5 min"") and the start time (red, for example ""7:00 PM"").
-All three are easy to read.","Two requests: name 'a little brighter', then 'how long' 'a little bigger'. Both applied. User: 'great job!'. Steps and expected result rewritten Oct 3 in the new style; the earlier pass was against the previous wording.",Pass after fix,iPhone 16 Pro Max / Safari,Local phone preview: 10.0.0.149:3101/signup?preview=...,Viradeth,Oct 2,,,N
+All three are easy to read.","Two requests: name 'a little brighter', then 'how long' 'a little bigger'. Both applied. User: 'great job!'. Steps and expected result rewritten Oct 3 in the new style; the earlier pass was against the previous wording.",Pass after fix,iPhone 16 Pro Max / Safari,Local phone preview: 10.0.0.149:3101/signup?preview=...,Viradeth,Oct 2,,"SCREEN CHANGED (checked against the code 2026-11-30): rows now show a number, name, minutes pill and time, with ""Est."" on estimated times. Update the expected result before running.",Y
 SHD-LST-003,SD-013,Show-day experience (signed in),Lineup list,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Your own row is highlighted with a YOU badge,Functional / UI,P1,"- The phone preview is running: on the Mac, in the beezer folder, `npm run dev:phone` is running, and the iPhone is on the same Wi-Fi as the Mac.
 - The preview uses a made-up comic, Lori Peck, with the real lineup from the host's sheet. Nothing is saved or sent.
 - The lineup contains a comic named Lori Peck (the preview only marks that name).","1. Go to http://10.0.0.149:3101/signup?preview=selected
 2. In the lineup card, find the row for Lori Peck.
 3. Scroll the list up and down.","Lori Peck's row has a red tint, a semibold name and a solid red ""YOU"" badge next to the name.
-The row scrolls with the other rows. It does not stay pinned.","User: 'I like it' with one tweak (not pinned). Tweak applied. No separate recheck reported. On production it needs the lineup-feed change deployed, which has not been done. Steps and expected result rewritten Oct 3 in the new style; the earlier pass was against the previous wording.",Pass (tweak applied; recheck not recorded),iPhone 16 Pro Max / Safari,Local phone preview: 10.0.0.149:3101/signup?preview=...,Viradeth,Oct 2,eebf5ab,Not testable on production until the feed change is deployed,Y
+The row scrolls with the other rows. It does not stay pinned.","User: 'I like it' with one tweak (not pinned). Tweak applied. No separate recheck reported. On production it needs the lineup-feed change deployed, which has not been done. Steps and expected result rewritten Oct 3 in the new style; the earlier pass was against the previous wording.",Pass (tweak applied; recheck not recorded),iPhone 16 Pro Max / Safari,Local phone preview: 10.0.0.149:3101/signup?preview=...,Viradeth,Oct 2,eebf5ab,"Not testable on production until the feed change is deployed
+SCREEN CHANGED (checked against the code 2026-11-30): your own row is no longer tinted red; the ""YOU"" badge stays. Update the expected result before running.",Y
 SHD-RND-001,SD-009,Show-day experience (signed in),Scrolling & rendering,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Lineup scrolls under a pinned header,Functional / UI,P1,"- The phone preview is running: on the Mac, in the beezer folder, `npm run dev:phone` is running, and the iPhone is on the same Wi-Fi as the Mac.
 - The preview uses a made-up comic, Lori Peck, with the real lineup from the host's sheet. Nothing is saved or sent.
 - The lineup has at least 15 names, so the list is long enough to scroll.","1. Go to http://10.0.0.149:3101/signup?preview=selected
 2. On the Sign-Up page, put a finger on the list of names and scroll up and down.","The header bar, the show date, the ""Signed in as"" row and the ""TONIGHT'S LINEUP"" header stay in place.
 Only the names move.
-You can scroll the last name fully into view, above the bottom tab bar.","Tester asked for names scrollable with headers pinned, then asked for the 'Tonight's lineup' header to stay too. Rebuilt Apple-style (sticky header, inset grouped list). User reported 'Great!' and 'I love it!'. Steps and expected result rewritten Oct 3 in the new style; the earlier pass was against the previous wording.",Pass after fix,iPhone 16 Pro Max / Safari,Local phone preview: 10.0.0.149:3101/signup?preview=...,Viradeth,Oct 2,,Two rounds of requested changes,Y
+You can scroll the last name fully into view, above the bottom tab bar.","Tester asked for names scrollable with headers pinned, then asked for the 'Tonight's lineup' header to stay too. Rebuilt Apple-style (sticky header, inset grouped list). User reported 'Great!' and 'I love it!'. Steps and expected result rewritten Oct 3 in the new style; the earlier pass was against the previous wording.",Pass after fix,iPhone 16 Pro Max / Safari,Local phone preview: 10.0.0.149:3101/signup?preview=...,Viradeth,Oct 2,,"Two rounds of requested changes
+SCREEN CHANGED (checked against the code 2026-11-30): the lineup no longer has a header band or comic count; a ""Start time"" label sits above the times. Update the expected result before running.",Y
 SHD-RND-002,SD-014,Show-day experience (signed in),Scrolling & rendering,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,No row shows above the lineup header,UI / Rendering,P1,"- The phone preview is running: on the Mac, in the beezer folder, `npm run dev:phone` is running, and the iPhone is on the same Wi-Fi as the Mac.
 - The preview uses a made-up comic, Lori Peck, with the real lineup from the host's sheet. Nothing is saved or sent.
 - The lineup has at least 15 names.","1. Go to http://10.0.0.149:3101/signup?preview=selected
 2. Scroll the list slowly until the first names slide up under the ""TONIGHT'S LINEUP"" header.
 3. Stop scrolling and look at the edge above the header, between the ""Signed in as"" row and the header.","Rows disappear fully behind the header.
-No part of a name, a ""5 min"" or a time shows above the header's top edge.","FAIL twice: a sliver of a row showed above the header, even after the header was made solid. Handed to another agent; fix reported as commit 9062858 and 'all six screens pass'. The user's own recheck of this fix is not in this chat. Steps and expected result rewritten Oct 3 in the new style; the earlier pass was against the previous wording.","Fail, then Fixed (recheck not recorded here)",iPhone 16 Pro Max / Safari,Local phone preview: 10.0.0.149:3101/signup?preview=...,Viradeth,Oct 2,8b1b0bc (still failing); 9062858 (fix),"Defect found by tester. Not reproducible in the Playwright emulator, only on the real iPhone.",Y
+No part of a name, a ""5 min"" or a time shows above the header's top edge.","FAIL twice: a sliver of a row showed above the header, even after the header was made solid. Handed to another agent; fix reported as commit 9062858 and 'all six screens pass'. The user's own recheck of this fix is not in this chat. Steps and expected result rewritten Oct 3 in the new style; the earlier pass was against the previous wording.","Fail, then Fixed (recheck not recorded here)",iPhone 16 Pro Max / Safari,Local phone preview: 10.0.0.149:3101/signup?preview=...,Viradeth,Oct 2,8b1b0bc (still failing); 9062858 (fix),"Defect found by tester. Not reproducible in the Playwright emulator, only on the real iPhone.
+SCREEN CHANGED (checked against the code 2026-11-30): the lineup no longer has a header band or comic count; a ""Start time"" label sits above the times. Update the expected result before running.",Y
 SHD-RND-003,SD-016,Show-day experience (signed in),Scrolling & rendering,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone SE (narrow),Nothing is cut off on a narrow phone,Compatibility,P2,"- The phone preview is running: on the Mac, in the beezer folder, `npm run dev:phone` is running, and the iPhone is on the same Wi-Fi as the Mac.
 - The preview uses a made-up comic, Lori Peck, with the real lineup from the host's sheet. Nothing is saved or sent.
 - An iPhone SE, or another phone about 360 points wide.","1. Go to http://10.0.0.149:3101/signup?preview=selected
@@ -268,7 +274,8 @@ SHD-LIV-001,SD-017,Show-day experience (signed in),Live data (production),Mobile
 3. On Friday after 6:00 AM, go to https://stagetimepnw.tapandlaunch.com/signup and sign in as vxayananh+live1@gmail.com.
 4. On the Sign-Up page, find the green card and the lineup card.
 5. In the Sheet, change that comic's TIME to 8:00 PM. Wait one minute.","After step 4: the green card reads ""You're in!"" with no time or set length. In the lineup card, the comic's row has a red tint and a ""YOU"" badge, with ""5 min"" and ""7:00 PM"".
-After step 5: within a minute the row shows ""8:00 PM"" and keeps its YOU badge.","Cannot run yet: lineup_url is not set on production and the feed change is not deployed. Not yet run. The expected result is written from the code and the screen texts, not yet seen on screen.",Not run (blocked),iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com/signup,Viradeth,,,Blocked until launch-day setup,Y
+After step 5: within a minute the row shows ""8:00 PM"" and keeps its YOU badge.","Cannot run yet: lineup_url is not set on production and the feed change is not deployed. Not yet run. The expected result is written from the code and the screen texts, not yet seen on screen.",Not run (blocked),iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com/signup,Viradeth,,,"Blocked until launch-day setup
+SCREEN CHANGED (checked against the code 2026-11-30): your own row is no longer tinted red; the ""YOU"" badge stays; the ""You're in!"" card now shows a time and set length. Update the expected result before running.",Y
 SHD-ENV-001,SD-001,Show-day experience (signed in),Preview environment,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone + Mac (phone preview),Phone preview loads on the iPhone,Environment,P3,"- The Mac and the iPhone are on the same Wi-Fi.
 - The Mac's address is 10.0.0.149 (it changes if the Mac joins a different network).","1. On the Mac, open Terminal, go to the beezer folder and run `npm run dev:phone`. Leave it running.
 2. On the iPhone, open Safari and go to http://10.0.0.149:3101/signup?preview=selected","The page loads. A blue dashed box at the top reads ""PREVIEW · local only"" and has six buttons: Selected, Not selected, Didn't request, Not posted yet, Thursday night, Signed out.",First attempt failed (router blocks nip.io). Switched to plain IP. User: 'ok i see it'. Steps and expected result rewritten Oct 3 in the new style; the earlier pass was against the previous wording.,Pass after fix,iPhone 16 Pro Max / Safari,Local phone preview: 10.0.0.149:3101/signup?preview=...,Viradeth,Oct 2,,"Dev-only fix, not shipped as a feature",N
@@ -285,7 +292,8 @@ CMP-MOB-001,SU-023,Compatibility & entry points,Mobile browsers,Mobile browser,P
 7. Tick both agreement boxes.
 8. Tap the Request my spot button.","After step 3: the Code screen appears and the code email arrives.
 After step 4: the ""Signed in as"" row appears at the top and the Request form is shown.
-After step 8: the Requested card appears, headed ""You're on the request list for Friday, …"".",Not yet run. Added to complete the platform matrix.,Not run,Android / iPhone,Production: stagetimepnw.tapandlaunch.com/signup,Viradeth,,,Planned for the Oct 22 final round,Y
+After step 8: the Requested card appears, headed ""You're on the request list for Friday, …"".",Not yet run. Added to complete the platform matrix.,Not run,Android / iPhone,Production: stagetimepnw.tapandlaunch.com/signup,Viradeth,,,"Planned for the Oct 22 final round
+SCREEN CHANGED (checked against the code 2026-11-30): the Requested card heading now reads ""You're on the Request list"" (no date in it). Update the expected result before running.",Y
 CMP-MOB-002,SU-024,Compatibility & entry points,Mobile browsers,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone (installed app),Installed app from Add to Home Screen opens and keeps you signed in,Compatibility,P2,"- Requests are open (the Sign-Up page shows the green ""Open"" pill).
 - You are signed out. If the Sign-Up page shows a ""Signed in as"" row, tap Sign Out first.
 - Access to the Gmail inbox for vxayananh@gmail.com.
@@ -311,7 +319,8 @@ CMP-SOC-001,SU-004,Compatibility & entry points,Social in-app links (Instagram),
 7. Under ""Performed at this show before?"", tap Yes.
 8. Tick both agreement boxes.
 9. Tap the Request my spot button.","After step 2: the Sign-Up page opens (in Safari on your phone).
-After step 9: the Requested card appears, headed ""You're on the request list for Friday, …"".",Passed. User reported 'I love it amazing!' and asked for one tweak: remove the 'Not you?' link. Steps and expected result rewritten Oct 3 in the new style; the earlier pass was against the previous wording.,Pass after fix,iPhone 16 Pro Max / Safari (from Instagram),Production: stagetimepnw.tapandlaunch.com/signup,Viradeth,Oct 1,,'Not you?' link removed on request,Y
+After step 9: the Requested card appears, headed ""You're on the request list for Friday, …"".",Passed. User reported 'I love it amazing!' and asked for one tweak: remove the 'Not you?' link. Steps and expected result rewritten Oct 3 in the new style; the earlier pass was against the previous wording.,Pass after fix,iPhone 16 Pro Max / Safari (from Instagram),Production: stagetimepnw.tapandlaunch.com/signup,Viradeth,Oct 1,,"'Not you?' link removed on request
+SCREEN CHANGED (checked against the code 2026-11-30): the Requested card heading now reads ""You're on the Request list"" (no date in it). Update the expected result before running.",Y
 CMP-SOC-002,SU-005,Compatibility & entry points,Social in-app links (Instagram),In-app / social link,Pass 1.0 · Mobile,Mobile · iPhone via Instagram,Link in the Instagram bio opens the Sign-Up page and sign-up works,Compatibility,P1,"- Requests are open (the Sign-Up page shows the green ""Open"" pill).
 - You are signed out. If the Sign-Up page shows a ""Signed in as"" row, tap Sign Out first.
 - Access to the Gmail inbox for vxayananh@gmail.com.
@@ -325,7 +334,7 @@ CMP-SOC-002,SU-005,Compatibility & entry points,Social in-app links (Instagram),
 7. Under ""Performed at this show before?"", tap Yes.
 8. Tick both agreement boxes.
 9. Tap the Request my spot button.","After step 2: the Sign-Up page opens.
-After step 9: the Requested card appears, headed ""You're on the request list for Friday, …"".",User reported 'everything works!'. Steps and expected result rewritten Oct 3 in the new style; the earlier pass was against the previous wording.,Pass,iPhone 16 Pro Max / Safari (from Instagram),Production: stagetimepnw.tapandlaunch.com/signup,Viradeth,Oct 1,,,Y
+After step 9: the Requested card appears, headed ""You're on the request list for Friday, …"".",User reported 'everything works!'. Steps and expected result rewritten Oct 3 in the new style; the earlier pass was against the previous wording.,Pass,iPhone 16 Pro Max / Safari (from Instagram),Production: stagetimepnw.tapandlaunch.com/signup,Viradeth,Oct 1,,"SCREEN CHANGED (checked against the code 2026-11-30): the Requested card heading now reads ""You're on the Request list"" (no date in it). Update the expected result before running.",Y
 CMP-SOC-003,SU-006,Compatibility & entry points,Social in-app links (Instagram),In-app / social link,Pass 1.0 · Mobile,Mobile · iPhone via Instagram,Code sign-in works inside Instagram's own browser,Compatibility,P2,"- Requests are open (the Sign-Up page shows the green ""Open"" pill).
 - You are signed out. If the Sign-Up page shows a ""Signed in as"" row, tap Sign Out first.
 - Access to the Gmail inbox for vxayananh@gmail.com.
@@ -351,7 +360,8 @@ CMP-DSK-001,SU-025,Compatibility & entry points,Desktop browsers,Desktop browser
 8. Click the Request my spot button.","After step 3: the Code screen appears and the code email arrives.
 After step 4: the ""Signed in as"" row appears at the top and the Request form is shown.
 After step 8: the Requested card appears, headed ""You're on the request list for Friday, …"".
-The page is a centered, narrow column that is easy to read on a wide screen.",Not yet run. Added to complete the platform matrix.,Not run,Desktop,Production: stagetimepnw.tapandlaunch.com/signup,Viradeth,,,Planned for the Oct 22 final round,Y
+The page is a centered, narrow column that is easy to read on a wide screen.",Not yet run. Added to complete the platform matrix.,Not run,Desktop,Production: stagetimepnw.tapandlaunch.com/signup,Viradeth,,,"Planned for the Oct 22 final round
+SCREEN CHANGED (checked against the code 2026-11-30): the Requested card heading now reads ""You're on the Request list"" (no date in it). Update the expected result before running.",Y
 CMP-DSK-002,SU-026,Compatibility & entry points,Desktop browsers,Desktop browser,Desktop pass (next),Desktop · Firefox,Full sign-up works in desktop Firefox,Compatibility,P2,"- A Mac with the Firefox browser (window at normal full width).
 - Requests are open (the Sign-Up page shows the green ""Open"" pill).
 - You are signed out. If the Sign-Up page shows a ""Signed in as"" row, tap Sign Out first.
@@ -366,7 +376,8 @@ CMP-DSK-002,SU-026,Compatibility & entry points,Desktop browsers,Desktop browser
 8. Click the Request my spot button.","After step 3: the Code screen appears and the code email arrives.
 After step 4: the ""Signed in as"" row appears at the top and the Request form is shown.
 After step 8: the Requested card appears, headed ""You're on the request list for Friday, …"".
-The page is a centered, narrow column that is easy to read on a wide screen.",Not yet run. Added to complete the platform matrix.,Not run,Desktop,Production: stagetimepnw.tapandlaunch.com/signup,Viradeth,,,Planned for the Oct 22 final round,Y
+The page is a centered, narrow column that is easy to read on a wide screen.",Not yet run. Added to complete the platform matrix.,Not run,Desktop,Production: stagetimepnw.tapandlaunch.com/signup,Viradeth,,,"Planned for the Oct 22 final round
+SCREEN CHANGED (checked against the code 2026-11-30): the Requested card heading now reads ""You're on the Request list"" (no date in it). Update the expected result before running.",Y
 CMP-DSK-003,SU-027,Compatibility & entry points,Desktop browsers,Desktop browser,Desktop pass (next),Desktop · Safari (Mac),Full sign-up works in desktop Safari,Compatibility,P2,"- A Mac with the Safari browser (window at normal full width).
 - Requests are open (the Sign-Up page shows the green ""Open"" pill).
 - You are signed out. If the Sign-Up page shows a ""Signed in as"" row, tap Sign Out first.
@@ -381,7 +392,8 @@ CMP-DSK-003,SU-027,Compatibility & entry points,Desktop browsers,Desktop browser
 8. Click the Request my spot button.","After step 3: the Code screen appears and the code email arrives.
 After step 4: the ""Signed in as"" row appears at the top and the Request form is shown.
 After step 8: the Requested card appears, headed ""You're on the request list for Friday, …"".
-The page is a centered, narrow column that is easy to read on a wide screen.",Not yet run. Added to complete the platform matrix.,Not run,Desktop,Production: stagetimepnw.tapandlaunch.com/signup,Viradeth,,,Planned for the Oct 22 final round,Y
+The page is a centered, narrow column that is easy to read on a wide screen.",Not yet run. Added to complete the platform matrix.,Not run,Desktop,Production: stagetimepnw.tapandlaunch.com/signup,Viradeth,,,"Planned for the Oct 22 final round
+SCREEN CHANGED (checked against the code 2026-11-30): the Requested card heading now reads ""You're on the Request list"" (no date in it). Update the expected result before running.",Y
 PLT-APP-001,TL-001,TapAndLaunch platform,Published app shell,Desktop browser,Outside StageTime,Desktop · Chrome,Sign-Up tab shows in the bottom bar,Functional / UI,P2,"- Outside StageTime: this case is about the TapAndLaunch product, not the sign-up.
 - The local app is running at http://stagetimepnw.localhost:3100 (npm run dev).","1. In Chrome on the Mac, go to http://stagetimepnw.localhost:3100/
 2. Look at the bar at the bottom of the page.","The bottom bar shows three tabs: Home, Submit Your Open Mic and Open Mic Sign-Up (Sign-Up & Lineup after launch).","Tester sent a screenshot showing the three tabs, then asked about the header logo and banner (led to the header bar feature). Steps and expected result rewritten Oct 3 in the new style; the earlier pass was against the previous wording.",Pass (observed),Mac / Chrome,Local dev: stagetimepnw.localhost:3100/signup,Viradeth,Oct 1,,Triggered the header bar request,Y
@@ -403,3 +415,278 @@ PLT-BLD-004,TL-006,TapAndLaunch platform,Builder & dashboard,Emulator / simulato
 - The iOS Simulator and the Android emulator are open.","1. In the phone browser, go to http://localhost:3100/login and log in as newcustomer@example.com.
 2. Tap Choose a template, choose Local business, name it anything and tap Create app.
 3. In the builder, tap each button and open each page.",The app is created and every button and page works.,Run by the assistant at the tester's request; the tester supplied the screenshots. The tester asked to include the phone emulators. Steps and expected result rewritten Oct 3 in the new style; the earlier pass was against the previous wording.,Pass (run by assistant),"iOS Simulator, Android emulator",Local,Claude,Oct 1,,Four phone fixes made and pushed,N
+TMR-SET-001,,Timer tab (hosts),Set length,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Timer tab shows the Who box and set length,UI,P1,"- You are signed in on your phone with a host account (ask Viradeth for one).
+- No set lengths have been changed tonight.",1. Go to https://stagetimepnw.tapandlaunch.com and tap Timer in the bottom bar.,"A ""Lineup board"" link is at the top.
+The ""Who"" box reads ""Everyone"".
+Under ""Set length"" is a number with ""min"", a minus and a plus button, and the line ""From the sheet"".
+A blue hint reads ""Tap – or + to change, then tap Set"".",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,"Seen 2026-11-29: ""Everyone"" shows the number of the first comic after the host, even when most comics have a different one.",Y
+TMR-SET-002,,Timer tab (hosts),Set length,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Change the set length for everyone,Functional,P1,"- You are signed in on your phone with a host account (ask Viradeth for one).
+- It is NOT a show night. What you do here changes what every phone and the TV show. Put things back when you finish.","1. Go to https://stagetimepnw.tapandlaunch.com and tap Timer in the bottom bar.
+2. Tap + once.
+3. Tap the button that reads ""Set everyone to N min"".
+4. Tap Home.","After step 2: the number goes up by 1 and a Set button appears.
+After step 3: a card reads ""Set everyone to N min"" and then goes away. The line under the number reads ""Set by the hosts tonight"".
+After step 4: the comics' rows show the new length and the later times have moved.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+TMR-SET-003,,Timer tab (hosts),Set length,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Change one comic only,Functional,P1,"- You are signed in on your phone with a host account (ask Viradeth for one).
+- It is NOT a show night. What you do here changes what every phone and the TV show. Put things back when you finish.","1. Go to https://stagetimepnw.tapandlaunch.com and tap Timer in the bottom bar.
+2. Tap the ""Who"" box.
+3. Tap one comic's name.
+4. Tap + once.
+5. Tap ""Set <name> to N min"".","After step 2: a list shows ""Everyone"" and every comic with their minutes. The hosts' own row is not in the list.
+After step 3: the list closes and the box shows that comic's name.
+After step 5: a card reads ""Set <name> to N min"", and the line under the number reads ""Just <name> · everyone else N min"".
+Only that comic's row changes on Home.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+TMR-SET-004,,Timer tab (hosts),Set length,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Put one comic back to the same as everyone,Functional,P2,"- You are signed in on your phone with a host account (ask Viradeth for one).
+- It is NOT a show night. What you do here changes what every phone and the TV show. Put things back when you finish.
+- One comic has their own length (do TMR-SET-003 first).","1. Go to https://stagetimepnw.tapandlaunch.com and tap Timer in the bottom bar.
+2. Pick that comic in the ""Who"" box.
+3. Tap ""Put <name> back to N min"".","A card reads ""<name> is back to the same as everyone"".
+The line under the number reads ""Same as everyone"" and the ""Put … back"" button is gone.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+TMR-SET-005,,Timer tab (hosts),Set length,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Set length cannot go below 1 or above 60,Functional / Negative,P3,- You are signed in on your phone with a host account (ask Viradeth for one).,"1. Go to https://stagetimepnw.tapandlaunch.com and tap Timer in the bottom bar.
+2. Tap minus until it stops.
+3. Tap plus until it stops. Do not tap Set.","The number stops at 1 and the minus button turns grey.
+The number stops at 60 and the plus button turns grey.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+TMR-SET-006,,Timer tab (hosts),Set length,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Picked comic is remembered after leaving the tab,Functional,P3,- You are signed in on your phone with a host account (ask Viradeth for one).,"1. Go to https://stagetimepnw.tapandlaunch.com and tap Timer in the bottom bar.
+2. Pick one comic in the ""Who"" box.
+3. Tap Home, then tap Timer.","The ""Who"" box still shows the comic you picked.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+TMR-SET-007,,Timer tab (hosts),Set length,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Save failure shows an error,Functional / Negative,P2,"- You are signed in on your phone with a host account (ask Viradeth for one).
+- You can turn on Airplane Mode.","1. Go to https://stagetimepnw.tapandlaunch.com and tap Timer in the bottom bar.
+2. Turn on Airplane Mode.
+3. Tap +, then tap the Set button.","The message ""That didn't save. Check the connection and try again."" appears.
+After you turn Airplane Mode off and reload, the old length is still there.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+TMR-RST-001,,Timer tab (hosts),Restart the show,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,First tap only asks to confirm,Functional,P1,- You are signed in as a host who is a show admin.,"1. Go to https://stagetimepnw.tapandlaunch.com and tap Timer in the bottom bar.
+2. Tap ""Restart the show"" once.
+3. Wait 5 seconds without tapping.","Before step 2 the button reads ""Restart the show"" and ""Tap twice to start over"".
+After step 2 it reads ""Tap again to restart"" and ""Clears the timer and checks"".
+After step 3 it reads ""Restart the show"" again. Nothing was restarted.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+TMR-RST-002,,Timer tab (hosts),Restart the show,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Second tap restarts the show,Functional,P1,"- You are signed in as a host who is a show admin.
+- It is NOT a show night. What you do here changes what every phone and the TV show. Put things back when you finish.
+- At least one comic has been started and stopped.","1. Go to https://stagetimepnw.tapandlaunch.com and tap Timer in the bottom bar.
+2. Tap ""Restart the show"" twice, quickly.
+3. Tap Home.","A message reads ""Show restarted"".
+On Home no row is marked finished or LIVE, and the bar is back to its before-show state.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+TMR-RST-003,,Timer tab (hosts),Restart the show,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Hosts who are not show admins do not see Restart,Functional / Privacy,P2,- You are signed in as a host who is not a show admin.,1. Go to https://stagetimepnw.tapandlaunch.com and tap Timer in the bottom bar.,"The set length controls are shown. There is no ""Start over"" heading and no ""Restart the show"" button.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+SHW-BAR-001,,Show clock & lineup rows,Host clock bar,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Home before the show starts (host),UI,P1,"- You are signed in on your phone with a host account (ask Viradeth for one).
+- The show clock has not been started (if it has, use Timer tab > Restart the show).",1. Go to https://stagetimepnw.tapandlaunch.com and tap Home in the bottom bar.,"The first row has a ""HOSTS"" tag. The next row has an ""ON DECK"" tag with a yellow outline.
+Later rows show ""Est."" above their times.
+A bar above the bottom tabs shows the hosts' set length, a dim STOP button and a lit START button.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+SHW-BAR-002,,Show clock & lineup rows,Host clock bar,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,First START times the hosts' own set,Functional,P1,"- You are signed in on your phone with a host account (ask Viradeth for one).
+- It is NOT a show night. What you do here changes what every phone and the TV show. Put things back when you finish.
+- The show clock has not been started (if it has, use Timer tab > Restart the show).","1. Go to https://stagetimepnw.tapandlaunch.com and tap Home in the bottom bar.
+2. Tap START.","The hosts' row gets a ""LIVE"" tag, a countdown and a progress line.
+The first comic stays ""ON DECK"".
+The bar counts down. STOP is lit and START is dim.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+SHW-BAR-003,,Show clock & lineup rows,Host clock bar,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,STOP ends the set and shows the next length,Functional,P1,"- You are signed in on your phone with a host account (ask Viradeth for one).
+- It is NOT a show night. What you do here changes what every phone and the TV show. Put things back when you finish.
+- A set is running.","1. Go to https://stagetimepnw.tapandlaunch.com and tap Home in the bottom bar.
+2. Tap STOP.","The countdown stops and the ""LIVE"" tag goes away.
+The bar shows the next comic's set length. START is lit and STOP is dim.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+SHW-BAR-004,,Show clock & lineup rows,Host clock bar,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,START for a comic moves ON DECK to the next one,Functional,P1,"- You are signed in on your phone with a host account (ask Viradeth for one).
+- It is NOT a show night. What you do here changes what every phone and the TV show. Put things back when you finish.
+- The hosts' set has been started and stopped.","1. Go to https://stagetimepnw.tapandlaunch.com and tap Home in the bottom bar.
+2. Tap START.","The comic who was ON DECK now shows ""LIVE"" with a countdown.
+The comic after them shows ""ON DECK"".
+The estimated times of later comics update.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+SHW-BAR-005,,Show clock & lineup rows,Host clock bar,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Last 10 seconds and over time,UI / Timed,P1,"- You are signed in on your phone with a host account (ask Viradeth for one).
+- It is NOT a show night. What you do here changes what every phone and the TV show. Put things back when you finish.
+- A short set (1 min) is running.","1. Go to https://stagetimepnw.tapandlaunch.com and tap Home in the bottom bar.
+2. Watch the bar until the time runs out, then wait 15 more seconds.","With 10 seconds or less left, the digits and the bar outline turn red.
+After zero the bar turns dark red and counts up, for example ""+0:15"".",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+SHW-BAR-006,,Show clock & lineup rows,Host clock bar,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,After the last comic the bar says That's the show,Functional,P2,"- You are signed in on your phone with a host account (ask Viradeth for one).
+- It is NOT a show night. What you do here changes what every phone and the TV show. Put things back when you finish.
+- The last comic in the lineup is on stage.","1. Go to https://stagetimepnw.tapandlaunch.com and tap Home in the bottom bar.
+2. Tap STOP.
+3. Tap RESET.","After step 2: the bar reads ""That's the show"" and the right button reads ""RESET"".
+After step 3: the bar and rows go back to the before-show state.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+SHW-ROW-001,,Show clock & lineup rows,Lineup rows,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Finished sets are marked,UI,P2,"- You are signed in on your phone with a host account (ask Viradeth for one).
+- It is NOT a show night. What you do here changes what every phone and the TV show. Put things back when you finish.
+- At least one comic has been started and stopped.",1. Go to https://stagetimepnw.tapandlaunch.com and tap Home in the bottom bar.,The finished comic's row has no tag and shows a check mark where the time was.,,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+SHW-ROW-002,,Show clock & lineup rows,Lineup rows,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Estimated times follow the real show,Functional / Timed,P2,"- You are signed in on your phone with a host account (ask Viradeth for one).
+- It is NOT a show night. What you do here changes what every phone and the TV show. Put things back when you finish.
+- A comic with a 3 minute set has just been started.","1. Go to https://stagetimepnw.tapandlaunch.com and tap Home in the bottom bar.
+2. Compare the start time of the LIVE comic with the ""Est."" time of the next one.",The next comic's estimate is about 4 minutes later (their 3 minutes plus a short changeover).,,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+SHW-CMC-001,,Show clock & lineup rows,Comic view,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,A selected comic sees the live rows but no STOP or START,Functional / Privacy,P1,"- You are signed in as a comic who is in tonight's lineup.
+- A host starts a set on another phone.",1. Go to https://stagetimepnw.tapandlaunch.com/signup,"Your row has a ""YOU"" badge. The performing comic shows ""LIVE"" and the next shows ""ON DECK"".
+There is no bar with STOP or START anywhere.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+SHW-CMC-002,,Show clock & lineup rows,Comic view,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Comic is buzzed when they become ON DECK,Integration,P1,"- You are signed in as a comic in the lineup, with notifications turned on.
+- A second person is signed in as a host.
+- It is NOT a show night. What you do here changes what every phone and the TV show. Put things back when you finish.","1. Keep your phone locked.
+2. The host starts the comic just before you.",A notification arrives on your phone telling you that you are up next.,,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+SHW-SYN-001,,Show clock & lineup rows,Sync,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,"Phones, board and TV show the same clock",Integration,P1,"- You are signed in on your phone with a host account (ask Viradeth for one).
+- It is NOT a show night. What you do here changes what every phone and the TV show. Put things back when you finish.
+- A second phone and a screen showing the TV page are next to you.","1. Go to https://stagetimepnw.tapandlaunch.com and tap Home in the bottom bar.
+2. Tap START.","Within a few seconds the second phone, the TV page and the lineup board show the same person performing, the same time left (within a second or two) and the same person on deck.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+AIH-SCR-001,,DeepSeek lineup helper (hosts),Screen,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,DeepSeek tab opens with the Lineup helper,UI,P2,- You are signed in on your phone with a host account (ask Viradeth for one).,1. Go to https://stagetimepnw.tapandlaunch.com and tap DeepSeek in the bottom bar.,"The heading reads ""Lineup helper"" with ""Ask about the lineup, or tell me to add, move or remove a comic.""
+The box at the bottom reads ""Ask about the lineup…"" and the send button is dim while the box is empty.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+AIH-CMD-001,,DeepSeek lineup helper (hosts),Sheet edits,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Add a comic,Functional,P1,"- You are signed in on your phone with a host account (ask Viradeth for one).
+- This changes the real sign-up sheet. Use only made-up people, and delete them when you finish.","1. Go to https://stagetimepnw.tapandlaunch.com and tap DeepSeek in the bottom bar.
+2. Type ""add Test Comic below <a name in the lineup>"" and send.
+3. Wait up to a minute, then open Home and the sheet.","A ""Thinking"" bubble appears, then a reply that ends with ""The lineup updates within a minute."" It does not ask you to confirm first.
+Test Comic is in the lineup and in the sheet, just below the name you gave.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+AIH-CMD-002,,DeepSeek lineup helper (hosts),Sheet edits,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Move a comic,Functional,P1,"- You are signed in on your phone with a host account (ask Viradeth for one).
+- This changes the real sign-up sheet. Use only made-up people, and delete them when you finish.
+- Test Comic is in the lineup.","1. Go to https://stagetimepnw.tapandlaunch.com and tap DeepSeek in the bottom bar.
+2. Type ""move Test Comic to the top"" and send.
+3. Wait up to a minute, then open Home.","The reply ends with ""The lineup updates within a minute.""
+Test Comic has moved to the top of the comics.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,"Not verified: where ""top"" lands relative to the hosts' row.",Y
+AIH-CMD-003,,DeepSeek lineup helper (hosts),Sheet edits,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Swap two comics,Functional,P1,"- You are signed in on your phone with a host account (ask Viradeth for one).
+- This changes the real sign-up sheet. Use only made-up people, and delete them when you finish.
+- Two made-up comics are in the lineup.","1. Go to https://stagetimepnw.tapandlaunch.com and tap DeepSeek in the bottom bar.
+2. Type ""swap Test Comic and Test Comic Two"" and send.
+3. Wait up to a minute, then open Home.","The reply ends with ""The lineup updates within a minute.""
+The two comics have traded places.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+AIH-CMD-004,,DeepSeek lineup helper (hosts),Remove and bring back,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,"Remove a comic, then bring them back",Functional,P1,"- You are signed in on your phone with a host account (ask Viradeth for one).
+- It is NOT a show night. What you do here changes what every phone and the TV show. Put things back when you finish.
+- Test Comic is in the lineup.","1. Go to https://stagetimepnw.tapandlaunch.com and tap DeepSeek in the bottom bar.
+2. Type ""remove Test Comic"" and send.
+3. Open Home.
+4. Go back to DeepSeek, type ""Test Comic is back"" and send.","After step 2: the reply reads ""Removed Test Comic from tonight's lineup.""
+After step 3: Test Comic is not in the lineup.
+After step 4: the reply reads ""Put Test Comic back on the lineup."" and the row returns.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+AIH-CMD-005,,DeepSeek lineup helper (hosts),Remove and bring back,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Mark a no-show,Functional,P2,"- You are signed in on your phone with a host account (ask Viradeth for one).
+- It is NOT a show night. What you do here changes what every phone and the TV show. Put things back when you finish.
+- Test Comic is in the lineup.","1. Go to https://stagetimepnw.tapandlaunch.com and tap DeepSeek in the bottom bar.
+2. Type ""Test Comic is a no-show"" and send.","The reply reads ""No-show: took Test Comic off the lineup."" and Test Comic leaves the lineup on Home.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+AIH-CMD-006,,DeepSeek lineup helper (hosts),Stage commands,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Put a comic on deck,Functional,P2,"- You are signed in on your phone with a host account (ask Viradeth for one).
+- It is NOT a show night. What you do here changes what every phone and the TV show. Put things back when you finish.","1. Go to https://stagetimepnw.tapandlaunch.com and tap DeepSeek in the bottom bar.
+2. Type ""<name> on deck"" and send.
+3. Open Home.","The reply starts with ""<name> is on deck.""
+On Home that comic is marked ""ON DECK"".",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,Not verified: how this command affects the running clock.,Y
+AIH-ERR-001,,DeepSeek lineup helper (hosts),Replies,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,"Unknown, unclear and duplicate names",Functional / Negative,P2,"- You are signed in on your phone with a host account (ask Viradeth for one).
+- Two comics in the lineup share a first name (for the second step).","1. Go to https://stagetimepnw.tapandlaunch.com and tap DeepSeek in the bottom bar.
+2. Type ""remove Zebulon"" and send.
+3. Type ""remove <the shared first name>"" and send.
+4. Type ""add <a name already in the lineup> to the end"" and send.","""I don't see Zebulon on the lineup.""
+A question that starts ""Which one:"" and lists the matching names.
+""<name> is already on the lineup.""
+The lineup does not change.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+AIH-ERR-002,,DeepSeek lineup helper (hosts),Replies,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Undo is not available yet,Functional / Negative,P3,- You are signed in on your phone with a host account (ask Viradeth for one).,"1. Go to https://stagetimepnw.tapandlaunch.com and tap DeepSeek in the bottom bar.
+2. Type ""undo"" and send.","The reply starts ""I can't undo yet. Tell me the change to reverse"".",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+AIH-ERR-003,,DeepSeek lineup helper (hosts),Replies,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,No connection keeps what you typed,Functional / Negative,P2,"- You are signed in on your phone with a host account (ask Viradeth for one).
+- You can turn on Airplane Mode.","1. Go to https://stagetimepnw.tapandlaunch.com and tap DeepSeek in the bottom bar.
+2. Type a question.
+3. Turn on Airplane Mode and send.","The reply reads ""The AI didn't answer. Try again.""
+Your text is back in the box.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+AIH-ACC-001,,DeepSeek lineup helper (hosts),Access,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Only hosts can use the helper,Functional / Privacy,P1,- You have a comic account that is not a host.,"1. Signed out, go to https://stagetimepnw.tapandlaunch.com/ai
+2. Sign in with the comic account and open the same address.","Signed out: ""Sign in to use the AI"" with a ""Go to Sign-Up"" button.
+Signed in as a comic: ""The AI is for the hosts"". There is no box to type in.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+HST-CHT-001,,Hosts chat,Hosts chat,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Hosts tab shows the chat and the Comedians switch,UI,P2,- You are signed in on your phone with a host account (ask Viradeth for one).,1. Go to https://stagetimepnw.tapandlaunch.com and tap Hosts in the bottom bar.,"The heading reads ""Hosts"" with two switches, ""Hosts chat"" and ""Comedians"".
+A line reads ""Only <host names> can see this chat."" and the newest message is at the bottom.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+HST-CHT-002,,Hosts chat,Hosts chat,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Send a message to the other hosts,Functional,P1,"- You are signed in on your phone with a host account (ask Viradeth for one).
+- A second host has the same screen open. The message is real, so tell the hosts first.","1. Go to https://stagetimepnw.tapandlaunch.com and tap Hosts in the bottom bar.
+2. Tap the ""Message"" box, type ""Test message"" and tap the send arrow.","Your message appears on the right in a red bubble and the box empties.
+The second host sees it without reloading.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+HST-CHT-003,,Hosts chat,Hosts chat,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Send a photo,Functional,P2,"- You are signed in on your phone with a host account (ask Viradeth for one).
+- Tell the other hosts first.","1. Go to https://stagetimepnw.tapandlaunch.com and tap Hosts in the bottom bar.
+2. Tap the photo button and pick a picture.","A spinner shows while it sends, then the picture appears in the chat for you and the other hosts.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+HST-CHT-004,,Hosts chat,Hosts chat,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Empty box cannot be sent and Return makes a new line,Functional / Negative,P3,- You are signed in on your phone with a host account (ask Viradeth for one).,"1. Go to https://stagetimepnw.tapandlaunch.com and tap Hosts in the bottom bar.
+2. Look at the send arrow with the box empty.
+3. On a phone, type a word and tap Return.","The send arrow is dim and does nothing.
+Return starts a new line and does not send.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+HST-CHT-005,,Hosts chat,Hosts chat,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,No connection shows a send error,Functional / Negative,P2,"- You are signed in on your phone with a host account (ask Viradeth for one).
+- You can turn on Airplane Mode.","1. Go to https://stagetimepnw.tapandlaunch.com and tap Hosts in the bottom bar.
+2. Turn on Airplane Mode, type a message and send.","The line ""Your message didn't send. Try again."" appears.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+HST-COM-001,,Hosts chat,Comedians threads,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Comedians list shows each thread,UI,P2,- You are signed in on your phone with a host account (ask Viradeth for one).,"1. Go to https://stagetimepnw.tapandlaunch.com and tap Hosts in the bottom bar.
+2. Tap ""Comedians"".","A line reads ""Comedians who wrote on Message the Hosts. Each thread is private to them and the hosts.""
+Each row shows a name, the last message (or ""Photo"") and when it was sent.
+Unread threads have a red dot and a bold name.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+HST-COM-002,,Hosts chat,Comedians threads,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,"Open a thread, reply and go back",Functional,P1,"- You are signed in on your phone with a host account (ask Viradeth for one).
+- A test comic has sent a message to the hosts.","1. Go to https://stagetimepnw.tapandlaunch.com and tap Hosts in the bottom bar.
+2. Tap ""Comedians"", then the test comic's row.
+3. Send ""Test reply"".
+4. Tap the ""Comedians"" back link at the top.","The thread shows ""Private: only <name> and the hosts see this.""
+The reply appears on the right. The test comic can read it.
+You are back on the list and that row is no longer marked unread.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+HST-ACC-001,,Hosts chat,Access,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Comics and signed-out visitors cannot read the hosts' chat,Functional / Privacy,P1,- You have a comic account that is not a host.,"1. Signed out, go to https://stagetimepnw.tapandlaunch.com/hosts
+2. Sign in with the comic account and open the same address.","Signed out: ""Sign in to see the hosts' chat"" and a ""Sign in"" button.
+Signed in as a comic: ""This chat is only for the show's hosts."" No messages are shown.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+CNT-LST-001,,Intake & Contacts (owner),List,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Owner sees every sheet row as a card,UI,P1,- You are signed in with the account that owns the sign-up sheet (Viradeth).,"1. Go to https://stagetimepnw.tapandlaunch.com and tap Intake & Contacts in the bottom bar.
+2. Scroll to the bottom.","The page shows ""Show starts <time>"", ""Add person"" and ""Refresh"".
+Each card shows the name, time, and any email, Instagram and signed-up date, with minus and plus, a pencil and a trash can.
+The last card can be read in full above the bottom tabs.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,"Seen 2026-11-29: the tab label wraps to two lines; on desktop, scrolling past the end also nudged the whole page up.",Y
+CNT-ADD-001,,Intake & Contacts (owner),Add person,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Add a person to the sheet,Functional,P1,"- You are signed in with the account that owns the sign-up sheet (Viradeth).
+- This changes the real sign-up sheet. Use only made-up people, and delete them when you finish.","1. Go to https://stagetimepnw.tapandlaunch.com and tap Intake & Contacts in the bottom bar.
+2. Tap ""Add person"".
+3. Look at the Save button before typing.
+4. Type the name ""Test Comic"" and set 3 minutes.
+5. Tap Save.","The form has ""Name"", ""Set (minutes)"", ""Email"", ""Instagram"" and ""Slot type"", and reads ""The sheet works out the time.""
+Save is dim until there is a name.
+After Save the form closes and Test Comic is in the list and in the sheet.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+CNT-ADD-002,,Intake & Contacts (owner),Add person,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Cancel adds nothing,Functional / Negative,P3,- You are signed in with the account that owns the sign-up sheet (Viradeth).,"1. Go to https://stagetimepnw.tapandlaunch.com and tap Intake & Contacts in the bottom bar.
+2. Tap ""Add person"", type a name, then tap Cancel.",The form closes and the list has not changed.,,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+CNT-MIN-001,,Intake & Contacts (owner),Minutes,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Plus and minus change one set length,Functional,P1,"- You are signed in with the account that owns the sign-up sheet (Viradeth).
+- This changes the real sign-up sheet. Use only made-up people, and delete them when you finish.
+- Test Comic is in the list.","1. Go to https://stagetimepnw.tapandlaunch.com and tap Intake & Contacts in the bottom bar.
+2. Tap + on Test Comic.
+3. Tap − on Test Comic.
+4. Open Home within a minute or two.","The minutes go up by 1, then back down.
+Later times in the list and on Home match the sheet.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+CNT-MIN-002,,Intake & Contacts (owner),Minutes,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Minutes limits and rows with no length,Functional / Negative,P3,"- You are signed in with the account that owns the sign-up sheet (Viradeth).
+- This changes the real sign-up sheet. Use only made-up people, and delete them when you finish.","1. Go to https://stagetimepnw.tapandlaunch.com and tap Intake & Contacts in the bottom bar.
+2. Find a card with no length.
+3. Find or make a card with 1 minute.","A card with no length reads ""– min"" and its minus button is dim.
+At 1 minute the minus button is dim. At 60 minutes the plus button is dim.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+CNT-EDT-001,,Intake & Contacts (owner),Edit,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Edit a person,Functional,P2,"- You are signed in with the account that owns the sign-up sheet (Viradeth).
+- This changes the real sign-up sheet. Use only made-up people, and delete them when you finish.
+- Test Comic is in the list.","1. Go to https://stagetimepnw.tapandlaunch.com and tap Intake & Contacts in the bottom bar.
+2. Tap the pencil on Test Comic.
+3. Change the Instagram handle and tap Save.","The form opens with the current values.
+After Save the card and the sheet show the new handle.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+CNT-DEL-001,,Intake & Contacts (owner),Delete,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,"Delete asks first, then removes the person",Functional,P1,"- You are signed in with the account that owns the sign-up sheet (Viradeth).
+- This changes the real sign-up sheet. Use only made-up people, and delete them when you finish.
+- Test Comic is in the list.","1. Go to https://stagetimepnw.tapandlaunch.com and tap Intake & Contacts in the bottom bar.
+2. Tap the trash can on Test Comic.
+3. Tap ""Keep"".
+4. Tap the trash can again, then ""Yes, delete"".","The card asks ""Delete Test Comic from the sheet?""
+After ""Keep"" nothing changes.
+After ""Yes, delete"" Test Comic is gone from the list and the sheet. Check that no other row was removed.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+CNT-REF-001,,Intake & Contacts (owner),Refresh,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Changes made in the sheet show up,Integration,P2,"- You are signed in with the account that owns the sign-up sheet (Viradeth).
+- This changes the real sign-up sheet. Use only made-up people, and delete them when you finish.","1. Go to https://stagetimepnw.tapandlaunch.com and tap Intake & Contacts in the bottom bar.
+2. Change Test Comic's name directly in the sheet.
+3. Tap ""Refresh"".",The card shows the new name. (Without tapping Refresh it also updates within about 30 seconds.),,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+CNT-ERR-001,,Intake & Contacts (owner),Errors,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,No connection shows an error,Functional / Negative,P2,"- You are signed in with the account that owns the sign-up sheet (Viradeth).
+- You can turn on Airplane Mode.","1. Go to https://stagetimepnw.tapandlaunch.com and tap Intake & Contacts in the bottom bar.
+2. Turn on Airplane Mode and tap ""Refresh"".","A message reads ""Could not reach the sheet"".",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+CNT-ACC-001,,Intake & Contacts (owner),Access,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Nobody but the owner can read the list,Functional / Privacy,P1,- You have a host account that is not the owner.,"1. Signed out, go to https://stagetimepnw.tapandlaunch.com/contacts
+2. Sign in with the other host account and open the same address.","Signed out: ""Sign in to see the contacts"" and a ""Sign in"" button.
+Signed in as another host: ""This tab is only for the sheet owner."" No names or emails are shown.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+BRD-SCR-001,,Lineup board,Public board,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Board opens without signing in,Functional,P2,- You are signed out. The lineup for the coming show is posted and visible.,1. Open https://stagetimepnw.tapandlaunch.com/lineup,"The show name, ""Next show"" or ""Tonight"", the date and a clock are at the top.
+The whole lineup is listed. There are no buttons that change anything.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+BRD-SCR-002,,Lineup board,Public board,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Board before the lineup is up,Copy / UI,P3,"- The lineup for the coming show is not posted yet, or it is too early to show it.",1. Open https://stagetimepnw.tapandlaunch.com/lineup,"The page reads ""We're putting the lineup together"" / ""Check back soon."", or ""The lineup goes up <time>"" / ""Check back then to see who's on.""",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+BRD-LIV-001,,Lineup board,Live,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Board follows the show,Functional / Timed,P1,"- A host starts and stops sets on another phone.
+- It is NOT a show night. What you do here changes what every phone and the TV show. Put things back when you finish.","1. Open https://stagetimepnw.tapandlaunch.com/lineup
+2. Let one set run past zero.","""Performing now"" shows the name with a countdown, and the next comic is highlighted as ""On deck"".
+Past zero the box turns red, shows ""Time"" and counts up.
+The page changes by itself without reloading.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+BRD-MOB-001,,Lineup board,Narrow phone,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Long names are readable on a phone,UI,P3,- The lineup has a long name. Use an iPhone SE or a narrow window.,1. Open https://stagetimepnw.tapandlaunch.com/lineup,The show name is in full and no row is cut off or runs off the screen.,,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+TVS-SCR-001,,TV page (flatscreen),Before the show,Desktop browser,Desktop pass (next),Desktop · Chrome,Flyer and the host box before the first START,UI,P1,"- The show clock has not been started (if it has, use Timer tab > Restart the show).","1. On a computer or the TV, open https://stagetimepnw.tapandlaunch.com/flatscreen","The whole flyer is on the left, including the Venmo code, with nothing cut off.
+A box on the right reads ""Host"" with the host's name and set length, and ""On deck"" with the first comic.",,Not run,Desktop,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+TVS-LIV-001,,TV page (flatscreen),Running,Desktop browser,Desktop pass (next),Desktop · Chrome,Performing countdown,Functional / Timed,P1,"- A host starts a set from a phone.
+- It is NOT a show night. What you do here changes what every phone and the TV show. Put things back when you finish.","1. On a computer or the TV, open https://stagetimepnw.tapandlaunch.com/flatscreen","The box shows ""Performing"", the name in large type, a countdown, a progress bar and the on-deck name.",,Not run,Desktop,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+TVS-LIV-002,,TV page (flatscreen),Running,Desktop browser,Desktop pass (next),Desktop · Chrome,Colour changes at 30 seconds and over time,UI / Timed,P1,"- A 1 minute set is running.
+- It is NOT a show night. What you do here changes what every phone and the TV show. Put things back when you finish.","1. On a computer or the TV, open https://stagetimepnw.tapandlaunch.com/flatscreen
+2. Watch until 15 seconds after zero.","At 30 seconds the box turns amber.
+After zero it turns red, counts up (for example ""+0:15"") and the bar is full.",,Not run,Desktop,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+TVS-LIV-003,,TV page (flatscreen),Between comics,Desktop browser,Desktop pass (next),Desktop · Chrome,Next comic is shown between sets,Functional,P2,"- A host has just tapped STOP.
+- It is NOT a show night. What you do here changes what every phone and the TV show. Put things back when you finish.","1. On a computer or the TV, open https://stagetimepnw.tapandlaunch.com/flatscreen","The box shows ""On deck"", the next name, their length and ""then <the name after>"".",,Not run,Desktop,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+TVS-LIV-004,,TV page (flatscreen),After the show,Desktop browser,Desktop pass (next),Desktop · Chrome,Box is gone after the last comic,Functional,P2,"- The last comic has been stopped.
+- It is NOT a show night. What you do here changes what every phone and the TV show. Put things back when you finish.","1. On a computer or the TV, open https://stagetimepnw.tapandlaunch.com/flatscreen",Only the flyer is on screen. There is no timer box.,,Not run,Desktop,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+TVS-LAY-001,,TV page (flatscreen),Layout,Desktop browser,Desktop pass (next),Desktop · Chrome,Fits the TV at different sizes,UI,P2,- Use a computer browser.,"1. On a computer or the TV, open https://stagetimepnw.tapandlaunch.com/flatscreen
+2. Make the window wider and narrower.","The timer box grows and shrinks with the screen and stays inside it.
+The box never covers the flyer.",,Not run,Desktop,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+PSE-OUT-001,,Week-off pause,Signed out,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Week off with its own message,Functional / Copy,P1,"- A week off is switched on for the sign-up page (only Viradeth can do this; ask first). It has its own message texts.
+- You are signed out.",1. Go to https://stagetimepnw.tapandlaunch.com/signup,"The card shows the week-off label, heading and explanation that were set. There is no email box and no ""Send my code"" button.
+A ""Hosts: sign in here"" link is on the card.
+A pill under the card says when sign-ups open again.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+PSE-OUT-002,,Week-off pause,Signed out,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Hosts can still sign in during a week off,Functional,P1,"- A week off is switched on for the sign-up page (only Viradeth can do this; ask first). It has its own message texts.
+- You are signed out.","1. Go to https://stagetimepnw.tapandlaunch.com/signup
+2. Tap ""Hosts: sign in here"".",The email box appears so a host can ask for a code.,,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+PSE-OUT-003,,Week-off pause,Signed out,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Week off with no custom message,Functional / Copy,P2,"- A week off is switched on for the sign-up page (only Viradeth can do this; ask first). No custom message texts.
+- You are signed out.",1. Go to https://stagetimepnw.tapandlaunch.com/signup,"A label reads ""Next Open Mic MM/DD/YYYY"" with the right date.
+The email box and button cannot be used.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+PSE-IN-001,,Week-off pause,Signed in,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Signed-in comic sees the week-off message,Functional / Copy,P2,"- A week off is switched on for the sign-up page (only Viradeth can do this; ask first).
+- You are signed in as a comic with no request.",1. Go to https://stagetimepnw.tapandlaunch.com/signup,"The card shows the same week-off heading and explanation (or ""Requests are closed for this week"" and when they open again).
+No request form is shown.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
+PSE-END-001,,Week-off pause,End of pause,Mobile browser,Pass 1.0 · Mobile,Mobile · iPhone Safari,Sign-up comes back after the week off,Functional / Timed,P1,"- The week off has passed and sign-ups should be open again.
+- You are signed out.",1. Go to https://stagetimepnw.tapandlaunch.com/signup,"""Request your spot"" with the email box is back, and the pill starts ""Sign-up open"".
+No week-off text is left.",,Not run,iPhone 16 Pro Max / Safari,Production: stagetimepnw.tapandlaunch.com,,,,,Y
