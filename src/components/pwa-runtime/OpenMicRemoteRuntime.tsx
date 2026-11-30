@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import type { OpenMicSignupBlockConfig } from "@/types/database";
 import { showDateFor } from "@/lib/openmic/window";
 import { isShowAdmin, useSpotlight, ymd } from "@/lib/openmic/spotlight";
-import { applyComicMinutes, comicKeys, comicMinutes, eachMinutes, nameKey, setComicMinutes, setEachMinutes } from "@/lib/openmic/set-minutes";
+import { applyComicMinutes, commonMinutes, comicKeys, comicMinutes, eachMinutes, nameKey, setComicMinutes, setEachMinutes } from "@/lib/openmic/set-minutes";
 import { setMinutes } from "@/lib/openmic/start-times";
 import { readTimerTarget, targetKeyFor, timerTargetStore, writeTimerTarget, type TimerTarget } from "@/lib/openmic/timer-target";
 import { CompSetPicker } from "./CompSetPicker";
@@ -113,7 +113,8 @@ function Remote({ client, config, userId, viewerEmail }: { client: NonNullable<R
   };
   const dictated = comicMinutes(spotlight, lengthDate);
   const each = eachMinutes(spotlight, lengthDate);
-  const sheetMinutes = setMinutes(sheetFeed?.lineup[config.host_row === true ? 1 : 0]?.set_length ?? "");
+  const sheetCommon = commonMinutes((sheetFeed?.lineup ?? []).slice(config.host_row === true ? 1 : 0).map((entry) => setMinutes(entry.set_length)));
+  const sheetMinutes = sheetCommon?.minutes ?? setMinutes("");
   // Everyone but the hosts row, each with the number they have right now (the feed already carries the hosts' numbers) and `base`, what they go back to without a number of their own (the hosts' everyone number, else the sheet's).
   const keys = comicKeys(lineup.slice(config.host_row === true ? 1 : 0).map((entry) => entry.name));
   const targets = lineup
@@ -171,7 +172,7 @@ function Remote({ client, config, userId, viewerEmail }: { client: NonNullable<R
           </p>
           <span className="flex w-10 justify-end">{saving ? <Loader2 className="h-5 w-5 animate-spin text-white/70" aria-hidden="true" /> : null}</span>
         </div>
-        <CompSetPicker targets={targets} selected={pickedTarget ? pickedTarget.key : ""} onSelect={pickTarget} allMinutes={dictated} fallback={sheetMinutes} hasOverrides={dictated !== null || Object.keys(each).length > 0} saving={saving} error={lengthError} onChange={(minutes) => changeMinutes(minutes)} />
+        <CompSetPicker targets={targets} selected={pickedTarget ? pickedTarget.key : ""} onSelect={pickTarget} allMinutes={dictated} fallback={sheetMinutes} hasOverrides={dictated !== null || Object.keys(each).length > 0} saving={saving} error={lengthError} onChange={(minutes) => changeMinutes(minutes)} mixed={sheetCommon?.mixed ?? false} />
         {saved && <SavedFlash key={saved.id} message={saved.text} onDone={clearSaved} />}
 
         {isShowAdmin(viewerEmail) && (

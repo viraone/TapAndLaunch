@@ -56,6 +56,23 @@ export function formatClockMinutes(total: number): string {
   return `${hour12}:${String(minute).padStart(2, "0")} ${hour24 < 12 ? "AM" : "PM"}`;
 }
 
+/** The value that appears most often in `lengths` (on a tie, the one that appears first); `mixed` is true when the array holds at least two different values. null for an empty array. */
+export function commonMinutes(lengths: number[]): { minutes: number; mixed: boolean } | null {
+  if (lengths.length === 0) return null;
+  const counts = new Map<number, number>();
+  for (const value of lengths) counts.set(value, (counts.get(value) ?? 0) + 1);
+  let minutes = lengths[0]!;
+  let best = counts.get(minutes)!;
+  for (const value of lengths) {
+    const count = counts.get(value)!;
+    if (count > best) {
+      minutes = value;
+      best = count;
+    }
+  }
+  return { minutes, mixed: counts.size > 1 };
+}
+
 /** The hosts' set length for this show date, or null when none is set, it is for another night, or it is nonsense. */
 export function comicMinutes(spotlight: Spotlight | null | undefined, showDate: string): number | null {
   const minutes = spotlight?.set_minutes;

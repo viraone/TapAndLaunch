@@ -4,6 +4,7 @@ import type { LineupEntry, LineupFeed } from "@/lib/openmic/selection";
 import type { Spotlight } from "@/lib/openmic/spotlight";
 import {
   applyComicMinutes,
+  commonMinutes,
   comicKeys,
   comicMinutes,
   eachMinutes,
@@ -36,6 +37,15 @@ describe("set-minutes", () => {
     expect(formatClockMinutes(750)).toBe("12:30 PM");
     expect(formatClockMinutes(1444)).toBe("12:04 AM");
     expect(formatClockMinutes(-1)).toBe("11:59 PM");
+  });
+
+  it("commonMinutes", () => {
+    expect(commonMinutes([])).toBeNull();
+    expect(commonMinutes([3])).toEqual({ minutes: 3, mixed: false });
+    expect(commonMinutes([3, 3, 3])).toEqual({ minutes: 3, mixed: false });
+    expect(commonMinutes([2, 3, 3, 3, 3, 3, 5])).toEqual({ minutes: 3, mixed: true });
+    expect(commonMinutes([2, 3])).toEqual({ minutes: 2, mixed: true });
+    expect(commonMinutes([5, 3, 3, 5])).toEqual({ minutes: 5, mixed: true });
   });
 
   it("comicMinutes", () => {

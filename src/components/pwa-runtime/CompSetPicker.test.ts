@@ -107,4 +107,28 @@ describe("CompSetPicker", () => {
     const out = html();
     expect(out).not.toContain("Quick lengths");
   });
+
+  it("mixed true, selected custom comic: most others", () => {
+    const out = html({ selected: "test jones 1", mixed: true });
+    expect(out).toContain('Just <span class="font-semibold text-sky-300">Test Jones 1</span> · most others 3 min');
+    expect(out).not.toContain("everyone else 3 min");
+  });
+
+  it("mixed true, selected non-custom comic: From the sheet", () => {
+    const out = html({ selected: "karen", mixed: true });
+    expect(out).toContain("From the sheet");
+    expect(out).not.toContain("Same as everyone");
+  });
+
+  it("mixed true, everyone with overrides and changed comics", () => {
+    const out = html({ hasOverrides: true, mixed: true });
+    expect(out).toContain("Mostly 3 min on the sheet · 1 comic changed");
+    expect(out).not.toContain("Sheet says");
+  });
+
+  it("mixed true, everyone with no overrides", () => {
+    const out = html({ mixed: true });
+    expect(out).toContain("Most are 3 min on the sheet, some differ");
+    expect(out).not.toContain("From the sheet");
+  });
 });

@@ -12,7 +12,8 @@ const SHOW_RESET_EVERYONE: boolean = false;
 
 /** The hosts' set-length control. The label is a picker: "All comics" (everyone but the hosts) or one comic. The − and + change the
  *  picked target. `allMinutes` is what the hosts dictated for everyone (null = the sheet's own lengths); `fallback` is shown while
- *  nothing is dictated, so the first tap moves from a real number. */
+ *  nothing is dictated, so the first tap moves from a real number. `mixed` is true when the sheet's set lengths are not all the same;
+ *  `fallback` is then the most common one. */
 export function CompSetPicker({
   targets,
   selected,
@@ -24,6 +25,7 @@ export function CompSetPicker({
   error,
   onChange,
   defaultOpen = false,
+  mixed = false,
 }: {
   targets: CompTarget[];
   selected: string;
@@ -35,6 +37,7 @@ export function CompSetPicker({
   error: string | null;
   onChange: (minutes: number | null) => Promise<boolean> | void;
   defaultOpen?: boolean;
+  mixed?: boolean;
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const [draft, setDraft] = useState<number | null>(null);
@@ -56,8 +59,8 @@ export function CompSetPicker({
   const changed = targets.filter((t) => t.custom).length;
   // One short line under the number: where the number came from.
   const sub = target
-    ? target.custom ? <>Just <span className="font-semibold text-sky-300">{target.name}</span>{` · everyone else ${everyone} min`}</> : "Same as everyone"
-    : allMinutes !== null ? "Set by the hosts tonight" : hasOverrides && changed > 0 ? `Sheet says ${fallback} min · ${changed} ${changed === 1 ? "comic" : "comics"} changed` : hasOverrides ? "From the sheet, some changed" : "From the sheet";
+    ? target.custom ? <>Just <span className="font-semibold text-sky-300">{target.name}</span>{mixed && allMinutes === null ? ` · most others ${everyone} min` : ` · everyone else ${everyone} min`}</> : mixed && allMinutes === null ? "From the sheet" : "Same as everyone"
+    : allMinutes !== null ? "Set by the hosts tonight" : hasOverrides && changed > 0 ? mixed ? `Mostly ${fallback} min on the sheet · ${changed} ${changed === 1 ? "comic" : "comics"} changed` : `Sheet says ${fallback} min · ${changed} ${changed === 1 ? "comic" : "comics"} changed` : hasOverrides ? "From the sheet, some changed" : mixed ? `Most are ${fallback} min on the sheet, some differ` : "From the sheet";
   const resetLabel = target ? (target.custom ? `Put ${target.name} back to ${back} min` : null) : hasOverrides && SHOW_RESET_EVERYONE ? "Reset everyone to the sheet" : null;
   const pick = (key: string) => {
     setDraft(null);
