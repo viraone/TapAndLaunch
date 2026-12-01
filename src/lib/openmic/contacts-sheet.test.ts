@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { contactsUrlFor, valuesFor, expectFor, submittedLabel, stepSet, callContacts } from "./contacts-sheet";
+import { contactsUrlFor, valuesFor, expectFor, submittedLabel, stepSet, callContacts, moveFor } from "./contacts-sheet";
 
 describe("contactsUrlFor", () => {
   it("swaps the last segment", () => {
@@ -110,5 +110,22 @@ describe("callContacts", () => {
     }) as unknown as typeof fetch;
     const result = await callContacts({ url: "https://example.com/functions/v1/contacts-sheet", token: "tok", body: { action: "list" }, fetchImpl });
     expect(result).toEqual({ ok: false, status: 0, error: "Could not reach the sheet" });
+  });
+});
+
+describe("moveFor", () => {
+  const mk = (row: number, name: string) => ({ row, time: "", submitted: "", name, set: "3", email: "", instagram: "", slotType: "" });
+  const rows = [mk(2, "A"), mk(3, "B"), mk(5, "C")];
+  it("builds a move request to the other row's number", () => {
+    expect(moveFor(rows, 3, 5, 0)).toEqual({ action: "move", row: 3, expect: expectFor(rows[1]), to: 5 });
+  });
+  it("returns null for the same row or an unknown row", () => {
+    expect(moveFor(rows, 3, 3, 0)).toBeNull();
+    expect(moveFor(rows, 9, 3, 0)).toBeNull();
+  });
+  it("keeps pinned first rows in place", () => {
+    expect(moveFor(rows, 3, 2, 1)).toBeNull();
+    expect(moveFor(rows, 2, 5, 1)).toBeNull();
+    expect(moveFor(rows, 5, 3, 1)).toEqual({ action: "move", row: 5, expect: expectFor(rows[2]), to: 3 });
   });
 });

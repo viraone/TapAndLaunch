@@ -5,7 +5,8 @@ export type ContactsRequest =
   | { action: "list" }
   | { action: "update"; row: number; expect: ContactExpect; values: ContactValues }
   | { action: "add"; values: ContactValues }
-  | { action: "delete"; row: number; expect: ContactExpect };
+  | { action: "delete"; row: number; expect: ContactExpect }
+  | { action: "move"; row: number; expect: ContactExpect; to: number };
 export type ContactsResult = { ok: true; start: string; rows: ContactRow[] } | { ok: false; status: number; error: string };
 
 export function contactsUrlFor(lineupUrl: string): string | null {
@@ -79,4 +80,12 @@ export async function callContacts(args: {
   } catch {
     return { ok: false, status: 0, error: "Could not reach the sheet" };
   }
+}
+
+export function moveFor(rows: ContactRow[], from: number, over: number, pinned: number): ContactsRequest | null {
+  const oldIndex = rows.findIndex((r) => r.row === from);
+  const newIndex = rows.findIndex((r) => r.row === over);
+  if (oldIndex === -1 || newIndex === -1 || oldIndex === newIndex) return null;
+  if (oldIndex < pinned || newIndex < pinned) return null;
+  return { action: "move", row: rows[oldIndex].row, expect: expectFor(rows[oldIndex]), to: rows[newIndex].row };
 }

@@ -9,6 +9,7 @@ import { RestartShowButton } from "@/components/pwa-runtime/RestartShowButton";
 import { TvTimerPanel } from "@/components/pwa-runtime/OpenMicFlatscreenRuntime";
 import { ClosedCard, CodeStep, EmailStep, LineupList, RequestForm, SignupHeader, SignupStatusPill } from "@/components/pwa-runtime/OpenMicSignupRuntime";
 import { CompSetPickerDemo } from "./CompSetPickerDemo";
+import { ContactsDragDemo } from "./ContactsDragDemo";
 import { VoiceChatBlockView, type VoicePhase, type VoiceTurn } from "@/components/pwa-runtime/VoiceChatBlock";
 import { BottomNav } from "@/components/pwa-runtime/BottomNav";
 import type { ShowClock } from "@/lib/openmic/show-clock";
@@ -176,6 +177,8 @@ export function DevPreview() {
       </div>
       <p className="mb-2 mt-8 text-sm font-semibold">Signed-out comic, week off with its own texts (phone width)</p>
       <div className="mx-auto max-w-md"><EmailStep client={null as never} email="" setEmail={() => {}} open={false} pausedLabel="Next Open Mic 12/04/2026" pausedPill="Showcase This Friday" pausedHeading="No open mic this Friday" pausedNote="Friday 11/27 is Thanksgiving Leftovers, a showcase. There is no open mic and no sign-up. Next open mic: Friday 12/04." onSent={() => {}} /><SignupStatusPill open={false} closesAt="" reopenText="Saturday 11/28" closedText="Sign-ups for the 12/04 open mic open Saturday 11/28." className="mt-5" /></div>
+      <p className="mb-2 mt-8 text-sm font-semibold">Intake &amp; Contacts, hold and drag (first row stays put)</p>
+      <div className="mx-auto max-w-md"><ContactsDragDemo /></div>
       <p className="mb-2 mt-8 text-sm font-semibold">Bottom bar, capsule style (StageTime hosts)</p>
       {/* The bar is position: fixed; the transform makes this box its frame, so it stays inside the preview instead of sticking to the screen. */}
       <div className="relative mx-auto h-28 w-full max-w-md overflow-hidden rounded-2xl border bg-background [transform:translateZ(0)]">

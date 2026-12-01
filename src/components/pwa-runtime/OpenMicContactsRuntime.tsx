@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { User } from "@supabase/supabase-js";
 import { Loader2 } from "lucide-react";
+import { DndContext, MouseSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
+import { SortableContext, arrayMove, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import type { OpenMicSignupBlockConfig } from "@/types/database";
 import { PINNED_PAGE, useOpenMicClient } from "./OpenMicSignupRuntime";
 import { Notice } from "./OpenMicHostsRuntime";
@@ -13,12 +15,14 @@ import {
   callContacts,
   contactsUrlFor,
   expectFor,
+  moveFor,
   valuesFor,
   type ContactRow,
   type ContactValues,
   type ContactsRequest,
 } from "@/lib/openmic/contacts-sheet";
 import { OpenMicContactCard } from "./OpenMicContactCard";
+import { OpenMicSortableContact } from "./OpenMicSortableContact";
 
 type FormState = null | { key: "new" } | { key: number; expect: ReturnType<typeof expectFor>; initial: ContactValues };
 
@@ -35,6 +39,11 @@ export function OpenMicContactsRuntime({ config }: { config: OpenMicSignupBlockC
   const formRef = useRef<FormState>(null);
   const busyRef = useRef(false);
   const url = contactsUrlFor(config.lineup_url ?? "");
+  const sensors = useSensors(
+    useSensor(TouchSensor, { activationConstraint: { delay: 300, tolerance: 8 } }),
+    useSensor(MouseSensor, { activationConstraint: { delay: 300, tolerance: 8 } })
+  );
+  const pinned = config.host_row ? 1 : 0;
   useEffect(() => {
     formRef.current = form;
   }, [form]);
@@ -165,7 +174,7 @@ export function OpenMicContactsRuntime({ config }: { config: OpenMicSignupBlockC
   };
 
   const submit = async (body: ContactsRequest) => {
-    if (busyRef.current) return;
+    if (busyRef.current) return -1;
     busyRef.current = true;
     setBusy(true);
     setError(null);
@@ -175,6 +184,21 @@ export function OpenMicContactsRuntime({ config }: { config: OpenMicSignupBlockC
     if (code === 409) await run({ action: "list" });
     busyRef.current = false;
     setBusy(false);
+    return code;
+  };
+
+  const onDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!rows || !over) return;
+    const body = moveFor(rows, Number(active.id), Number(over.id), pinned);
+    if (!body) return;
+    const before = rows;
+    const oldIndex = rows.findIndex((r) => r.row === Number(active.id));
+    const newIndex = rows.findIndex((r) => r.row === Number(over.id));
+    setRows(arrayMove(rows, oldIndex, newIndex));
+    void submit(body).then((code) => {
+      if (code !== 200 && code !== 409) setRows(before);
+    });
   };
 
   const save = (values: ContactValues) => {
@@ -201,6 +225,7 @@ export function OpenMicContactsRuntime({ config }: { config: OpenMicSignupBlockC
           {listError ?? (form ? null : error)}
         </p>
       )}
+      <p className="mt-2 shrink-0 text-xs text-sky-400">Hold a card, then drag it up or down to change the order.</p>
       <div className="mt-3 min-h-0 flex-1 space-y-2 overflow-y-auto">
         {form?.key === "new" && (
           <OpenMicContactForm
@@ -215,29 +240,35 @@ export function OpenMicContactsRuntime({ config }: { config: OpenMicSignupBlockC
           />
         )}
         {rows.length === 0 && !form && <p className="text-sm text-muted-foreground">The sheet has no rows.</p>}
-        {rows.map((row) =>
-          form && form.key === row.row ? (
-            <OpenMicContactForm
-              key={row.row}
-              initial={form.initial}
-              existing={false}
-              busy={busy}
-              error={error}
-              onSave={save}
-              onCancel={() => setForm(null)}
-              onDelete={() => {}}
-            />
-          ) : (
-            <OpenMicContactCard
-              key={`${row.row}-${row.name}`}
-              row={row}
-              disabled={busy || form !== null}
-              onEdit={() => openRow(row)}
-              onDelete={(was) => submit({ action: "delete", row: was.row, expect: expectFor(was) })}
-              onSetMinutes={(set) => submit({ action: "update", row: row.row, expect: expectFor(row), values: { ...valuesFor(row), set } })}
-            />
-          )
-        )}
+        <DndContext id="contacts-rows" sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+          <SortableContext items={rows.map((r) => r.row)} strategy={verticalListSortingStrategy}>
+            {rows.map((row, index) => (
+              <OpenMicSortableContact key={row.row} id={row.row} disabled={busy || form !== null || index < pinned}>
+                {form && form.key === row.row ? (
+                  <OpenMicContactForm
+                    key={row.row}
+                    initial={form.initial}
+                    existing={false}
+                    busy={busy}
+                    error={error}
+                    onSave={save}
+                    onCancel={() => setForm(null)}
+                    onDelete={() => {}}
+                  />
+                ) : (
+                  <OpenMicContactCard
+                    key={`${row.row}-${row.name}`}
+                    row={row}
+                    disabled={busy || form !== null}
+                    onEdit={() => openRow(row)}
+                    onDelete={(was) => submit({ action: "delete", row: was.row, expect: expectFor(was) })}
+                    onSetMinutes={(set) => submit({ action: "update", row: row.row, expect: expectFor(row), values: { ...valuesFor(row), set } })}
+                  />
+                )}
+              </OpenMicSortableContact>
+            ))}
+          </SortableContext>
+        </DndContext>
       </div>
     </div>
   );
