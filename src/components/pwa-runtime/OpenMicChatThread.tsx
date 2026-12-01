@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
-import { ArrowUp, ImagePlus, Loader2 } from "lucide-react";
+import { ArrowUp, Camera, ImagePlus, Loader2 } from "lucide-react";
 
 /**
  * One chat thread (messages, photos, composer), shared by StageTime's Hosts tab (the hosts' group chat and each
@@ -226,6 +226,24 @@ export function ChatThread({ client, user, timeZone, source }: { client: Supabas
           <input
             type="file"
             accept="image/*"
+            className="hidden"
+            disabled={sending}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) void sendPhoto(file);
+            }}
+          />
+        </label>
+        <label
+          aria-label="Take a photo"
+          className={`grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground active:bg-muted ${sending ? "pointer-events-none opacity-40" : ""}`}
+        >
+          <Camera className="h-6 w-6" />
+          <input
+            type="file"
+            accept="image/*"
+            capture="environment"
             className="hidden"
             disabled={sending}
             onChange={(e) => {
