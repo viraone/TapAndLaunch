@@ -50,6 +50,7 @@ const MAX_PHOTO_EDGE = 1600;
 export function ChatThread({ client, user, timeZone, source }: { client: SupabaseClient; user: User; timeZone: string; source: ThreadSource }) {
   const [messages, setMessages] = useState<ThreadMessage[] | null>(null);
   const [photoUrls, setPhotoUrls] = useState<Record<string, string>>({});
+  const [gonePaths, setGonePaths] = useState<Record<string, true>>({});
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
@@ -113,17 +114,22 @@ export function ChatThread({ client, user, timeZone, source }: { client: Supabas
 
   // Photos are private: fetch short-lived links for any we haven't got yet.
   useEffect(() => {
-    const missing = (messages ?? []).map((m) => m.photo_path).filter((p): p is string => !!p && !photoUrls[p]);
+    const missing = (messages ?? []).map((m) => m.photo_path).filter((p): p is string => !!p && !photoUrls[p] && !gonePaths[p]);
     if (missing.length === 0) return;
     void client.storage
       .from(source.bucket)
       .createSignedUrls(missing, 60 * 60 * 6)
       .then(({ data }) => {
         const next: Record<string, string> = {};
-        for (const r of data ?? []) if (r.path && r.signedUrl) next[r.path] = r.signedUrl;
-        setPhotoUrls((prev) => ({ ...prev, ...next }));
+        const gone: Record<string, true> = {};
+        for (const r of data ?? []) {
+          if (r.path && r.signedUrl) next[r.path] = r.signedUrl;
+          else if (r.path && (r.error || !r.signedUrl) && isVideoPath(r.path)) gone[r.path] = true;
+        }
+        if (Object.keys(next).length > 0) setPhotoUrls((prev) => ({ ...prev, ...next }));
+        if (Object.keys(gone).length > 0) setGonePaths((prev) => ({ ...prev, ...gone }));
       });
-  }, [client, source.bucket, messages, photoUrls]);
+  }, [client, source.bucket, messages, photoUrls, gonePaths]);
 
   // Stay at the newest message unless the reader has scrolled up to read older ones. Photos change the height
   // again when they finish loading, so the list also asks for this then.
@@ -232,7 +238,7 @@ export function ChatThread({ client, user, timeZone, source }: { client: Supabas
         ) : messages.length === 0 ? (
           <p className="text-balance px-6 py-16 text-center text-[17px] text-muted-foreground">{source.emptyText}</p>
         ) : (
-          <MessageList messages={messages} mine={(m) => source.mine(m, user)} photoUrls={photoUrls} timeZone={timeZone} onPhotoLoad={scrollToNewest} />
+          <MessageList messages={messages} mine={(m) => source.mine(m, user)} photoUrls={photoUrls} gonePaths={gonePaths} timeZone={timeZone} onPhotoLoad={scrollToNewest} />
         )}
       </div>
 
@@ -331,12 +337,14 @@ function MessageList({
   messages,
   mine,
   photoUrls,
+  gonePaths,
   timeZone,
   onPhotoLoad,
 }: {
   messages: ThreadMessage[];
   mine: (m: ThreadMessage) => boolean;
   photoUrls: Record<string, string>;
+  gonePaths: Record<string, true>;
   timeZone: string;
   onPhotoLoad: () => void;
 }) {
@@ -386,6 +394,8 @@ function MessageList({
                       <img src={url} alt="Photo" onLoad={onPhotoLoad} className="block max-h-80 min-h-24 w-full min-w-40 object-cover" />
                     </a>
                   )
+                ) : m.photo_path && gonePaths[m.photo_path] ? (
+                  <div className="grid h-24 w-56 place-items-center px-3 text-center text-sm text-muted-foreground">Archived video</div>
                 ) : (
                   <div className="grid h-40 w-56 place-items-center">
                     <Loader2 className="h-5 w-5 animate-spin opacity-60" />
