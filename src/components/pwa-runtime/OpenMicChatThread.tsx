@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
-import { ArrowUp, Camera, ImagePlus, Loader2 } from "lucide-react";
+import { ArrowUp, Camera, ImagePlus, Loader2, Video } from "lucide-react";
+import { MAX_VIDEO_BYTES, isVideoPath, videoExtension } from "@/lib/openmic/chatMedia";
 
 /**
  * One chat thread (messages, photos, composer), shared by StageTime's Hosts tab (the hosts' group chat and each
@@ -188,6 +189,32 @@ export function ChatThread({ client, user, timeZone, source }: { client: Supabas
     }
   };
 
+  const sendVideo = async (file: File) => {
+    if (file.size > MAX_VIDEO_BYTES) {
+      setError("That video is too big (50 MB at most). Record a shorter one.");
+      return;
+    }
+    const ext = videoExtension(file.type);
+    if (!ext) {
+      setError("That video type is not supported.");
+      return;
+    }
+    setSending(true);
+    try {
+      // Not crypto.randomUUID(): browsers only provide it on HTTPS pages, and the phone preview is plain HTTP.
+      const path = `${source.folder}/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}.${ext}`;
+      const { error: e } = await client.storage.from(source.bucket).upload(path, file, { contentType: file.type.split(";")[0] });
+      if (e) throw e;
+      await send({ photo_path: path, body: text.trim() || null });
+      setText("");
+      setError("");
+    } catch {
+      setError("The video didn't send. Try again.");
+    } finally {
+      setSending(false);
+    }
+  };
+
   return (
     <>
       <div
@@ -250,6 +277,24 @@ export function ChatThread({ client, user, timeZone, source }: { client: Supabas
               const file = e.target.files?.[0];
               e.target.value = "";
               if (file) void sendPhoto(file);
+            }}
+          />
+        </label>
+        <label
+          aria-label="Record a video"
+          className={`grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground active:bg-muted ${sending ? "pointer-events-none opacity-40" : ""}`}
+        >
+          <Video className="h-6 w-6" />
+          <input
+            type="file"
+            accept="video/*"
+            capture="environment"
+            className="hidden"
+            disabled={sending}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) void sendVideo(file);
             }}
           />
         </label>
@@ -333,10 +378,14 @@ function MessageList({
             >
               {m.photo_path &&
                 (url ? (
-                  <a href={url} target="_blank" rel="noreferrer">
-                    {/* eslint-disable-next-line @next/next/no-img-element -- private signed storage link */}
-                    <img src={url} alt="Photo" onLoad={onPhotoLoad} className="block max-h-80 min-h-24 w-full min-w-40 object-cover" />
-                  </a>
+                  isVideoPath(m.photo_path) ? (
+                    <video src={url} controls playsInline preload="metadata" className="block max-h-80 min-h-24 w-full min-w-40 bg-black" />
+                  ) : (
+                    <a href={url} target="_blank" rel="noreferrer">
+                      {/* eslint-disable-next-line @next/next/no-img-element -- private signed storage link */}
+                      <img src={url} alt="Photo" onLoad={onPhotoLoad} className="block max-h-80 min-h-24 w-full min-w-40 object-cover" />
+                    </a>
+                  )
                 ) : (
                   <div className="grid h-40 w-56 place-items-center">
                     <Loader2 className="h-5 w-5 animate-spin opacity-60" />
