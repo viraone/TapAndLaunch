@@ -67,10 +67,10 @@ function TvTimerBox({ client, config }: { client: NonNullable<ReturnType<typeof 
 }
 
 const TONE = {
-  calm: { panel: "bg-[#0c0c0e] ring-4 ring-inset ring-[#FF3EA5]", name: "text-[#FFE14D]", digits: "text-white", next: "text-white", track: "bg-white/10", bar: "bg-[#FF3EA5]", deck: "bg-[#101a1f] ring-2 ring-inset ring-[#2FE6E0]", tag: "bg-[#2FE6E0] text-[#04342C]", deckName: "text-white", tick: "bg-white" },
-  warn: { panel: "bg-amber-400", name: "text-amber-950", digits: "text-black", next: "text-amber-950/80", track: "bg-black/20", bar: "bg-black", deck: "bg-black/15", tag: "bg-black text-amber-400", deckName: "text-amber-950", tick: "bg-black/50" },
-  urgent: { panel: "bg-amber-400", name: "text-amber-950", digits: "text-black", next: "text-amber-950/80", track: "bg-black/20", bar: "bg-black", deck: "bg-black/15", tag: "bg-black text-amber-400", deckName: "text-amber-950", tick: "bg-black/50" },
-  over: { panel: "bg-red-600", name: "text-white", digits: "text-white", next: "text-white", track: "bg-black/25", bar: "bg-white", deck: "bg-black/20", tag: "bg-white text-red-700", deckName: "text-white", tick: "bg-white/60" },
+  calm: { panel: "bg-[#0c0c0e] ring-[12px] ring-inset ring-[#16a34a]", name: "text-white", digits: "text-[#22c55e]", next: "text-white", track: "bg-white/10", bar: "bg-[#16a34a]", deck: "bg-[#17171b]", tag: "bg-white text-black", deckName: "text-white", tick: "bg-white" },
+  warn: { panel: "bg-[#0c0c0e] ring-[12px] ring-inset ring-[#facc15]", name: "text-white", digits: "text-[#facc15]", next: "text-white", track: "bg-white/10", bar: "bg-[#facc15]", deck: "bg-[#17171b]", tag: "bg-white text-black", deckName: "text-white", tick: "bg-white" },
+  urgent: { panel: "bg-[#0c0c0e] ring-[12px] ring-inset ring-[#facc15]", name: "text-white", digits: "text-[#facc15]", next: "text-white", track: "bg-white/10", bar: "bg-[#facc15]", deck: "bg-[#17171b]", tag: "bg-white text-black", deckName: "text-white", tick: "bg-white" },
+  over: { panel: "bg-[#0c0c0e] ring-[12px] ring-inset ring-[#dc2626]", name: "text-white", digits: "text-[#ff4d4d]", next: "text-white", track: "bg-white/10", bar: "bg-[#dc2626]", deck: "bg-[#17171b]", tag: "bg-white text-black", deckName: "text-white", tick: "bg-white" },
 } as const;
 
 /** The corner box itself, pure so it can be rendered in a test. Not running: the next comic's name leads, with their set
@@ -99,12 +99,12 @@ export function TvTimerPanel({ name, next, ms, totalMs, running, label = "Perfor
   const digits = formatCountdown(ms);
   return (
     <div className="relative flex w-[46rem] shrink-0 items-center p-3">
-      <div className={`relative w-full overflow-hidden rounded-[2rem] p-6 ${t.panel}`}>
+      <div className={`relative w-full overflow-hidden rounded-[2rem] p-7 ${t.panel}`}>
         <div className="relative">
           <div className="flex h-12 items-center justify-between gap-6">
             {tone === "calm" ? (
-              <p className="flex shrink-0 items-center gap-4 text-4xl font-semibold uppercase tracking-[0.2em] text-[color:#FF3EA5]">
-                <span className="h-6 w-6 shrink-0 animate-pulse rounded-full bg-[#FF3EA5]" />
+              <p className="flex shrink-0 items-center gap-4 text-4xl font-semibold uppercase tracking-[0.2em] text-[color:#22c55e]">
+                <span className="h-6 w-6 shrink-0 animate-pulse rounded-full bg-[#22c55e]" />
                 {label}
               </p>
             ) : (

@@ -45,9 +45,9 @@ describe("TvTimerPanel", () => {
     expect(html).toContain("2:00");
     expect(html).toContain("width:66.66");
     expect(html.split("-translate-x-1/2").length - 1).toBe(2);
-    expect(html).toContain("bg-[#FF3EA5]");
+    expect(html).toContain("ring-[#16a34a]");
     expect(html).toContain("text-[16rem]");
-    expect(html).not.toContain("bg-amber-400");
+    expect(html).not.toContain("ring-[#facc15]");
     expect(html).not.toContain("px-7 py-2 text-4xl");
     expect(html).toContain("text-8xl font-black");
   });
@@ -72,34 +72,34 @@ describe("TvTimerPanel", () => {
     expect(running).not.toContain("On deck");
   });
 
-  it("turns the whole box amber with 30 seconds left, with no label", () => {
+  it("turns the border and digits yellow with 30 seconds left, with no label", () => {
     const html = renderToStaticMarkup(createElement(TvTimerPanel, { name: "Karen Young", next: "Evan Hales", ms: 25000, totalMs: 180000, running: true }));
 
     expect(html).toContain("0:25");
-    expect(html).toContain("bg-amber-400");
-    expect(html).toContain("text-black");
+    expect(html).toContain("ring-[#facc15]");
+    expect(html).toContain("text-[#facc15]");
     expect(html).toContain(">On deck<");
     expect(html).toContain("Evan Hales");
     expect(html).not.toContain("30 sec left");
     expect(html).not.toContain("Performing");
   });
 
-  it("stays amber with 8 seconds left, with no label", () => {
+  it("stays yellow with 8 seconds left, with no label", () => {
     const html = renderToStaticMarkup(createElement(TvTimerPanel, { name: "Karen Young", ms: 8000, totalMs: 180000, running: true }));
 
     expect(html).toContain("0:08");
-    expect(html).toContain("bg-amber-400");
+    expect(html).toContain("ring-[#facc15]");
     expect(html).not.toContain("Wrap");
-    expect(html).not.toContain("bg-red-500");
+    expect(html).not.toContain("ring-[#dc2626]");
   });
 
-  it("turns solid red with white digits and counts up past the set length, with no label and no flashing", () => {
+  it("turns the border and digits red and counts up past the set length, with no label and no flashing", () => {
     const html = renderToStaticMarkup(createElement(TvTimerPanel, { name: "Karen Young", ms: -12000, totalMs: 180000, running: true }));
 
     expect(html).toContain("+0:12");
     expect(html).not.toContain("-translate-x-1/2");
-    expect(html).toContain("bg-red-600");
-    expect(html).toContain("text-white");
+    expect(html).toContain("ring-[#dc2626]");
+    expect(html).toContain("text-[#ff4d4d]");
     expect(html).toContain("width:100%");
     expect(html).toContain("text-[12rem]");
     expect(html).not.toContain("Over time");
