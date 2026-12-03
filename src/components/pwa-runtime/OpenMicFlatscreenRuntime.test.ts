@@ -72,12 +72,13 @@ describe("TvTimerPanel", () => {
     expect(running).not.toContain("On deck");
   });
 
-  it("turns the border and digits yellow with 30 seconds left, with no label", () => {
+  it("turns the border yellow with 30 seconds left, with a blue name, white digits and no label", () => {
     const html = renderToStaticMarkup(createElement(TvTimerPanel, { name: "Karen Young", next: "Evan Hales", ms: 25000, totalMs: 180000, running: true }));
 
     expect(html).toContain("0:25");
     expect(html).toContain("ring-[#facc15]");
-    expect(html).toContain("text-[#facc15]");
+    expect(html).toContain("text-[#38bdf8]");
+    expect(html).toContain("tracking-tight text-[16rem] text-white");
     expect(html).toContain(">On deck<");
     expect(html).toContain("Evan Hales");
     expect(html).not.toContain("30 sec left");
@@ -93,15 +94,15 @@ describe("TvTimerPanel", () => {
     expect(html).not.toContain("ring-[#dc2626]");
   });
 
-  it("turns the border and digits red and counts up past the set length, with no label and no flashing", () => {
+  it("turns the border red and counts up past the set length, with a blue name, white digits, no label and no flashing", () => {
     const html = renderToStaticMarkup(createElement(TvTimerPanel, { name: "Karen Young", ms: -12000, totalMs: 180000, running: true }));
 
     expect(html).toContain("+0:12");
     expect(html).not.toContain("-translate-x-1/2");
     expect(html).toContain("ring-[#dc2626]");
-    expect(html).toContain("text-[#ff4d4d]");
+    expect(html).toContain("text-[#38bdf8]");
+    expect(html).toContain("tracking-tight text-[12rem] text-white");
     expect(html).toContain("width:100%");
-    expect(html).toContain("text-[12rem]");
     expect(html).not.toContain("Over time");
     expect(html).not.toContain("Wrap");
     expect(html).not.toContain("animate-");

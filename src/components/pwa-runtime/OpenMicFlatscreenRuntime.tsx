@@ -67,10 +67,10 @@ function TvTimerBox({ client, config }: { client: NonNullable<ReturnType<typeof 
 }
 
 const TONE = {
-  calm: { panel: "bg-[#0c0c0e] ring-[12px] ring-inset ring-[#16a34a]", name: "text-white", digits: "text-[#22c55e]", next: "text-white", track: "bg-white/10", bar: "bg-[#16a34a]", deck: "bg-[#17171b]", tag: "bg-white text-black", deckName: "text-white", tick: "bg-white" },
-  warn: { panel: "bg-[#0c0c0e] ring-[12px] ring-inset ring-[#facc15]", name: "text-white", digits: "text-[#facc15]", next: "text-white", track: "bg-white/10", bar: "bg-[#facc15]", deck: "bg-[#17171b]", tag: "bg-white text-black", deckName: "text-white", tick: "bg-white" },
-  urgent: { panel: "bg-[#0c0c0e] ring-[12px] ring-inset ring-[#facc15]", name: "text-white", digits: "text-[#facc15]", next: "text-white", track: "bg-white/10", bar: "bg-[#facc15]", deck: "bg-[#17171b]", tag: "bg-white text-black", deckName: "text-white", tick: "bg-white" },
-  over: { panel: "bg-[#0c0c0e] ring-[12px] ring-inset ring-[#dc2626]", name: "text-white", digits: "text-[#ff4d4d]", next: "text-white", track: "bg-white/10", bar: "bg-[#dc2626]", deck: "bg-[#17171b]", tag: "bg-white text-black", deckName: "text-white", tick: "bg-white" },
+  calm: { panel: "bg-[#0c0c0e] ring-[12px] ring-inset ring-[#16a34a]", name: "text-[#38bdf8]", digits: "text-white", next: "text-white", track: "bg-white/10", bar: "bg-[#16a34a]", deck: "bg-[#17171b]", tag: "bg-white text-black", deckName: "text-white", tick: "bg-white" },
+  warn: { panel: "bg-[#0c0c0e] ring-[12px] ring-inset ring-[#facc15]", name: "text-[#38bdf8]", digits: "text-white", next: "text-white", track: "bg-white/10", bar: "bg-[#facc15]", deck: "bg-[#17171b]", tag: "bg-white text-black", deckName: "text-white", tick: "bg-white" },
+  urgent: { panel: "bg-[#0c0c0e] ring-[12px] ring-inset ring-[#facc15]", name: "text-[#38bdf8]", digits: "text-white", next: "text-white", track: "bg-white/10", bar: "bg-[#facc15]", deck: "bg-[#17171b]", tag: "bg-white text-black", deckName: "text-white", tick: "bg-white" },
+  over: { panel: "bg-[#0c0c0e] ring-[12px] ring-inset ring-[#dc2626]", name: "text-[#38bdf8]", digits: "text-white", next: "text-white", track: "bg-white/10", bar: "bg-[#dc2626]", deck: "bg-[#17171b]", tag: "bg-white text-black", deckName: "text-white", tick: "bg-white" },
 } as const;
 
 /** The corner box itself, pure so it can be rendered in a test. Not running: the next comic's name leads, with their set
