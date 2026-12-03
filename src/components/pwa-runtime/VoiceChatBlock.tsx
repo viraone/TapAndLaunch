@@ -6,6 +6,7 @@ import type { VoiceChatBlockConfig } from "@/types/database";
 import { EditableText } from "@/components/pwa-runtime/Editable";
 import { startRecording, type Recording } from "@/lib/voice/recorder";
 import { encodeWav } from "@/lib/voice/wav";
+import { createClipQueue, readEvents, type ClipQueue, type VoiceEvent } from "@/lib/voice/stream";
 
 export type VoicePhase = "idle" | "recording" | "thinking" | "speaking";
 
@@ -50,6 +51,8 @@ export function VoiceChatBlockView({
   const starting = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const player = useRef<HTMLAudioElement | null>(null);
+  const clips = useRef<ClipQueue | null>(null);
+  const request = useRef<AbortController | null>(null);
   /** Opens the microphone again after a reply; set after every render so it always runs the newest code. */
   const relisten = useRef<() => void>(() => undefined);
 
@@ -78,6 +81,65 @@ export function VoiceChatBlockView({
     setPhase("idle");
   }
 
+  /** Plays the reply sentence by sentence while the rest is still being made. */
+  async function playStream(body: ReadableStream<Uint8Array>) {
+    let heard = "";
+    let played = false;
+    let complete = false;
+    let failed = false;
+    const queue = createClipQueue(
+      (clip, ended) => {
+        const audio = player.current;
+        if (!audio) {
+          ended();
+          return;
+        }
+        const broken = () => {
+          queue.stop();
+          setPhase("idle");
+        };
+        audio.src = `data:audio/mpeg;base64,${clip}`;
+        audio.onended = ended;
+        audio.onerror = broken;
+        played = true;
+        setPhase("speaking");
+        void audio.play().catch(broken);
+      },
+      () => {
+        setPhase("idle");
+        if (config.hands_free && played && !failed) relisten.current();
+      },
+    );
+    clips.current = queue;
+    const handle = (event: VoiceEvent) => {
+      if (clips.current !== queue) return;
+      if (event.type === "heard") {
+        heard = event.heard;
+        setTurns([...history.current, { role: "user", content: heard }]);
+      } else if (event.type === "reply") {
+        history.current = [...history.current, { role: "user", content: heard }, { role: "assistant", content: event.reply }];
+        setTurns(history.current);
+      } else if (event.type === "audio") {
+        queue.add(event.audio);
+      } else if (event.type === "error") {
+        failed = true;
+        setError(event.error);
+      } else {
+        complete = true;
+      }
+    };
+    const cut = await readEvents(body, handle).then(
+      () => false,
+      () => true,
+    );
+    if (clips.current !== queue) return;
+    if (!failed && (cut || !complete)) {
+      failed = true;
+      setError(TRY_AGAIN);
+    }
+    queue.finish();
+  }
+
   async function finish() {
     const current = recording.current;
     if (!current) return;
@@ -90,7 +152,14 @@ export function VoiceChatBlockView({
       const form = new FormData();
       form.append("audio", new Blob([wav], { type: "audio/wav" }), "turn.wav");
       form.append("history", JSON.stringify(history.current.slice(-10)));
-      const res = await fetch("/voice-chat/turn", { method: "POST", body: form });
+      const controller = new AbortController();
+      request.current = controller;
+      form.append("stream", "1");
+      const res = await fetch("/voice-chat/turn", { method: "POST", body: form, signal: controller.signal });
+      if (res.ok && res.body && res.headers.get("content-type")?.includes("ndjson")) {
+        await playStream(res.body);
+        return;
+      }
       const data = (await res.json().catch(() => ({}))) as { heard?: string; reply?: string; audio?: string; error?: string };
       if (!res.ok) {
         setError(data.error ?? TRY_AGAIN);
@@ -163,6 +232,9 @@ export function VoiceChatBlockView({
         audio.onended = null;
         audio.pause();
       }
+      clips.current?.stop();
+      clips.current = null;
+      request.current?.abort();
       setPhase("idle");
       return;
     }

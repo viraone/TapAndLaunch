@@ -3,10 +3,13 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { allowSearch, clientAddress } from "@/lib/domains/search-limit";
 import { askDeepSeek } from "@/lib/ai/deepseek";
 import { MAX_WAV_BYTES, cleanReply, listen, parseHistory, speak, speechConfig, voiceSystemPrompt } from "@/lib/voice/speech";
+import { replyStream } from "@/lib/voice/reply-stream";
 import type { VoiceChatBlockConfig } from "@/types/database";
 
 /** One turn waits on three services in a row: speech to text, the model, text to speech. */
 export const maxDuration = 60;
+
+const NO_ANSWER = "The voice service didn't answer. Try again.\nບໍລິການສຽງບໍ່ຕອບ, ລອງໃໝ່ອີກຄັ້ງ.";
 
 /** The app's first Voice chat block, or null when the app has none (which also keeps this route closed for it). */
 async function voiceConfigFor(appId: string): Promise<VoiceChatBlockConfig | null> {
@@ -44,12 +47,16 @@ export async function POST(request: Request, context: { params: Promise<{ appSlu
   try {
     const heard = await listen(await audio.arrayBuffer(), speech);
     if (!heard) return Response.json({ heard: "", reply: "", audio: "" });
-    const answer = await askDeepSeek({ system: voiceSystemPrompt(config.persona), turns: [...history, { role: "user", content: heard }], apiKey, thinking: false });
-    const reply = cleanReply(answer);
-    const spoken = await speak(reply, config.voice === "chanthavong" ? "chanthavong" : "keomany", speech);
+    const voice = config.voice === "chanthavong" ? "chanthavong" : "keomany";
+    const answer = async () => cleanReply(await askDeepSeek({ system: voiceSystemPrompt(config.persona), turns: [...history, { role: "user", content: heard }], apiKey, thinking: false }));
+    if (form?.get("stream") === "1") {
+      return new Response(replyStream({ heard, reply: answer, speak: (text) => speak(text, voice, speech), failure: NO_ANSWER }), { headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store, no-transform" } });
+    }
+    const reply = await answer();
+    const spoken = await speak(reply, voice, speech);
     return Response.json({ heard, reply, audio: Buffer.from(spoken).toString("base64") });
   } catch (error) {
     console.error("voice turn failed", error);
-    return Response.json({ error: "The voice service didn't answer. Try again.\nບໍລິການສຽງບໍ່ຕອບ, ລອງໃໝ່ອີກຄັ້ງ." }, { status: 502 });
+    return Response.json({ error: NO_ANSWER }, { status: 502 });
   }
 }
