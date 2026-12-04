@@ -2,15 +2,18 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { askDeepSeek, type DeepSeekTurn } from "./deepseek";
 import { askGemini } from "./gemini";
 import { askLineupAi } from "./lineup-ai";
+import { askStudio } from "./studio";
 
 vi.mock("./deepseek", () => ({ askDeepSeek: vi.fn() }));
 vi.mock("./gemini", () => ({ askGemini: vi.fn() }));
+vi.mock("./studio", () => ({ askStudio: vi.fn() }));
 
 const turns: DeepSeekTurn[] = [{ role: "user", content: "hi" }];
 
 afterEach(() => {
   vi.mocked(askGemini).mockReset();
   vi.mocked(askDeepSeek).mockReset();
+  vi.mocked(askStudio).mockReset();
   vi.restoreAllMocks();
 });
 
@@ -47,5 +50,33 @@ describe("askLineupAi", () => {
 
   it("refuses when neither key is set", async () => {
     await expect(askLineupAi({ system: "s", turns })).rejects.toThrow("No AI key is set.");
+  });
+
+  it("uses the Studio's answer and leaves DeepSeek alone", async () => {
+    vi.mocked(askStudio).mockResolvedValue("from studio");
+    await expect(
+      askLineupAi({ system: "s", turns, geminiKey: "g-key", deepseekKey: "d-key", studioUrl: "https://studio.example/v1", studioKey: "s-key" }),
+    ).resolves.toBe("from studio");
+    expect(askStudio).toHaveBeenCalledWith({ system: "s", turns, url: "https://studio.example/v1", apiKey: "s-key" });
+    expect(askDeepSeek).not.toHaveBeenCalled();
+  });
+
+  it("falls back to DeepSeek when the Studio fails", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(askStudio).mockRejectedValue(new Error("Studio answered 500."));
+    vi.mocked(askDeepSeek).mockResolvedValue("from deepseek");
+    await expect(
+      askLineupAi({ system: "s", turns, deepseekKey: "d-key", studioUrl: "https://studio.example/v1", studioKey: "s-key" }),
+    ).resolves.toBe("from deepseek");
+    expect(askDeepSeek).toHaveBeenCalledWith({ system: "s", turns, apiKey: "d-key" });
+    expect(String(log.mock.calls[0]![0])).toContain("500");
+  });
+
+  it("does not call the Studio without its key", async () => {
+    vi.mocked(askDeepSeek).mockResolvedValue("from deepseek");
+    await expect(
+      askLineupAi({ system: "s", turns, deepseekKey: "d-key", studioUrl: "https://studio.example/v1" }),
+    ).resolves.toBe("from deepseek");
+    expect(askStudio).not.toHaveBeenCalled();
   });
 });
