@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { splitForSpeech, createClipQueue, readEvents, type VoiceEvent } from "./stream";
+import { splitForSpeech, createClipQueue, readEvents, takeSentence, type VoiceEvent } from "./stream";
 
 describe("splitForSpeech", () => {
   it("returns empty for empty string", () => {
@@ -103,5 +103,27 @@ describe("readEvents", () => {
     const events: VoiceEvent[] = [];
     await readEvents(stream, (e) => events.push(e));
     expect(events).toEqual([{ type: "heard", heard: "ab" }, { type: "done" }]);
+  });
+});
+
+describe("takeSentence", () => {
+  it("returns the first sentence when it meets the minimum length", () => {
+    expect(takeSentence("Sure. Then", 4)).toEqual({ sentence: "Sure.", rest: "Then" });
+  });
+
+  it("returns null when the sentence is too short", () => {
+    expect(takeSentence("Sure.", 4)).toBeNull();
+  });
+
+  it("does not split on decimal point", () => {
+    expect(takeSentence("It is 3.5", 2)).toBeNull();
+  });
+
+  it("returns the first complete sentence even if there are more", () => {
+    expect(takeSentence("Ok. Here is more. x", 6)).toEqual({ sentence: "Ok. Here is more.", rest: "x" });
+  });
+
+  it("splits on newline", () => {
+    expect(takeSentence("line one\nline", 4)).toEqual({ sentence: "line one", rest: "line" });
   });
 });

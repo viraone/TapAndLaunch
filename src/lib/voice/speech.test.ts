@@ -76,6 +76,9 @@ describe("voiceSystemPrompt", () => {
     expect(voiceSystemPrompt()).toContain("earlier turns of this talk");
     expect(voiceSystemPrompt("Helps with cooking")).toContain("earlier turns of this talk");
   });
+  it("asks for a very short first sentence", () => {
+    expect(voiceSystemPrompt()).toContain("very short first sentence");
+  });
 });
 
 describe("parseHistory", () => {

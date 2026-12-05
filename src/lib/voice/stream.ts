@@ -89,6 +89,20 @@ export function createClipQueue(play: (clip: string, ended: () => void) => void,
   };
 }
 
+/** The first complete sentence at the front of text that is still arriving, once it is at least `minimum` long. */
+export function takeSentence(buffer: string, minimum: number): { sentence: string; rest: string } | null {
+  const regex = /[.?!…](?=\s)|\n/g;
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(buffer)) !== null) {
+    const end = match.index + 1;
+    const sentence = buffer.slice(0, end).trim();
+    if (sentence.length >= minimum) {
+      return { sentence, rest: buffer.slice(end).trimStart() };
+    }
+  }
+  return null;
+}
+
 export async function readEvents(body: ReadableStream<Uint8Array>, onEvent: (event: VoiceEvent) => void): Promise<void> {
   const reader = body.getReader();
   const decoder = new TextDecoder("utf-8");

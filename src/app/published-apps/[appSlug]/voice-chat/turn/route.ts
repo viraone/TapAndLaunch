@@ -2,6 +2,7 @@ import { getPublishedApp } from "@/lib/pwa/data";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { allowSearch, clientAddress } from "@/lib/domains/search-limit";
 import { askDeepSeek } from "@/lib/ai/deepseek";
+import { streamDeepSeek } from "@/lib/voice/deepseek-stream";
 import { MAX_WAV_BYTES, cleanReply, listen, parseHistory, speak, speechConfig, voiceSystemPrompt } from "@/lib/voice/speech";
 import { replyStream } from "@/lib/voice/reply-stream";
 import type { VoiceChatBlockConfig } from "@/types/database";
@@ -50,7 +51,7 @@ export async function POST(request: Request, context: { params: Promise<{ appSlu
     const voice = config.voice === "chanthavong" ? "chanthavong" : "keomany";
     const answer = async () => cleanReply(await askDeepSeek({ system: voiceSystemPrompt(config.persona), turns: [...history, { role: "user", content: heard }], apiKey, thinking: false }));
     if (form?.get("stream") === "1") {
-      return new Response(replyStream({ heard, reply: answer, speak: (text) => speak(text, voice, speech), failure: NO_ANSWER }), { headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store, no-transform" } });
+      return new Response(replyStream({ heard, reply: () => streamDeepSeek({ system: voiceSystemPrompt(config.persona), turns: [...history, { role: "user", content: heard }], apiKey }), speak: (text) => speak(text, voice, speech), failure: NO_ANSWER }), { headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store, no-transform" } });
     }
     const reply = await answer();
     const spoken = await speak(reply, voice, speech);
