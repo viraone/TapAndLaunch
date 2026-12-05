@@ -3,7 +3,7 @@ export type Filler = { done: Promise<void>; stop(): void };
 
 /** Which phrase to play next: any of `count`, except the last few already used, so the same words don't come round again soon. */
 export function pickClip(count: number, recent: number[], random: () => number = Math.random): number {
-  const keep = Math.min(recent.length, count - 1, 3);
+  const keep = Math.min(recent.length, count - 1, 10);
   const blocked = keep > 0 ? recent.slice(-keep) : [];
   const free = Array.from({ length: count }, (_, i) => i).filter((i) => !blocked.includes(i));
   return free[Math.floor(random() * free.length)] ?? 0;

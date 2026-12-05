@@ -75,7 +75,7 @@ describe("pickClip", () => {
   });
 
   it("can pick the last index when it is not blocked", () => {
-    expect(pickClip(5, [4, 0, 1, 2], () => 0.99)).toBe(4);
+    expect(pickClip(12, [11, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9], () => 0.99)).toBe(11);
   });
 
   it("never blocks every option", () => {

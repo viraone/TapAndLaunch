@@ -166,7 +166,7 @@ export function VoiceChatBlockView({
           import("@/lib/voice/wait-clips").then((m) => {
             const phrases = m.WAIT_CLIPS[voice];
             const next = pickClip(phrases.length, usedPhrases.current);
-            usedPhrases.current = [...usedPhrases.current, next].slice(-3);
+            usedPhrases.current = [...usedPhrases.current, next].slice(-10);
             return phrases[next];
           }),
         );
