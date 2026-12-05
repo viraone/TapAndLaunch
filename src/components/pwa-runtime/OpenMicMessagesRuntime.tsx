@@ -63,7 +63,7 @@ export function OpenMicMessagesRuntime({ config }: { config: OpenMicSignupBlockC
   if (!user) {
     return (
       <Notice heading="Message the Hosts" title="Sign in to message the hosts">
-        <p className="mt-1 text-balance text-[17px] font-medium text-muted-foreground">Sign in with your email on the Sign-Up &amp; Lineup tab.</p>
+        <p className="mt-1 text-balance text-[17px] font-medium text-muted-foreground">Sign in with your email on the Sign-Up tab.</p>
         <Link
           href="/signup"
           className="mt-5 flex h-12 w-full items-center justify-center rounded-xl bg-[#dc2626] text-[17px] font-semibold text-white active:bg-[#991b1b]"
