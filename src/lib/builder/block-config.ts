@@ -9,4 +9,5 @@ export const WebPageBlockConfigSchema = z.object({
   title: z.string().max(120).optional(),
   allow_location: z.boolean().optional(),
   height: z.enum(["screen", "tall", "short"]).optional(),
+  hide_open_link: z.boolean().optional(),
 });

@@ -314,6 +314,8 @@ export interface WebPageBlockConfig {
   allow_location?: boolean;
   /** How tall the iframe is: the phone screen, 40rem, or 24rem. */
   height?: "screen" | "tall" | "short";
+  /** Leaves out the "Open in your browser" link under the iframe, for a site known to allow framing. */
+  hide_open_link?: boolean;
 }
 
 /** A button on its own, to a page of the app (`page`) or a web address (`url`); `url` wins when both are set. */

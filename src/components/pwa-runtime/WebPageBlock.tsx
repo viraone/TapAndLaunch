@@ -8,8 +8,9 @@ const HEIGHTS: Record<NonNullable<WebPageBlockConfig["height"]>, string> = {
 };
 
 /**
- * Another website shown inside the app. Some sites refuse to be framed, so a plain link under the iframe always
- * offers a way through. In the builder an empty or non-https address shows a hint; on the live site nothing renders.
+ * Another website shown inside the app. Some sites refuse to be framed, so a plain link under the iframe offers a way
+ * through unless `hide_open_link` is set. In the builder an empty or non-https address shows a hint; on the live site
+ * nothing renders.
  */
 export function WebPageBlock({ config, live }: { config: WebPageBlockConfig; live: boolean }) {
   const url = (config.url ?? "").trim();
@@ -34,11 +35,13 @@ export function WebPageBlock({ config, live }: { config: WebPageBlockConfig; liv
           allow={config.allow_location ? "geolocation" : undefined}
         />
       </div>
-      <p className="mt-2 px-1 text-xs text-muted-foreground">
-        <a href={url} target="_blank" rel="noopener" className="underline underline-offset-2">
-          Open in your browser ↗
-        </a>
-      </p>
+      {config.hide_open_link ? null : (
+        <p className="mt-2 px-1 text-xs text-muted-foreground">
+          <a href={url} target="_blank" rel="noopener" className="underline underline-offset-2">
+            Open in your browser ↗
+          </a>
+        </p>
+      )}
     </section>
   );
 }

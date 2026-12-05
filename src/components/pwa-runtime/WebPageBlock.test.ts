@@ -50,4 +50,11 @@ describe("web_page blocks", () => {
     expect(render({ url: "" }, false)).toContain("Add a web address starting with https://");
     expect(render({ url: "http://example.com" }, false)).toContain("Add a web address starting with https://");
   });
+
+  it("leaves the link out when asked", () => {
+    const html = render({ url: "https://example.com/", hide_open_link: true });
+    expect(html).toContain('src="https://example.com/"');
+    expect(html).not.toContain("Open in your browser");
+    expect(html).not.toContain("href=");
+  });
 });
