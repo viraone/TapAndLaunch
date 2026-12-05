@@ -51,10 +51,15 @@ export function reopenPhrase(isShowDay: boolean): string {
   return isShowDay ? "tonight right after the show" : "right after tomorrow's show";
 }
 
+/** What a comic who requested reads while the lineup is not up yet. */
+export function closedNightBody(showDay = "Friday"): string {
+  return `If you're selected, we'll email you. Check this page ${showDay} morning.`;
+}
+
 /** Thursday night, before the lineup is shown (a signed-in comic who requested). */
 export const CLOSED_NIGHT_COPY = {
   title: "Requests are closed",
-  body: "If you're selected, we'll email you. Check this page Friday morning.",
+  body: closedNightBody(),
 };
 
 /** The message for someone who requested but wasn't selected. */

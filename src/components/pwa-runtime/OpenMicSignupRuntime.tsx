@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
 import { ArrowRight, Bell, Check, ChevronRight, Loader2, Mail, MessageCircle, X } from "lucide-react";
-import { CLOSED_NIGHT_COPY, notSelectedCopy, reopenPhrase, showDayState, type LineupEntry, type LineupFeed, type ShowDayState } from "@/lib/openmic/selection";
+import { CLOSED_NIGHT_COPY, closedNightBody, notSelectedCopy, reopenPhrase, showDayState, type LineupEntry, type LineupFeed, type ShowDayState } from "@/lib/openmic/selection";
 import { applyRemovals, readLineupRemoved, type LineupRemoved } from "@/lib/openmic/removed";
 import { formatClock } from "@/lib/format-date";
 import type { OpenMicSignupBlockConfig } from "@/types/database";
@@ -447,7 +447,7 @@ function OpenMicSignupLive({ config }: { config: OpenMicSignupBlockConfig }) {
         {phase === "requested" && request && (showDayOn ? (
           <ShowDayScreen client={client} userId={user?.id} stageName={profile.stage_name} signedIn requested config={config} dateLabel={showDate} window={window_} now={now} forceLineup={previewer} />
         ) : (
-          <RequestedCard />
+          <RequestedCard showDay={showDayName(window_, now)} />
         ))}
 
         {!hidePill && <SignupStatusPill open={open} closesAt={closesLabel(window_, now)} reopenText={reopenLabel(window_, now)} closedText={pausedLabel ? config.paused_status : undefined} className="mt-5 w-full justify-center" />}
@@ -881,7 +881,7 @@ export function RequestForm({
   );
 }
 
-function RequestedCard() {
+function RequestedCard({ showDay = "Friday" }: { showDay?: string }) {
   return (
     <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-6 text-center">
       <h2 className="text-xl font-bold">
@@ -894,7 +894,7 @@ function RequestedCard() {
             <span aria-hidden className="absolute left-0 top-0 grid h-8 w-8 place-items-center rounded-full bg-primary/15 text-primary">
               <Bell className="h-4 w-4" />
             </span>
-            <span className="font-semibold text-primary">Thursday</span>
+            <span className="font-semibold text-primary">{showDay === "Saturday" ? "Friday" : "Thursday"}</span>
             <p className="mt-0.5">If you&apos;re selected, we&apos;ll notify you.</p>
           </li>
         </ol>
@@ -1125,6 +1125,7 @@ function ShowDayScreen({
       live={live}
       optIn={optIn}
       dismissKey={`openmic-in-dismissed:${userId ?? "anon"}:${dateLabel}`}
+      showDay={showDayName(window, now)}
     />
   );
 }
@@ -1144,6 +1145,7 @@ export function ShowDay({
   live,
   optIn,
   dismissKey,
+  showDay,
 }: {
   state: ShowDayState;
   feed: LineupFeed | null;
@@ -1161,6 +1163,7 @@ export function ShowDay({
   optIn?: ReactNode;
   /** Where the "You're in!" card remembers it was dismissed (per person, per show day). */
   dismissKey: string;
+  showDay?: string;
 }) {
   const [dismissed, setDismissed] = useState(() => readFlag(dismissKey));
   function dismiss() {
@@ -1188,7 +1191,7 @@ export function ShowDay({
       {state === "closed-night" && (
         <div className="rounded-2xl border bg-muted/60 p-6">
           <h2 className="text-xl font-bold">{CLOSED_NIGHT_COPY.title}</h2>
-          <p className="mt-2 text-base leading-relaxed text-muted-foreground">{CLOSED_NIGHT_COPY.body}</p>
+          <p className="mt-2 text-base leading-relaxed text-muted-foreground">{closedNightBody(showDay)}</p>
         </div>
       )}
 

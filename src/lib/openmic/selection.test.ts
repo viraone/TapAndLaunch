@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CLOSED_NIGHT_COPY, notSelectedCopy, reopenPhrase, showDayState, type LineupFeed } from "./selection";
+import { CLOSED_NIGHT_COPY, closedNightBody, notSelectedCopy, reopenPhrase, showDayState, type LineupFeed } from "./selection";
 
 const feed = (over: Partial<LineupFeed> = {}): LineupFeed => ({
   show_date: "2026-10-02",
@@ -58,5 +58,12 @@ describe("copy", () => {
   it("the Thursday-night note points to Friday morning", () => {
     expect(CLOSED_NIGHT_COPY.body).toBe("If you're selected, we'll email you. Check this page Friday morning.");
     expect(JSON.stringify(CLOSED_NIGHT_COPY)).not.toMatch(/standby|pick/i);
+  });
+});
+
+describe("closedNightBody", () => {
+  it("names Friday in a normal week and the given day otherwise", () => {
+    expect(closedNightBody()).toBe("If you're selected, we'll email you. Check this page Friday morning.");
+    expect(closedNightBody("Saturday")).toBe("If you're selected, we'll email you. Check this page Saturday morning.");
   });
 });
