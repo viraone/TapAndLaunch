@@ -9,7 +9,7 @@ import { CLOSED_NIGHT_COPY, notSelectedCopy, reopenPhrase, showDayState, type Li
 import { applyRemovals, readLineupRemoved, type LineupRemoved } from "@/lib/openmic/removed";
 import { formatClock } from "@/lib/format-date";
 import type { OpenMicSignupBlockConfig } from "@/types/database";
-import { formatShowDate, formatWeekTime, isLineupTime, isShowDay, isWindowOpen, nextMicLabel, reopenLabel, showDateFor, type WeeklyWindow } from "@/lib/openmic/window";
+import { activeOneOff, closesLabel, formatShowDate, isLineupTime, isShowDay, isWindowOpen, nextMicLabel, parseOneOffWeek, reopenLabel, showDateFor, showDayName, type WeeklyWindow } from "@/lib/openmic/window";
 import { syncChatTabs } from "@/lib/openmic/host-chat";
 import { isLineupPreviewer } from "@/lib/openmic/preview-emails";
 import { setSignedInName } from "@/lib/openmic/signed-in-name";
@@ -184,6 +184,7 @@ export function windowOf(config: OpenMicSignupBlockConfig): WeeklyWindow {
     lineupFromMinutes: config.lineup_from_minutes,
     closedUntil: config.closed_until ? new Date(config.closed_until) : undefined,
     pausedUntil: config.paused_until ? new Date(config.paused_until) : undefined,
+    oneOff: parseOneOffWeek(config.one_off_week),
   };
 }
 
@@ -375,7 +376,7 @@ function OpenMicSignupLive({ config }: { config: OpenMicSignupBlockConfig }) {
   return (
     <div className={pinned ? SIGNUP_PINNED_PAGE : "mx-auto w-full max-w-md px-4 pb-12 pt-0"}>
       <div className={pinned ? (showStartTime ? (hidePill ? "shrink-0 pb-2" : "shrink-0 pb-[5px]") : "shrink-0") : undefined}>
-      <SignupHeader config={config} showDate={showDate} open={open} hidePill={hidePill} showStartTime={showStartTime} label={heading.label} reopenText={reopenLabel(window_, now)} closesAt={formatWeekTime(window_.closesWeekday, window_.closesMinutes)} pillBelow />
+      <SignupHeader config={config} showDate={showDate} open={open} hidePill={hidePill} showStartTime={showStartTime} label={heading.label} reopenText={reopenLabel(window_, now)} closesAt={closesLabel(window_, now)} pillBelow />
 
       </div>
 
@@ -387,7 +388,7 @@ function OpenMicSignupLive({ config }: { config: OpenMicSignupBlockConfig }) {
         )}
 
         {phase === "email" && !open && !showSignIn && !pausedLabel && (
-          <ClosedSignedOut reopenText={reopenLabel(window_, now)} note={config.closed_note} onSignIn={() => setShowSignIn(true)} />
+          <ClosedSignedOut reopenText={reopenLabel(window_, now)} note={config.closed_note} showDay={showDayName(window_, now)} onSignIn={() => setShowSignIn(true)} />
         )}
 
         {phase === "email" && (open || showSignIn || !!pausedLabel) && (
@@ -401,6 +402,7 @@ function OpenMicSignupLive({ config }: { config: OpenMicSignupBlockConfig }) {
             pausedHeading={config.paused_heading}
             pausedNote={config.paused_note}
             onSent={() => setPhase("code")}
+            openLabel={activeOneOff(window_, now) ? `Sign up for ${showDate}` : undefined}
           />
         )}
 
@@ -421,6 +423,7 @@ function OpenMicSignupLive({ config }: { config: OpenMicSignupBlockConfig }) {
               client={client}
               user={user}
               profile={profile}
+              showDay={showDayName(window_, now)}
               onRequested={(row) => {
                 setRequest(row);
                 setPhase("requested");
@@ -447,7 +450,7 @@ function OpenMicSignupLive({ config }: { config: OpenMicSignupBlockConfig }) {
           <RequestedCard />
         ))}
 
-        {!hidePill && <SignupStatusPill open={open} closesAt={formatWeekTime(window_.closesWeekday, window_.closesMinutes)} reopenText={reopenLabel(window_, now)} closedText={pausedLabel ? config.paused_status : undefined} className="mt-5 w-full justify-center" />}
+        {!hidePill && <SignupStatusPill open={open} closesAt={closesLabel(window_, now)} reopenText={reopenLabel(window_, now)} closedText={pausedLabel ? config.paused_status : undefined} className="mt-5 w-full justify-center" />}
 
       </div>
     </div>
@@ -456,10 +459,10 @@ function OpenMicSignupLive({ config }: { config: OpenMicSignupBlockConfig }) {
 
 /** Signed out while sign-ups are closed: say so plainly. Sign-in is only for
  * people who already requested, so it's a small link, not a form. */
-export function ClosedSignedOut({ reopenText, note, onSignIn }: { reopenText: string; note?: string; onSignIn: () => void }) {
+export function ClosedSignedOut({ reopenText, note, showDay = "Friday", onSignIn }: { reopenText: string; note?: string; showDay?: string; onSignIn: () => void }) {
   return (
     <div className="rounded-2xl border bg-muted/60 p-6">
-      <h2 className="text-2xl font-extrabold leading-tight">{note ? "Sign ups are closed right now" : "Sign ups for this Friday are closed"}</h2>
+      <h2 className="text-2xl font-extrabold leading-tight">{note ? "Sign ups are closed right now" : `Sign ups for this ${showDay} are closed`}</h2>
       <p className="mt-3 text-xl font-semibold leading-snug text-foreground">{note ?? `They will reopen ${reopenText}.`}</p>
       <p className="mt-5 text-xl font-bold leading-snug text-foreground">Did you already request a spot for this week?</p>
       <button
@@ -484,6 +487,7 @@ export function EmailStep({
   pausedHeading,
   pausedNote,
   onSent,
+  openLabel,
 }: {
   client: SupabaseClient;
   email: string;
@@ -494,6 +498,7 @@ export function EmailStep({
   pausedHeading?: string;
   pausedNote?: string;
   onSent: () => void;
+  openLabel?: string;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -517,7 +522,7 @@ export function EmailStep({
 
   return (
     <form onSubmit={send} className="relative rounded-3xl border-2 border-primary/70 bg-primary/10 px-4 pb-4 pt-4 shadow-[0_0_28px_rgba(248,113,113,0.22)]">
-      <span className={`absolute -top-3.5 left-4 rounded-full bg-primary whitespace-nowrap px-3.5 py-1.5 ${pausedLabel ? "text-[14px] tracking-[0.1em] min-[360px]:text-[16px] min-[375px]:text-[17px] min-[390px]:text-[18px]" : "text-[14px] tracking-[0.06em] min-[375px]:text-[15px] min-[390px]:text-[16px]"} font-black uppercase leading-none text-black`}>{(pausedLabel && pausedPill) || pausedLabel || (open ? "Sign up for Friday’s open mic" : "Sign in")}</span>
+      <span className={`absolute -top-3.5 left-4 rounded-full bg-primary whitespace-nowrap px-3.5 py-1.5 ${pausedLabel ? "text-[14px] tracking-[0.1em] min-[360px]:text-[16px] min-[375px]:text-[17px] min-[390px]:text-[18px]" : "text-[14px] tracking-[0.06em] min-[375px]:text-[15px] min-[390px]:text-[16px]"} font-black uppercase leading-none text-black`}>{(pausedLabel && pausedPill) || pausedLabel || (open ? openLabel ?? "Sign up for Friday’s open mic" : "Sign in")}</span>
       <h2 className="text-[28px] font-extrabold leading-tight tracking-tight">{(pausedLabel && pausedHeading) || (open || pausedLabel ? "Request your spot" : "Sign in to see your status")}</h2>
       <p className="mt-2 text-[17px] font-semibold leading-snug text-foreground">
         {(pausedLabel && pausedNote) || (open || pausedLabel ? "First time or returning, enter your email. We'll send a 6-digit code, no password." : "Enter your email. We'll send a 6-digit code, no password.")}
@@ -711,12 +716,14 @@ export function RequestForm({
   profile,
   onRequested,
   onProfileSaved,
+  showDay = "Friday",
 }: {
   client: SupabaseClient;
   user: User;
   profile: Profile;
   onRequested: (row: RequestRow) => void;
   onProfileSaved: (u: User) => void;
+  showDay?: string;
 }) {
   const [stageName, setStageName] = useState(profile.stage_name);
   const [instagram, setInstagram] = useState(profile.instagram);
@@ -851,8 +858,8 @@ export function RequestForm({
           If I miss my spot without telling the host, it may affect future bookings.
         </Agreement>
         <Agreement checked={guarantee} onChange={setGuarantee}>
-          A request doesn&apos;t guarantee a spot. If you&apos;re selected, we&apos;ll email you on Thursday. If you don&apos;t
-          hear from us, check this page Friday morning.
+          A request doesn&apos;t guarantee a spot. If you&apos;re selected, we&apos;ll email you on {showDay === "Saturday" ? "Friday" : "Thursday"}. If you don&apos;t
+          hear from us, check this page {showDay} morning.
         </Agreement>
       </div>
       {error && <p className="text-sm text-red-400">{error}</p>}

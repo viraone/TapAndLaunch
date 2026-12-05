@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatShowDate, formatShowDateNumeric, formatWeekTime, isLineupTime, isPaused, isShowDay, isWindowOpen, lineupVisible, nextMicLabel, reopenLabel, showDateFor, type WeeklyWindow } from "./window";
+import { activeOneOff, closesLabel, formatShowDate, formatShowDateNumeric, formatWeekTime, isLineupTime, isPaused, isShowDay, isWindowOpen, lineupFromLabel, lineupVisible, nextMicLabel, parseOneOffWeek, reopenLabel, showDateFor, showDayName, type WeeklyWindow } from "./window";
 
 const RTR: WeeklyWindow = {
   timeZone: "America/Los_Angeles",
@@ -178,5 +178,69 @@ describe("week off (paused_until)", () => {
     expect(nextMicLabel(SAT, pst("2026-11-20T22:14"))).toBe("Next Open Mic 12/04/2026");
     expect(isWindowOpen(SAT, pst("2026-11-27T23:59"))).toBe(false);
     expect(isWindowOpen(SAT, pst("2026-11-28T00:00"))).toBe(true);
+  });
+});
+
+describe("one-off week", () => {
+  const w: WeeklyWindow = { timeZone: "America/Los_Angeles", opensWeekday: 5, opensMinutes: 1300, closesWeekday: 4, closesMinutes: 1380, showWeekday: 5, lineupFromWeekday: 4, lineupFromMinutes: 1380, oneOff: parseOneOffWeek({ starts_at: "2026-12-04T21:40:00-08:00", opens_at: "2026-12-04T22:30:00-08:00", closes_at: "2026-12-11T23:00:00-08:00", ends_at: "2026-12-12T22:30:00-08:00", show_date: "2026-12-12" }) };
+  const at = (s: string) => new Date(`${s}:00-08:00`);
+
+  it("is not active before the one-off starts", () => {
+    expect(activeOneOff(w, at("2026-12-04T19:00"))).toBeUndefined();
+    expect(showDateFor(w, at("2026-12-04T19:00"))).toEqual({ year: 2026, month: 12, day: 4 });
+  });
+
+  it("is closed before the one-off opens, with the reopen time named", () => {
+    expect(isWindowOpen(w, at("2026-12-04T22:29"))).toBe(false);
+    expect(isLineupTime(w, at("2026-12-04T22:29"))).toBe(false);
+    expect(reopenLabel(w, at("2026-12-04T22:29"))).toBe("Friday at 10:30 PM");
+  });
+
+  it("opens at the one-off open time, for the one-off show date", () => {
+    expect(isWindowOpen(w, at("2026-12-04T22:30"))).toBe(true);
+    expect(showDateFor(w, at("2026-12-04T22:30"))).toEqual({ year: 2026, month: 12, day: 12 });
+    expect(formatShowDate(showDateFor(w, at("2026-12-04T22:30")))).toBe("Saturday, Dec 12");
+    expect(closesLabel(w, at("2026-12-04T22:30"))).toBe("Fri 11:00 PM");
+    expect(showDayName(w, at("2026-12-04T22:30"))).toBe("Saturday");
+  });
+
+  it("stays open through the week", () => {
+    expect(isWindowOpen(w, at("2026-12-10T23:30"))).toBe(true);
+    expect(isLineupTime(w, at("2026-12-10T23:30"))).toBe(false);
+  });
+
+  it("is open until the last minute before the one-off closes", () => {
+    expect(isWindowOpen(w, at("2026-12-11T22:59"))).toBe(true);
+  });
+
+  it("closes at the one-off close time and shows the lineup", () => {
+    expect(isWindowOpen(w, at("2026-12-11T23:00"))).toBe(false);
+    expect(isLineupTime(w, at("2026-12-11T23:00"))).toBe(true);
+    expect(isShowDay(w, at("2026-12-11T23:00"))).toBe(false);
+    expect(reopenLabel(w, at("2026-12-11T23:00"))).toBe("after tomorrow's show");
+    expect(lineupFromLabel(w, at("2026-12-11T23:00"))).toBe("Fri 11:00 PM");
+  });
+
+  it("is the show day while closed, before the one-off ends", () => {
+    expect(isWindowOpen(w, at("2026-12-12T19:00"))).toBe(false);
+    expect(isShowDay(w, at("2026-12-12T19:00"))).toBe(true);
+    expect(isLineupTime(w, at("2026-12-12T19:00"))).toBe(true);
+    expect(reopenLabel(w, at("2026-12-12T19:00"))).toBe("after tonight's show");
+  });
+
+  it("falls back to the weekly window once the one-off ends", () => {
+    expect(isWindowOpen(w, at("2026-12-12T22:30"))).toBe(true);
+    expect(isLineupTime(w, at("2026-12-12T22:30"))).toBe(false);
+    expect(showDateFor(w, at("2026-12-12T22:30"))).toEqual({ year: 2026, month: 12, day: 18 });
+    expect(closesLabel(w, at("2026-12-12T22:30"))).toBe("Thu 11:00 PM");
+    expect(lineupFromLabel(w, at("2026-12-12T22:30"))).toBe("Thu 11:00 PM");
+    expect(showDayName(w, at("2026-12-12T22:30"))).toBe("Friday");
+  });
+
+  it("rejects malformed one-off weeks", () => {
+    expect(parseOneOffWeek(undefined)).toBeUndefined();
+    expect(parseOneOffWeek({ starts_at: "2026-12-04T21:40:00-08:00", opens_at: "2026-12-04T22:30:00-08:00", closes_at: "2026-12-11T23:00:00-08:00", ends_at: "2026-12-12T22:30:00-08:00", show_date: "12/12/2026" })).toBeUndefined();
+    expect(parseOneOffWeek({ starts_at: "2026-12-04T21:40:00-08:00", opens_at: "not a date", closes_at: "2026-12-11T23:00:00-08:00", ends_at: "2026-12-12T22:30:00-08:00", show_date: "2026-12-12" })).toBeUndefined();
+    expect(parseOneOffWeek({ starts_at: "2026-12-04T21:40:00-08:00", opens_at: "2026-12-12T00:00:00-08:00", closes_at: "2026-12-11T23:00:00-08:00", ends_at: "2026-12-12T22:30:00-08:00", show_date: "2026-12-12" })).toBeUndefined();
   });
 });

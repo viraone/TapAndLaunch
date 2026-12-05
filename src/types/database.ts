@@ -598,6 +598,8 @@ export interface OpenMicSignupBlockConfig {
   /** One-off: requests stay closed until this moment (ISO 8601 with offset, e.g. "2026-10-24T12:00:00-07:00") even
    * once the weekly window says open. Expires by itself. */
   closed_until?: string;
+  /** One-off week with the show on another day; applies from starts_at until ends_at (ISO 8601 with offset). show_date is "YYYY-MM-DD". */
+  one_off_week?: { starts_at: string; opens_at: string; closes_at: string; ends_at: string; show_date: string };
   /** One-off wording for the closed screens while `closed_until` holds (signed out, signed in without a request,
    * and the not-selected card), replacing the usual "reopens after the show" line: StageTime's Halloween week. */
   closed_note?: string;

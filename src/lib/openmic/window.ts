@@ -22,6 +22,7 @@ export interface WeeklyWindow {
   /** One-off week off: requests stay closed until this moment no matter what the weekly window says (unlike
    * closedUntil, it also holds across a weekly close). Set it to a moment the weekly window is open. */
   pausedUntil?: Date;
+  oneOff?: OneOffWeek;
 }
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -93,7 +94,59 @@ export function isPaused(w: WeeklyWindow, now: Date = new Date()): boolean {
   return w.pausedUntil instanceof Date && !Number.isNaN(w.pausedUntil.getTime()) && now < w.pausedUntil;
 }
 
+export interface OneOffWeek {
+  startsAt: Date;
+  opensAt: Date;
+  closesAt: Date;
+  endsAt: Date;
+  showDate: { year: number; month: number; day: number };
+}
+
+export function parseOneOffWeek(
+  c: { starts_at: string; opens_at: string; closes_at: string; ends_at: string; show_date: string } | undefined
+): OneOffWeek | undefined {
+  if (!c) return undefined;
+  const [startsAt, opensAt, closesAt, endsAt] = [c.starts_at, c.opens_at, c.closes_at, c.ends_at].map((s) => new Date(s));
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(c.show_date);
+  if (!m || [startsAt, opensAt, closesAt, endsAt].some((d) => Number.isNaN(d.getTime()))) return undefined;
+  if (!(startsAt <= opensAt && opensAt < closesAt && closesAt <= endsAt)) return undefined;
+  return { startsAt, opensAt, closesAt, endsAt, showDate: { year: Number(m[1]), month: Number(m[2]), day: Number(m[3]) } };
+}
+
+export function activeOneOff(w: WeeklyWindow, now: Date = new Date()): OneOffWeek | undefined {
+  const o = w.oneOff;
+  return o && now >= o.startsAt && now < o.endsAt ? o : undefined;
+}
+
+export function closesLabel(w: WeeklyWindow, now: Date = new Date()): string {
+  const o = activeOneOff(w, now);
+  if (!o) return formatWeekTime(w.closesWeekday, w.closesMinutes);
+  const t = localTime(o.closesAt, w.timeZone);
+  return formatWeekTime(t.weekday, t.minutes);
+}
+
+export function lineupFromLabel(w: WeeklyWindow, now: Date = new Date()): string {
+  if (activeOneOff(w, now)) return closesLabel(w, now);
+  return formatWeekTime(w.lineupFromWeekday ?? w.showWeekday, w.lineupFromMinutes ?? LINEUP_FROM_MINUTES);
+}
+
+export function showDayName(w: WeeklyWindow, now: Date = new Date()): string {
+  const d = showDateFor(w, now);
+  return new Intl.DateTimeFormat("en-US", { weekday: "long", timeZone: "UTC" }).format(new Date(Date.UTC(d.year, d.month - 1, d.day)));
+}
+
+function dayAtTime(when: Date, timeZone: string): string {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", { timeZone, weekday: "long", hour: "numeric", minute: "2-digit" })
+      .formatToParts(when)
+      .map((p) => [p.type, p.value])
+  );
+  return `${parts.weekday} at ${parts.hour}:${parts.minute} ${parts.dayPeriod}`;
+}
+
 export function isWindowOpen(w: WeeklyWindow, now: Date = new Date()): boolean {
+  const o = activeOneOff(w, now);
+  if (o) return now >= o.opensAt && now < o.closesAt && !isPaused(w, now);
   return isWeeklyOpen(w, now) && !isHeldClosed(w, now) && !isPaused(w, now);
 }
 
@@ -101,6 +154,8 @@ export function isWindowOpen(w: WeeklyWindow, now: Date = new Date()): boolean {
  * now: while open, the first show day after the window closes; while closed,
  * the show that's coming up (tonight, on show day). */
 export function showDateFor(w: WeeklyWindow, now: Date = new Date()): { year: number; month: number; day: number } {
+  const o = activeOneOff(w, now);
+  if (o) return o.showDate;
   const t = localTime(now, w.timeZone);
   let days: number;
   if (isWeeklyOpen(w, now)) {
@@ -138,6 +193,8 @@ export function nextMicLabel(w: WeeklyWindow, now: Date = new Date()): string | 
 
 /** Is it the show's own day (Friday)? Used while requests are closed. */
 export function isShowDay(w: WeeklyWindow, now: Date = new Date()): boolean {
+  const o = activeOneOff(w, now);
+  if (o) { const t = localTime(now, w.timeZone); return t.year === o.showDate.year && t.month === o.showDate.month && t.day === o.showDate.day; }
   return localTime(now, w.timeZone).weekday === w.showWeekday;
 }
 
@@ -148,6 +205,8 @@ export const LINEUP_FROM_MINUTES = 6 * 60;
  * own status) may be shown. Before that, closed means closed. */
 export function isLineupTime(w: WeeklyWindow, now: Date = new Date()): boolean {
   if (isWindowOpen(w, now)) return false;
+  const o = activeOneOff(w, now);
+  if (o) return now >= o.closesAt;
   const t = localTime(now, w.timeZone);
   const at = weekMinute(t.weekday, t.minutes);
   const from = weekMinute(w.lineupFromWeekday ?? w.showWeekday, w.lineupFromMinutes ?? LINEUP_FROM_MINUTES);
@@ -173,6 +232,11 @@ export function reopenLabel(w: WeeklyWindow, now: Date = new Date()): string {
         .map((p) => [p.type, p.value])
     );
     return `${parts.weekday} ${parts.month}/${parts.day}`;
+  }
+  const o = activeOneOff(w, now);
+  if (o) {
+    if (now < o.opensAt) return dayAtTime(o.opensAt, w.timeZone);
+    return isShowDay(w, now) ? "after tonight's show" : "after tomorrow's show";
   }
   if (isHeldClosed(w, now) && w.closedUntil) {
     const parts = Object.fromEntries(
