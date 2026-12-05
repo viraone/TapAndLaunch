@@ -7,6 +7,7 @@ import { EditableText } from "@/components/pwa-runtime/Editable";
 import { startRecording, type Recording } from "@/lib/voice/recorder";
 import { encodeWav } from "@/lib/voice/wav";
 import { createClipQueue, readEvents, type ClipQueue, type VoiceEvent } from "@/lib/voice/stream";
+import { playFiller, type Filler } from "@/lib/voice/filler";
 
 export type VoicePhase = "idle" | "recording" | "thinking" | "speaking";
 
@@ -52,6 +53,7 @@ export function VoiceChatBlockView({
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const player = useRef<HTMLAudioElement | null>(null);
   const clips = useRef<ClipQueue | null>(null);
+  const filler = useRef<Filler | null>(null);
   const request = useRef<AbortController | null>(null);
   /** Opens the microphone again after a reply; set after every render so it always runs the newest code. */
   const relisten = useRef<() => void>(() => undefined);
@@ -98,14 +100,21 @@ export function VoiceChatBlockView({
           queue.stop();
           setPhase("idle");
         };
-        audio.src = `data:audio/mpeg;base64,${clip}`;
-        audio.onended = ended;
-        audio.onerror = broken;
-        played = true;
-        setPhase("speaking");
-        void audio.play().catch(broken);
+        const start = () => {
+          if (clips.current !== queue) return;
+          audio.src = `data:audio/mpeg;base64,${clip}`;
+          audio.onended = ended;
+          audio.onerror = broken;
+          played = true;
+          setPhase("speaking");
+          void audio.play().catch(broken);
+        };
+        const waiting = filler.current;
+        if (waiting) void waiting.done.then(start);
+        else start();
       },
       () => {
+        if (!played) filler.current?.stop();
         setPhase("idle");
         if (config.hands_free && played && !failed) relisten.current();
       },
@@ -149,6 +158,10 @@ export function VoiceChatBlockView({
     setPhase("thinking");
     try {
       const wav = await current.stop();
+      if (player.current) {
+        const voice = config.voice === "chanthavong" ? "chanthavong" : "keomany";
+        filler.current = playFiller(player.current, import("@/lib/voice/wait-clips").then((m) => m.WAIT_CLIPS[voice]));
+      }
       const form = new FormData();
       form.append("audio", new Blob([wav], { type: "audio/wav" }), "turn.wav");
       form.append("history", JSON.stringify(history.current.slice(-10)));
@@ -160,6 +173,7 @@ export function VoiceChatBlockView({
         await playStream(res.body);
         return;
       }
+      filler.current?.stop();
       const data = (await res.json().catch(() => ({}))) as { heard?: string; reply?: string; audio?: string; error?: string };
       if (!res.ok) {
         setError(data.error ?? TRY_AGAIN);
@@ -187,6 +201,7 @@ export function VoiceChatBlockView({
       setPhase("speaking");
       void audio.play().catch(() => setPhase("idle"));
     } catch {
+      filler.current?.stop();
       setError(TRY_AGAIN);
       setPhase("idle");
     }
