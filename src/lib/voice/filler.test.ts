@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { playFiller, type FillerPlayer } from "./filler";
+import { pickClip, playFiller, type FillerPlayer } from "./filler";
 
 const fake = () => {
   const log: string[] = [];
@@ -58,5 +58,31 @@ describe("playFiller", () => {
     player.onended!();
     filler.stop();
     expect(log).toEqual(["play"]);
+  });
+});
+
+describe("pickClip", () => {
+  it("picks the first when nothing was used", () => {
+    expect(pickClip(5, [], () => 0)).toBe(0);
+  });
+
+  it("picks the last when nothing was used", () => {
+    expect(pickClip(5, [], () => 0.99)).toBe(4);
+  });
+
+  it("skips the last three used", () => {
+    expect(pickClip(5, [0, 1, 2], () => 0)).toBe(3);
+  });
+
+  it("can pick the last index when it is not blocked", () => {
+    expect(pickClip(5, [4, 0, 1, 2], () => 0.99)).toBe(4);
+  });
+
+  it("never blocks every option", () => {
+    expect(pickClip(2, [1, 0], () => 0)).toBe(1);
+  });
+
+  it("returns 0 when there is only one phrase", () => {
+    expect(pickClip(1, [0], () => 0.5)).toBe(0);
   });
 });

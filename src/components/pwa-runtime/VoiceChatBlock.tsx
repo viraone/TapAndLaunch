@@ -7,7 +7,7 @@ import { EditableText } from "@/components/pwa-runtime/Editable";
 import { startRecording, type Recording } from "@/lib/voice/recorder";
 import { encodeWav } from "@/lib/voice/wav";
 import { createClipQueue, readEvents, type ClipQueue, type VoiceEvent } from "@/lib/voice/stream";
-import { playFiller, type Filler } from "@/lib/voice/filler";
+import { pickClip, playFiller, type Filler } from "@/lib/voice/filler";
 
 export type VoicePhase = "idle" | "recording" | "thinking" | "speaking";
 
@@ -54,6 +54,7 @@ export function VoiceChatBlockView({
   const player = useRef<HTMLAudioElement | null>(null);
   const clips = useRef<ClipQueue | null>(null);
   const filler = useRef<Filler | null>(null);
+  const usedPhrases = useRef<number[]>([]);
   const request = useRef<AbortController | null>(null);
   /** Opens the microphone again after a reply; set after every render so it always runs the newest code. */
   const relisten = useRef<() => void>(() => undefined);
@@ -160,7 +161,15 @@ export function VoiceChatBlockView({
       const wav = await current.stop();
       if (player.current) {
         const voice = config.voice === "chanthavong" ? "chanthavong" : "keomany";
-        filler.current = playFiller(player.current, import("@/lib/voice/wait-clips").then((m) => m.WAIT_CLIPS[voice]));
+        filler.current = playFiller(
+          player.current,
+          import("@/lib/voice/wait-clips").then((m) => {
+            const phrases = m.WAIT_CLIPS[voice];
+            const next = pickClip(phrases.length, usedPhrases.current);
+            usedPhrases.current = [...usedPhrases.current, next].slice(-3);
+            return phrases[next];
+          }),
+        );
       }
       const form = new FormData();
       form.append("audio", new Blob([wav], { type: "audio/wav" }), "turn.wav");
@@ -255,6 +264,8 @@ export function VoiceChatBlockView({
     }
     if (phase !== "idle") return;
     unlockPlayer();
+    // Fetch the phrases now so the first one can start the moment the person stops talking; finish() loads them again if this fails.
+    void import("@/lib/voice/wait-clips").catch(() => undefined);
     listen(true);
   }
 
