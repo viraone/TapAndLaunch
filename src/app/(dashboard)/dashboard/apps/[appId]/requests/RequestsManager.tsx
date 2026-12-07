@@ -32,6 +32,10 @@ export interface ClientRequestView {
   message: string;
   status: "new" | "done";
   files: ClientRequestFileView[];
+  /** When the Mac Studio confirmed its copy, or null. */
+  archivedAt: string | null;
+  /** When the archived copy's files were removed from Supabase, or null. */
+  filesRemovedAt: string | null;
 }
 
 function formatSize(bytes: number): string {
@@ -277,6 +281,9 @@ export function RequestsManager({
                     <p className="mt-1 text-xs text-neutral-500">
                       <LocalTime iso={request.submittedAt ?? request.createdAt} />
                     </p>
+                    {request.archivedAt && !request.filesRemovedAt && (
+                      <p className="mt-1 text-xs text-neutral-400">Copied to the Mac Studio</p>
+                    )}
                   </div>
                   <button
                     type="button"
@@ -293,37 +300,52 @@ export function RequestsManager({
                   {request.message || <span className="text-neutral-400">No message.</span>}
                 </p>
 
-                {request.files.length > 0 && (
-                  <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                    {request.files.map((file) => (
-                      <div key={file.path} className="overflow-hidden rounded-xl bg-neutral-50 ring-1 ring-black/5">
-                        {!file.url ? (
-                          <p className="p-4 text-xs text-neutral-500">This file is no longer available.</p>
-                        ) : file.type.startsWith("image/") ? (
-                          // eslint-disable-next-line @next/next/no-img-element -- short-lived signed storage URL
-                          <img src={file.url} alt={file.name} className="max-h-64 w-full object-cover" />
-                        ) : file.type.startsWith("video/") ? (
-                          <video src={file.url} controls playsInline preload="metadata" className="max-h-64 w-full bg-black" />
-                        ) : null}
-                        <div className="flex items-center justify-between gap-3 px-3 py-2">
+                {request.files.length > 0 &&
+                  (request.filesRemovedAt ? (
+                    <ul className="mt-4 space-y-2">
+                      {request.files.map((file) => (
+                        <li
+                          key={file.path}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-neutral-50 px-3 py-2 ring-1 ring-black/5"
+                        >
                           <span className="min-w-0 truncate text-xs font-medium text-neutral-700">
                             {file.name} <span className="font-normal text-neutral-400">· {formatSize(file.size)}</span>
                           </span>
-                          {file.url && (
-                            <a
-                              href={file.url}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="shrink-0 text-xs font-semibold text-neutral-900 underline underline-offset-2"
-                            >
-                              Download
-                            </a>
-                          )}
+                          <span className="shrink-0 text-xs text-neutral-500">Saved on the Mac Studio</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                      {request.files.map((file) => (
+                        <div key={file.path} className="overflow-hidden rounded-xl bg-neutral-50 ring-1 ring-black/5">
+                          {!file.url ? (
+                            <p className="p-4 text-xs text-neutral-500">This file is no longer available.</p>
+                          ) : file.type.startsWith("image/") ? (
+                            // eslint-disable-next-line @next/next/no-img-element -- short-lived signed storage URL
+                            <img src={file.url} alt={file.name} className="max-h-64 w-full object-cover" />
+                          ) : file.type.startsWith("video/") ? (
+                            <video src={file.url} controls playsInline preload="metadata" className="max-h-64 w-full bg-black" />
+                          ) : null}
+                          <div className="flex items-center justify-between gap-3 px-3 py-2">
+                            <span className="min-w-0 truncate text-xs font-medium text-neutral-700">
+                              {file.name} <span className="font-normal text-neutral-400">· {formatSize(file.size)}</span>
+                            </span>
+                            {file.url && (
+                              <a
+                                href={file.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="shrink-0 text-xs font-semibold text-neutral-900 underline underline-offset-2"
+                              >
+                                Download
+                              </a>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                      ))}
+                    </div>
+                  ))}
               </li>
             ))}
           </ul>

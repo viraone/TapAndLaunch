@@ -18,6 +18,7 @@ accounts, card payments, push notifications, email and the StageTime sign-up.
 | [billing.md](billing.md) | What customers pay TapAndLaunch: the plan, trial, Stripe Billing, enforcement switch |
 | [email.md](email.md) | Sending email (Amazon SES for sign-in emails, Resend for the rest), receiving email (support@), and the DNS records behind both |
 | [push-notifications.md](push-notifications.md) | Web push: keys, service worker, click handling, testing |
+| [client-files-studio.md](client-files-studio.md) | Client request files: copied to the Mac Studio, then removed from Supabase after seven days |
 | [stagetime-signup.md](stagetime-signup.md) | The Read The Room sign-up at stagetimepnw.tapandlaunch.com |
 | [legal-and-support.md](legal-and-support.md) | Terms, Privacy, Refunds and Support pages, and what Stripe expects |
 | [go-live-checklist.md](go-live-checklist.md) | What is left before real money and the Oct 23 StageTime launch |

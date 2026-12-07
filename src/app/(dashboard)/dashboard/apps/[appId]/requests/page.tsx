@@ -55,9 +55,18 @@ export default async function ClientRequestsPage({ params }: { params: Params })
       message: row.message,
       status: row.status as "new" | "done",
       files: parseClientRequestFiles(row.files),
+      archivedAt: row.archived_at,
+      filesRemovedAt: row.files_removed_at,
     }));
 
-  const paths = [...new Set(rows.flatMap((row) => row.files.map((file) => file.path)))];
+  // Files that were removed after a confirmed copy are gone from storage; there is nothing left to sign.
+  const paths = [
+    ...new Set(
+      rows
+        .filter((row) => !row.filesRemovedAt)
+        .flatMap((row) => row.files.map((file) => file.path))
+    ),
+  ];
   const urlByPath = new Map<string, string>();
   // The bulk signing endpoint takes a list; small batches keep one very busy inbox from making a single huge call.
   for (let index = 0; index < paths.length; index += 100) {

@@ -1771,6 +1771,10 @@ export interface Database {
           status: ClientRequestStatus;
           created_at: string;
           submitted_at: string | null;
+          /** When the Mac Studio confirmed it saved every file (migration 0064). */
+          archived_at: string | null;
+          /** When the archived files were removed from Supabase storage (migration 0064). */
+          files_removed_at: string | null;
         };
         Insert: Partial<Database["public"]["Tables"]["client_requests"]["Row"]> & {
           app_id: string;

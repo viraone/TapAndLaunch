@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Runs the client-files archive every 60 seconds on the Mac Studio. install.sh replaces __HOME__ with the remote home
+  folder before copying this file there, so it can stay generic in the repo.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.rickshaw.client-files</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/bin/python3</string>
+    <string>__HOME__/Library/Application Support/RickshawClientFiles/archive.py</string>
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>StartInterval</key>
+  <integer>60</integer>
+  <key>StandardOutPath</key>
+  <string>__HOME__/RickshawClientFiles/archive.log</string>
+  <key>StandardErrorPath</key>
+  <string>__HOME__/RickshawClientFiles/archive.log</string>
+</dict>
+</plist>

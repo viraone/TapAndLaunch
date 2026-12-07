@@ -41,14 +41,16 @@ export function clientRequestsInboxPath(appId: string): string {
   return `/dashboard/apps/${appId}/requests`;
 }
 
+/** The app ids client requests are switched on for, de-duplicated. Unset or blank means none. */
+export function clientRequestAppIds(list: string | undefined = process.env.CLIENT_REQUEST_APP_IDS): string[] {
+  if (!list) return [];
+  return [...new Set(list.split(",").map((id) => id.trim()).filter(Boolean))];
+}
+
 /** Whether client requests are switched on for `appId`. Unset or blank means off. */
 export function isClientRequestsApp(appId: string, list: string | undefined = process.env.CLIENT_REQUEST_APP_IDS): boolean {
-  if (!list || !appId) return false;
-  return list
-    .split(",")
-    .map((id) => id.trim())
-    .filter(Boolean)
-    .includes(appId);
+  if (!appId) return false;
+  return clientRequestAppIds(list).includes(appId);
 }
 
 export function isAllowedClientRequestType(type: string): type is ClientRequestAllowedType {

@@ -2,6 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "installCommand": "bash scripts/vercel-install.sh",
   "crons": [
-    { "path": "/api/cron/send-reminders", "schedule": "*/5 * * * *" }
+    { "path": "/api/cron/send-reminders", "schedule": "*/5 * * * *" },
+    { "path": "/api/cron/client-files-check", "schedule": "0 17 * * *" }
   ]
 }
