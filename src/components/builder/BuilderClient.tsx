@@ -21,6 +21,7 @@ import {
   AlertCircle,
   ArrowLeft,
   ArrowUpRight,
+  Bot,
   Check,
   Loader2,
   Pencil,
@@ -105,6 +106,7 @@ export function BuilderClient({
   schedulingOn,
   recentEvents,
   domainReturn = null,
+  studioChat = false,
 }: {
   app: AppRow;
   rootDomain: string;
@@ -125,6 +127,8 @@ export function BuilderClient({
   recentEvents: SuggestionEvent[];
   /** Set when the owner has just come back from paying for a domain: the Domain tab opens with the outcome. */
   domainReturn?: DomainOrderStatus | null;
+  /** This app has the owner's AI chat (Qwen on the Mac Studio). */
+  studioChat?: boolean;
 }) {
   const supabase = createClient();
 
@@ -1090,6 +1094,11 @@ export function BuilderClient({
               domainsEnabled={domainsEnabled}
               rootDomain={rootDomain}
             />
+            {studioChat && (
+              <button type="button" onClick={() => window.dispatchEvent(new Event("studio-chat-toggle"))} aria-label="AI chat" title="AI chat" className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-indigo-500 to-pink-500 text-white transition hover:brightness-110">
+                <Bot className="h-5 w-5" />
+              </button>
+            )}
             <span className="mx-1 h-6 w-px bg-white/10" aria-hidden />
             {live ? (
               <button
