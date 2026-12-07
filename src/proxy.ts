@@ -57,7 +57,15 @@ export async function proxy(request: NextRequest) {
     console.error("Custom domain lookup failed:", error);
     appSlug = null;
   }
-  if (!appSlug) return sessionResponse;
+  if (!appSlug) {
+    // Client request links live on TapAndLaunch's own address only, so published apps route exactly as before.
+    // A private link must not leak onward or be indexed, even on its 404 page.
+    if (request.nextUrl.pathname.startsWith("/request/")) {
+      sessionResponse.headers.set("Referrer-Policy", "no-referrer");
+      sessionResponse.headers.set("X-Robots-Tag", "noindex, nofollow");
+    }
+    return sessionResponse;
+  }
 
   const url = request.nextUrl.clone();
   url.pathname = `/published-apps/${appSlug}${request.nextUrl.pathname}`;

@@ -93,6 +93,20 @@ export interface ShippingAddress {
   country?: string | null;
 }
 
+/** One file a client sent through a request link, as stored in `client_requests.files` (migration 0063). */
+export interface ClientRequestFile {
+  /** Storage object path chosen by the server: `${app_id}/${request_id}/${index}-${safe_name}`. */
+  path: string;
+  /** The name the client's device gave it, for display. */
+  name: string;
+  /** A MIME type from the allowed image/video list. */
+  type: string;
+  size: number;
+}
+
+/** Where one client request stands (migration 0063). */
+export type ClientRequestStatus = "uploading" | "new" | "done";
+
 export type CustomDomainStatus = "pending" | "verified" | "error";
 /** A domain bought through the Domain tab: see migration 0045 and `lib/domains/purchase.ts`. */
 export type DomainOrderStatus = "pending" | "paid" | "registered" | "failed" | "cancelled";
@@ -1715,6 +1729,54 @@ export interface Database {
           expires_at: string;
         };
         Update: Partial<Database["public"]["Tables"]["google_oauth_states"]["Row"]>;
+        Relationships: [];
+      };
+      /**
+       * One private request link an app owner gave a client (migration 0063). Service-role only: the public
+       * `/request/[token]` page and the dashboard's Requests page read it through server code that checks the
+       * token / editor permission first.
+       */
+      client_request_links: {
+        Row: {
+          id: string;
+          app_id: string;
+          token: string;
+          client_name: string;
+          client_email: string | null;
+          /** The owner's address when the link was made; new-request emails go here. */
+          notify_email: string;
+          created_at: string;
+          revoked_at: string | null;
+        };
+        Insert: Partial<Database["public"]["Tables"]["client_request_links"]["Row"]> & {
+          app_id: string;
+          token: string;
+          client_name: string;
+          notify_email: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["client_request_links"]["Row"]>;
+        Relationships: [];
+      };
+      /**
+       * One client's message and files (migration 0063). Service-role only, like its link. `uploading` rows are
+       * created before the browser uploads; the submit route flips one to `new` after checking storage.
+       */
+      client_requests: {
+        Row: {
+          id: string;
+          app_id: string;
+          link_id: string;
+          message: string;
+          files: ClientRequestFile[];
+          status: ClientRequestStatus;
+          created_at: string;
+          submitted_at: string | null;
+        };
+        Insert: Partial<Database["public"]["Tables"]["client_requests"]["Row"]> & {
+          app_id: string;
+          link_id: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["client_requests"]["Row"]>;
         Relationships: [];
       };
     };

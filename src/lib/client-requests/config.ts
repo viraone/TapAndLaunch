@@ -1,0 +1,56 @@
+/**
+ * Limits and wiring shared by the public form, its server routes and the dashboard.
+ *
+ * The feature is off unless the app id is in `CLIENT_REQUEST_APP_IDS` (comma separated, the same shape as
+ * `STUDIO_CHAT_APP_IDS`). With the variable unset, every `/request` page, dashboard page and route returns 404 and
+ * no nav link shows.
+ */
+
+export const CLIENT_REQUEST_BUCKET = "client-requests";
+
+/** The most files one request may carry. */
+export const CLIENT_REQUEST_MAX_FILES = 5;
+
+/** One file's largest size the bucket and the routes accept: 50 MB. */
+export const CLIENT_REQUEST_MAX_FILE_BYTES = 52428800;
+
+/** The message limit, mirrored by the `client_requests.message` check constraint. */
+export const CLIENT_REQUEST_MAX_MESSAGE = 4000;
+
+/** At most this many request rows may be started through one link in a rolling hour. */
+export const CLIENT_REQUEST_RATE_LIMIT = 20;
+export const CLIENT_REQUEST_RATE_WINDOW_MS = 60 * 60 * 1000;
+
+/** The image and video types the private bucket accepts. */
+export const CLIENT_REQUEST_ALLOWED_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+  "image/heic",
+  "image/heif",
+  "video/mp4",
+  "video/quicktime",
+  "video/webm",
+] as const;
+
+export type ClientRequestAllowedType = (typeof CLIENT_REQUEST_ALLOWED_TYPES)[number];
+
+/** The dashboard inbox for one app. */
+export function clientRequestsInboxPath(appId: string): string {
+  return `/dashboard/apps/${appId}/requests`;
+}
+
+/** Whether client requests are switched on for `appId`. Unset or blank means off. */
+export function isClientRequestsApp(appId: string, list: string | undefined = process.env.CLIENT_REQUEST_APP_IDS): boolean {
+  if (!list || !appId) return false;
+  return list
+    .split(",")
+    .map((id) => id.trim())
+    .filter(Boolean)
+    .includes(appId);
+}
+
+export function isAllowedClientRequestType(type: string): type is ClientRequestAllowedType {
+  return (CLIENT_REQUEST_ALLOWED_TYPES as readonly string[]).includes(type);
+}

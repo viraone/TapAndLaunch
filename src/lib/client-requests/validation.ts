@@ -1,0 +1,122 @@
+import {
+  CLIENT_REQUEST_MAX_FILES,
+  CLIENT_REQUEST_MAX_FILE_BYTES,
+  CLIENT_REQUEST_MAX_MESSAGE,
+  isAllowedClientRequestType,
+  type ClientRequestAllowedType,
+} from "./config";
+
+/** One file as the browser describes it, before the server picks its storage path. */
+export interface RequestFileInput {
+  name: string;
+  type: string;
+  size: number;
+}
+
+export type RequestValidation =
+  | { ok: true; message: string; files: RequestFileInput[] }
+  | { ok: false; error: string };
+
+/**
+ * A MIME type some browsers report for a format the bucket accepts. Storage checks the uploaded Content-Type against
+ * the bucket's list, so these are translated rather than rejected.
+ */
+const TYPE_ALIASES: Record<string, ClientRequestAllowedType> = {
+  "image/jpg": "image/jpeg",
+  "image/pjpeg": "image/jpeg",
+  "image/x-png": "image/png",
+  "video/x-quicktime": "video/quicktime",
+};
+
+/** The type the bucket should store, from the browser's MIME type or, when it sends none, the file extension. */
+const TYPE_BY_EXTENSION: Record<string, ClientRequestAllowedType> = {
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  jpe: "image/jpeg",
+  jfif: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  gif: "image/gif",
+  heic: "image/heic",
+  heif: "image/heif",
+  mp4: "video/mp4",
+  mov: "video/quicktime",
+  webm: "video/webm",
+};
+
+export const CLIENT_REQUEST_TYPE_HINT = "JPEG, PNG, WebP, GIF, HEIC or an MP4, QuickTime or WebM video";
+
+/**
+ * The type to upload with, or null when neither the browser's type nor the extension is one the bucket accepts.
+ * iPhones often send an empty type for HEIC photos and videos; the extension is what saves those.
+ */
+export function resolveClientRequestType(name: string, type: string): ClientRequestAllowedType | null {
+  const normalized = type.split(";")[0]?.trim().toLowerCase() ?? "";
+  if (isAllowedClientRequestType(normalized)) return normalized;
+  const alias = TYPE_ALIASES[normalized];
+  if (alias) return alias;
+
+  const base = name.split(/[\\/]/).pop() ?? "";
+  const dot = base.lastIndexOf(".");
+  if (dot <= 0) return null;
+  return TYPE_BY_EXTENSION[base.slice(dot + 1).trim().toLowerCase()] ?? null;
+}
+
+/**
+ * Checks one public submission. The browser is never trusted: this runs again on the server before a row is made,
+ * and the file objects are checked again when the request is submitted.
+ */
+export function validateClientRequest(input: unknown): RequestValidation {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    return { ok: false, error: "That didn't look right. Please try again." };
+  }
+
+  const { message: rawMessage, files: rawFiles } = input as { message?: unknown; files?: unknown };
+  if (rawMessage !== undefined && rawMessage !== null && typeof rawMessage !== "string") {
+    return { ok: false, error: "That message didn't look right. Please try again." };
+  }
+  const message = (typeof rawMessage === "string" ? rawMessage : "").trim();
+  if (message.includes("\u0000")) return { ok: false, error: "That message didn't look right. Please try again." };
+  if (message.length > CLIENT_REQUEST_MAX_MESSAGE) {
+    return { ok: false, error: `Keep the message under ${CLIENT_REQUEST_MAX_MESSAGE.toLocaleString("en-US")} characters.` };
+  }
+
+  if (rawFiles !== undefined && rawFiles !== null && !Array.isArray(rawFiles)) {
+    return { ok: false, error: "Those files didn't look right. Please try again." };
+  }
+  const rawFileList = Array.isArray(rawFiles) ? rawFiles : [];
+  if (rawFileList.length > CLIENT_REQUEST_MAX_FILES) {
+    return { ok: false, error: `Send up to ${CLIENT_REQUEST_MAX_FILES} files at a time.` };
+  }
+
+  const files: RequestFileInput[] = [];
+  for (const value of rawFileList) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) {
+      return { ok: false, error: "One of the files didn't look right. Please choose it again." };
+    }
+    const { name, type, size } = value as { name?: unknown; type?: unknown; size?: unknown };
+    if (typeof name !== "string" || name.trim() === "" || name.length > 255 || name.includes("\u0000")) {
+      return { ok: false, error: "One of the files didn't look right. Please choose it again." };
+    }
+    if (typeof type !== "string") {
+      return { ok: false, error: "One of the files didn't look right. Please choose it again." };
+    }
+    const resolvedType = resolveClientRequestType(name, type);
+    if (!resolvedType) {
+      return { ok: false, error: `Each file needs to be a ${CLIENT_REQUEST_TYPE_HINT}.` };
+    }
+    if (typeof size !== "number" || !Number.isSafeInteger(size) || size <= 0) {
+      return { ok: false, error: "One of the files came through empty. Please choose it again." };
+    }
+    if (size > CLIENT_REQUEST_MAX_FILE_BYTES) {
+      return { ok: false, error: "Each file needs to be 50 MB or smaller." };
+    }
+    files.push({ name: name.trim(), type: resolvedType, size });
+  }
+
+  if (message === "" && files.length === 0) {
+    return { ok: false, error: "Add a message or at least one file." };
+  }
+
+  return { ok: true, message, files };
+}

@@ -1,8 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import QRCode from "qrcode";
-import { ArrowUpRight, BarChart3, Bell, CalendarDays, Download, Fuel, Inbox, Pencil, ShoppingBag, Smartphone, Ticket, Users, Zap, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, BarChart3, Bell, CalendarDays, Download, Fuel, Inbox, MessageSquare, Pencil, ShoppingBag, Smartphone, Ticket, Users, Zap, type LucideIcon } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { isClientRequestsApp } from "@/lib/client-requests/config";
+import { isAppEditor } from "@/lib/org";
 import { getRootDomain } from "@/lib/tenant";
 import { appLiveUrl } from "@/lib/apps/share";
 import { getChecklists } from "@/lib/apps/signals";
@@ -47,6 +50,7 @@ export default async function AppHomePage({ params }: { params: Params }) {
 
   const { data: app } = await supabase.from("apps").select("*").eq("id", appId).maybeSingle();
   if (!app) notFound();
+  const clientRequestsOn = isClientRequestsApp(appId);
 
   const sinceDate = new Date();
   sinceDate.setDate(sinceDate.getDate() - 7);
@@ -61,6 +65,30 @@ export default async function AppHomePage({ params }: { params: Params }) {
   ]);
   const checklist = checklists.get(app.id);
   const schedulingOn = app.kind !== "code" && Boolean(scheduleSettings.data);
+
+  // Only an editor may open the inbox (the Requests page checks the same thing), so only an editor sees the entry.
+  // The count itself is a service-role read of a table with no browser policies.
+  const clientRequestsVisible = clientRequestsOn && (await isAppEditor(supabase, appId));
+  const newRequestCount = clientRequestsVisible
+    ? (await createAdminClient()
+        .from("client_requests")
+        .select("id", { count: "exact", head: true })
+        .eq("app_id", appId)
+        .eq("status", "new")).count ?? 0
+    : 0;
+  const manage: ManageEntry[] = [
+    ...MANAGE,
+    ...(clientRequestsVisible
+      ? [
+          {
+            path: "requests",
+            label: "Requests",
+            hint: newRequestCount > 0 ? `${newRequestCount} new` : "Photos and notes from your client",
+            icon: MessageSquare,
+          },
+        ]
+      : []),
+  ];
 
   // The Scheduling header's one muted line: the app's local date and how many visits are on today.
   let todayLine = "";
@@ -129,6 +157,14 @@ export default async function AppHomePage({ params }: { params: Params }) {
                 className="inline-flex h-11 items-center gap-2 rounded-full bg-neutral-950 px-5 text-sm font-semibold text-white transition hover:bg-neutral-800"
               >
                 <Zap className="h-4 w-4" /> Quick updates
+              </Link>
+            )}
+            {schedulingOn && clientRequestsVisible && (
+              <Link
+                href={`/dashboard/apps/${appId}/requests`}
+                className="inline-flex h-11 items-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-neutral-900 ring-1 ring-black/10 transition hover:bg-neutral-50"
+              >
+                <MessageSquare className="h-4 w-4" /> Requests{newRequestCount > 0 ? ` (${newRequestCount})` : ""}
               </Link>
             )}
             {schedulingOn ? (
@@ -246,9 +282,11 @@ export default async function AppHomePage({ params }: { params: Params }) {
           <h2 className="mb-3 text-lg font-semibold text-neutral-950">Manage</h2>
           <ul className="grid gap-3 sm:grid-cols-2">
             {/* An AI-written app has no blocks, so no members, forms, products, events or stations to manage: just its numbers. */}
-            {MANAGE.filter((entry) =>
-              app.kind === "code" ? entry.path === "analytics" : !entry.scheduling || schedulingOn
-            ).map(({ path, label, hint, icon: Icon }) => (
+            {manage.filter((entry) => {
+              // Requests belong to any kind of app; the rest of the code-app exceptions stay as they were.
+              if (entry.path === "requests") return true;
+              return app.kind === "code" ? entry.path === "analytics" : !entry.scheduling || schedulingOn;
+            }).map(({ path, label, hint, icon: Icon }) => (
               <li key={path}>
                 <Link
                   href={`/dashboard/apps/${appId}/${path}`}
