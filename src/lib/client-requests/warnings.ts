@@ -76,7 +76,7 @@ function warningHtml(input: { appName: string; heading: string; paragraphs: stri
 <p style="margin:0 0 20px;font-size:13px;color:#6e6e73">${appName}</p>
 <h1 style="margin:0 0 12px;font-size:22px;line-height:1.25">${escapeHtml(input.heading)}</h1>
 ${body}
-<p style="margin:0"><a href="${inboxUrl}" style="display:inline-block;background:#18181b;color:#ffffff;text-decoration:none;border-radius:999px;padding:11px 18px;font-size:15px;font-weight:600">Open the requests inbox</a></p>
+<p style="margin:0"><a href="${inboxUrl}" style="display:inline-block;background:#18181b;color:#ffffff;text-decoration:none;border-radius:999px;padding:11px 18px;font-size:15px;font-weight:600">Open the chat</a></p>
 </div>
 </body></html>`;
 }

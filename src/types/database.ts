@@ -1775,12 +1775,38 @@ export interface Database {
           archived_at: string | null;
           /** When the archived files were removed from Supabase storage (migration 0064). */
           files_removed_at: string | null;
+          /** The Qwen note shown only in the owner's dashboard (migration 0065). */
+          ai_summary: string | null;
+          /** A suggested reply from Qwen; the owner may edit it before sending (migration 0065). */
+          ai_draft: string | null;
+          /** When Qwen wrote the note, or null while the request is still in the notes queue (migration 0065). */
+          ai_noted_at: string | null;
         };
         Insert: Partial<Database["public"]["Tables"]["client_requests"]["Row"]> & {
           app_id: string;
           link_id: string;
         };
         Update: Partial<Database["public"]["Tables"]["client_requests"]["Row"]>;
+        Relationships: [];
+      };
+      /**
+       * One owner reply in a client chat (migration 0065). Scoped to a link, so a replaced link starts a fresh
+       * conversation. Service-role only, like the request it answers.
+       */
+      client_replies: {
+        Row: {
+          id: string;
+          app_id: string;
+          link_id: string;
+          body: string;
+          created_at: string;
+        };
+        Insert: Partial<Database["public"]["Tables"]["client_replies"]["Row"]> & {
+          app_id: string;
+          link_id: string;
+          body: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["client_replies"]["Row"]>;
         Relationships: [];
       };
     };

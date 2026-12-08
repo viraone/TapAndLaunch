@@ -66,24 +66,36 @@ export default async function AppHomePage({ params }: { params: Params }) {
   const checklist = checklists.get(app.id);
   const schedulingOn = app.kind !== "code" && Boolean(scheduleSettings.data);
 
-  // Only an editor may open the inbox (the Requests page checks the same thing), so only an editor sees the entry.
-  // The count itself is a service-role read of a table with no browser policies.
+  // Only an editor may open the chat (the Chat page checks the same thing), so only an editor sees the entry.
+  // The count is the live conversation's new messages only: a replaced link's old messages are not shown in Chat.
   const clientRequestsVisible = clientRequestsOn && (await isAppEditor(supabase, appId));
-  const newRequestCount = clientRequestsVisible
-    ? (await createAdminClient()
-        .from("client_requests")
-        .select("id", { count: "exact", head: true })
-        .eq("app_id", appId)
-        .eq("status", "new")).count ?? 0
-    : 0;
+  let newRequestCount = 0;
+  if (clientRequestsVisible) {
+    const admin = createAdminClient();
+    const { data: liveLink } = await admin
+      .from("client_request_links")
+      .select("id")
+      .eq("app_id", appId)
+      .is("revoked_at", null)
+      .maybeSingle();
+    if (liveLink) {
+      newRequestCount =
+        (await admin
+          .from("client_requests")
+          .select("id", { count: "exact", head: true })
+          .eq("app_id", appId)
+          .eq("link_id", liveLink.id)
+          .eq("status", "new")).count ?? 0;
+    }
+  }
   const manage: ManageEntry[] = [
     ...MANAGE,
     ...(clientRequestsVisible
       ? [
           {
             path: "requests",
-            label: "Requests",
-            hint: newRequestCount > 0 ? `${newRequestCount} new` : "Photos and notes from your client",
+            label: "Chat",
+            hint: newRequestCount > 0 ? `${newRequestCount} new` : "Messages, photos and videos",
             icon: MessageSquare,
           },
         ]
@@ -164,7 +176,7 @@ export default async function AppHomePage({ params }: { params: Params }) {
                 href={`/dashboard/apps/${appId}/requests`}
                 className="inline-flex h-11 items-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-neutral-900 ring-1 ring-black/10 transition hover:bg-neutral-50"
               >
-                <MessageSquare className="h-4 w-4" /> Requests{newRequestCount > 0 ? ` (${newRequestCount})` : ""}
+                <MessageSquare className="h-4 w-4" /> Chat{newRequestCount > 0 ? ` (${newRequestCount})` : ""}
               </Link>
             )}
             {schedulingOn ? (

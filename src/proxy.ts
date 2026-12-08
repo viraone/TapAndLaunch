@@ -46,6 +46,10 @@ export async function proxy(request: NextRequest) {
   // address, so a tenant host must not send them into the published-app tree either.
   if (request.nextUrl.pathname.startsWith("/api/cron/")) return sessionResponse;
 
+  // The client chat's private-link API is signed out (the token is the authorization) and belongs to TapAndLaunch,
+  // not to a published app. A tenant host must not rewrite it into the published-app route tree.
+  if (request.nextUrl.pathname.startsWith("/api/client-requests/")) return sessionResponse;
+
   // A DB hiccup on the custom-domain lookup degrades to "no tenant" (falls
   // through to the marketing/dashboard routes) rather than a 500 — every
   // ordinary `{slug}.$ROOT_DOMAIN` request never reaches this catch at all

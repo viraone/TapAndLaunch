@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { renderClientRequestEmail } from "./email";
+import { renderClientReplyEmail, renderClientRequestEmail } from "./email";
 
 const base = {
   appName: "Maple Street Bakery",
@@ -61,5 +61,37 @@ describe("renderClientRequestEmail", () => {
     const { html } = renderClientRequestEmail({ ...base, message: "x".repeat(900) });
     expect(html).toContain("…");
     expect(html).not.toContain("x".repeat(601));
+  });
+});
+
+describe("renderClientReplyEmail", () => {
+  const chatUrl = "https://tapandlaunch.com/request/abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG";
+
+  it("puts the app name in the exact subject", () => {
+    const { subject } = renderClientReplyEmail({ appName: "Maple Street Bakery", chatUrl });
+    expect(subject).toBe("You have a new message from Maple Street Bakery");
+  });
+
+  it("strips line breaks so the subject stays one header", () => {
+    const { subject } = renderClientReplyEmail({ appName: "Bakery\nBcc: someone@example.com", chatUrl });
+    expect(subject).not.toMatch(/[\r\n]/);
+    expect(subject).toBe("You have a new message from Bakery Bcc: someone@example.com");
+  });
+
+  it("links to the private chat and never carries message text", () => {
+    const { html } = renderClientReplyEmail({ appName: "Bakery & Co", chatUrl });
+    expect(html).toContain('href="https://tapandlaunch.com/request/');
+    expect(html).toContain("Open the chat");
+    expect(html).toContain("Bakery &amp; Co");
+    expect(html).toContain("This link is private to you.");
+  });
+
+  it("escapes the app name and the link", () => {
+    const { html } = renderClientReplyEmail({
+      appName: "<Bakery>",
+      chatUrl: 'https://example.com/request/x?y="z"',
+    });
+    expect(html).toContain("&lt;Bakery&gt;");
+    expect(html).toContain("&quot;z&quot;");
   });
 });

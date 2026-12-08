@@ -17,6 +17,12 @@ export const CLIENT_REQUEST_MAX_FILE_BYTES = 52428800;
 /** The message limit, mirrored by the `client_requests.message` check constraint. */
 export const CLIENT_REQUEST_MAX_MESSAGE = 4000;
 
+/** The owner's reply limit, mirrored by the `client_replies.body` check constraint. */
+export const CLIENT_REPLY_MAX_BODY = 4000;
+
+/** At most one "new message" email per link in this window, however many replies are sent. */
+export const CLIENT_REPLY_EMAIL_WINDOW_MS = 10 * 60 * 1000;
+
 /** At most this many request rows may be started through one link in a rolling hour. */
 export const CLIENT_REQUEST_RATE_LIMIT = 20;
 export const CLIENT_REQUEST_RATE_WINDOW_MS = 60 * 60 * 1000;

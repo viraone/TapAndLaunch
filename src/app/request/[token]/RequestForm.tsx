@@ -1,14 +1,16 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@supabase/supabase-js";
-import { CheckCircle2, ImagePlus, Loader2, Send, X } from "lucide-react";
+import { Loader2, Paperclip, Send, X } from "lucide-react";
 import {
   CLIENT_REQUEST_BUCKET,
   CLIENT_REQUEST_MAX_FILES,
   CLIENT_REQUEST_MAX_FILE_BYTES,
   CLIENT_REQUEST_MAX_MESSAGE,
 } from "@/lib/client-requests/config";
+import type { ChatFileView, ClientChatMessage } from "@/lib/client-requests/chat-types";
+import { keepFileUrls, type FileUrlCache } from "@/lib/client-requests/stable-urls";
 import { CLIENT_REQUEST_TYPE_HINT, resolveClientRequestType } from "@/lib/client-requests/validation";
 
 interface UploadSlot {
@@ -26,6 +28,8 @@ interface CreatedRequest {
 
 const ACCEPT = "image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,video/mp4,video/quicktime,video/webm";
 
+const POLL_MS = 15_000;
+
 function formatSize(bytes: number): string {
   if (bytes >= 1024 * 1024) {
     const mb = bytes / (1024 * 1024);
@@ -35,15 +39,36 @@ function formatSize(bytes: number): string {
   return `${bytes} B`;
 }
 
-/** The public, phone-first form behind a private link. No sign-in, no site editing: it sends one message and files. */
-export function RequestForm({ token, appName }: { token: string; appName: string }) {
+function formatWhen(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(date);
+}
+
+/**
+ * The public, phone-first chat behind a private link. The client's sent messages and the owner's replies share one
+ * thread; sending still goes through the same create/upload/submit routes as before, so the limits and file checks
+ * are unchanged. It refreshes every 15 seconds while the tab is visible, and once when it becomes visible again.
+ */
+export function ClientChat({ token, appName }: { token: string; appName: string }) {
+  const [messages, setMessages] = useState<ClientChatMessage[] | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
-  const [sent, setSent] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const bottomRef = useRef<HTMLDivElement>(null);
+  // Only the newest fetch may update the thread: a poll that started before a send must not overwrite its result.
+  const latestRequest = useRef(0);
+  const fileUrls = useRef<FileUrlCache>(new Map());
 
   const supabase = useMemo(
     () =>
@@ -55,6 +80,65 @@ export function RequestForm({ token, appName }: { token: string; appName: string
     []
   );
 
+  const refresh = useCallback(async () => {
+    const requestNumber = ++latestRequest.current;
+    try {
+      const res = await fetch(`/api/client-requests/${encodeURIComponent(token)}`, { cache: "no-store" });
+      if (requestNumber !== latestRequest.current) return;
+      if (res.status === 404) {
+        setLoadError("This chat is no longer available.");
+        return;
+      }
+      const body = (await res.json().catch(() => null)) as {
+        messages?: ClientChatMessage[];
+        error?: string;
+      } | null;
+      if (requestNumber !== latestRequest.current) return;
+      if (!res.ok || !body?.messages) {
+        setLoadError(body?.error ?? "Couldn't load the chat. Check your connection and try again.");
+        return;
+      }
+      setMessages(keepFileUrls(fileUrls.current, body.messages));
+      setLoadError(null);
+    } catch {
+      if (requestNumber === latestRequest.current) {
+        setLoadError("Couldn't load the chat. Check your connection and try again.");
+      }
+    } finally {
+      if (requestNumber === latestRequest.current) setLoading(false);
+    }
+  }, [token]);
+
+  useEffect(() => {
+    // Deferred so the first load is not a state update synchronously inside the effect.
+    const first = setTimeout(() => void refresh(), 0);
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") void refresh();
+    }, POLL_MS);
+    // Coming back to the tab (or the phone waking up) catches anything sent while it was hidden.
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void refresh();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearTimeout(first);
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [refresh]);
+
+  const messageCount = messages?.length ?? 0;
+  // Stay at the newest message unless the reader has scrolled up. Photos and videos get their height after the
+  // first scroll, so loading one scrolls again.
+  const atBottom = useRef(true);
+  const keepAtBottom = () => {
+    if (atBottom.current) bottomRef.current?.scrollIntoView({ block: "end" });
+  };
+  useEffect(() => {
+    atBottom.current = true;
+    bottomRef.current?.scrollIntoView({ block: "end" });
+  }, [messageCount]);
+
   function pickFiles(event: React.ChangeEvent<HTMLInputElement>) {
     setFiles(Array.from(event.target.files ?? []));
     setError(null);
@@ -64,15 +148,6 @@ export function RequestForm({ token, appName }: { token: string; appName: string
 
   function removeFile(index: number) {
     setFiles((current) => current.filter((_, i) => i !== index));
-    if (inputRef.current) inputRef.current.value = "";
-  }
-
-  function resetForAnother() {
-    setMessage("");
-    setFiles([]);
-    setError(null);
-    setProgress(null);
-    setSent(false);
     if (inputRef.current) inputRef.current.value = "";
   }
 
@@ -162,7 +237,8 @@ export function RequestForm({ token, appName }: { token: string; appName: string
       setMessage("");
       setFiles([]);
       if (inputRef.current) inputRef.current.value = "";
-      setSent(true);
+      // Show it in the thread right away instead of a dead-end thank-you screen.
+      await refresh();
     } catch {
       setError("Couldn't send that. Check your connection and try again.");
     } finally {
@@ -171,120 +247,195 @@ export function RequestForm({ token, appName }: { token: string; appName: string
     }
   }
 
-  if (sent) {
-    return (
-      <main className="flex min-h-dvh flex-col bg-neutral-100 px-4 py-10 sm:justify-center">
-        <div className="mx-auto w-full max-w-lg rounded-3xl bg-white p-8 text-center shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-12px_rgba(0,0,0,0.18)] ring-1 ring-black/5">
-          <CheckCircle2 className="mx-auto h-14 w-14 text-emerald-500" />
-          <h1 className="mt-4 text-2xl font-semibold tracking-tight text-neutral-950">Sent — thank you.</h1>
-          <p className="mt-2 text-sm text-neutral-600">Your web person has your update.</p>
-          <button
-            type="button"
-            onClick={resetForAnother}
-            className="mt-6 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-neutral-950 px-5 text-sm font-semibold text-white transition hover:bg-neutral-800"
-          >
-            Send another
-          </button>
-        </div>
-      </main>
-    );
-  }
-
   return (
-    <main className="min-h-dvh bg-neutral-100 px-4 py-8 sm:py-12">
-      <div className="mx-auto w-full max-w-lg">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-neutral-500">{appName}</p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight text-neutral-950">Send an update to your web person</h1>
-        <p className="mt-2 text-sm leading-relaxed text-neutral-600">
-          Photos, videos or a note — whatever you&rsquo;d like changed. They&rsquo;ll get it by email.
-        </p>
+    <main className="flex h-dvh flex-col bg-neutral-100">
+      <header className="shrink-0 border-b border-black/5 bg-white px-4 py-3">
+        <div className="mx-auto w-full max-w-lg">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-neutral-500">{appName}</p>
+          <h1 className="text-xl font-semibold tracking-tight text-neutral-950">Chat</h1>
+        </div>
+      </header>
 
-        <form onSubmit={send} className="mt-6 space-y-6 rounded-3xl bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-12px_rgba(0,0,0,0.18)] ring-1 ring-black/5 sm:p-6">
-          <div>
-            <div className="flex items-baseline justify-between gap-3">
-              <label htmlFor="message" className="text-sm font-semibold text-neutral-950">
-                Your message
-              </label>
-              <span className="text-xs tabular-nums text-neutral-400">
-                {message.length.toLocaleString("en-US")} / {CLIENT_REQUEST_MAX_MESSAGE.toLocaleString("en-US")}
-              </span>
+      <div
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4"
+        onScroll={(event) => {
+          const box = event.currentTarget;
+          atBottom.current = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+        }}
+        onLoadCapture={keepAtBottom}
+        onLoadedMetadataCapture={keepAtBottom}
+      >
+        <div className="mx-auto flex w-full max-w-lg flex-col gap-2">
+          {loading ? (
+            <div className="flex justify-center py-16">
+              <Loader2 className="h-6 w-6 animate-spin text-neutral-500" />
             </div>
-            <textarea
-              id="message"
-              value={message}
-              onChange={(event) => setMessage(event.target.value)}
-              maxLength={CLIENT_REQUEST_MAX_MESSAGE}
-              rows={6}
-              placeholder="Tell them what you'd like changed or added…"
-              className="mt-2 w-full resize-y rounded-2xl border border-neutral-200 bg-white px-4 py-3 text-base text-neutral-950 outline-none transition placeholder:text-neutral-400 focus:border-neutral-400 focus:ring-4 focus:ring-neutral-950/5"
-            />
-          </div>
-
-          <div>
-            <p className="text-sm font-semibold text-neutral-950">Photos or videos</p>
-            <p className="mt-0.5 text-xs text-neutral-500">
-              Up to {CLIENT_REQUEST_MAX_FILES} files, 50 MB each.
+          ) : loadError && messages === null ? (
+            <div className="rounded-2xl bg-white p-6 text-center ring-1 ring-black/5">
+              <p className="text-sm text-neutral-700">{loadError}</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setLoading(true);
+                  void refresh();
+                }}
+                className="mt-4 inline-flex min-h-11 items-center justify-center rounded-full bg-neutral-950 px-5 text-sm font-semibold text-white transition hover:bg-neutral-800"
+              >
+                Try again
+              </button>
+            </div>
+          ) : messages && messages.length === 0 ? (
+            <p className="rounded-2xl bg-white p-6 text-center text-sm text-neutral-500 ring-1 ring-black/5">
+              Send a message below to start the conversation.
             </p>
+          ) : (
+            messages?.map((item) => <ChatMessage key={`${item.from}-${item.id}`} message={item} />)
+          )}
+          <div ref={bottomRef} />
+        </div>
+      </div>
+
+      <div
+        className="shrink-0 border-t border-black/5 bg-white px-4 pt-3"
+        style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
+      >
+        <form onSubmit={send} className="mx-auto w-full max-w-lg">
+          {files.length > 0 && (
+            <ul className="mb-2 flex flex-wrap gap-2">
+              {files.map((file, index) => (
+                <li
+                  key={`${file.name}-${file.size}-${index}`}
+                  className="flex min-w-0 max-w-full items-center gap-1.5 rounded-full bg-neutral-100 py-1 pl-3 pr-1.5 text-xs font-medium text-neutral-700"
+                >
+                  <span className="truncate">{file.name}</span>
+                  <button
+                    type="button"
+                    onClick={() => removeFile(index)}
+                    aria-label={`Remove ${file.name}`}
+                    className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-neutral-500 transition hover:bg-neutral-200 hover:text-neutral-900"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <textarea
+            value={message}
+            onChange={(event) => setMessage(event.target.value)}
+            maxLength={CLIENT_REQUEST_MAX_MESSAGE}
+            rows={2}
+            placeholder="Write a message…"
+            aria-label="Message"
+            className="w-full resize-none rounded-2xl border border-neutral-200 bg-white px-4 py-2.5 text-base text-neutral-950 outline-none transition placeholder:text-neutral-400 focus:border-neutral-400 focus:ring-4 focus:ring-neutral-950/5"
+          />
+
+          {error && (
+            <p role="alert" className="mt-2 rounded-xl bg-red-50 px-3 py-2 text-sm font-medium text-red-700 ring-1 ring-red-100">
+              {error}
+            </p>
+          )}
+          {progress && !error && (
+            <p role="status" className="mt-2 flex items-center gap-2 text-sm text-neutral-600">
+              <Loader2 className="h-4 w-4 animate-spin" /> {progress}
+            </p>
+          )}
+
+          <div className="mt-2 flex items-center justify-between gap-3">
             <input
               ref={inputRef}
-              id="files"
+              id="chat-files"
               type="file"
               multiple
               accept={ACCEPT}
               onChange={pickFiles}
               className="sr-only"
+              disabled={sending}
             />
             <label
-              htmlFor="files"
-              className="mt-2 flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-neutral-300 bg-neutral-50 px-4 text-sm font-semibold text-neutral-700 transition hover:border-neutral-400 hover:bg-neutral-100"
+              htmlFor="chat-files"
+              className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full px-4 text-sm font-semibold text-neutral-700 transition hover:bg-neutral-100 ${
+                sending ? "pointer-events-none opacity-50" : ""
+              }`}
             >
-              <ImagePlus className="h-5 w-5 text-neutral-500" /> Choose photos or videos
+              <Paperclip className="h-5 w-5" /> Attach
             </label>
-
-            {files.length > 0 && (
-              <ul className="mt-3 space-y-2">
-                {files.map((file, index) => (
-                  <li key={`${file.name}-${file.size}-${index}`} className="flex items-center gap-3 rounded-xl bg-neutral-50 px-3 py-2 ring-1 ring-black/5">
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium text-neutral-900">{file.name}</span>
-                      <span className="block text-xs text-neutral-500">{formatSize(file.size)}</span>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => removeFile(index)}
-                      aria-label={`Remove ${file.name}`}
-                      className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-neutral-500 transition hover:bg-neutral-200 hover:text-neutral-900"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <button
+              type="submit"
+              disabled={sending}
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-neutral-950 px-5 text-sm font-semibold text-white transition hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+              {sending ? "Sending…" : "Send"}
+            </button>
           </div>
-
-          {error && (
-            <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700 ring-1 ring-red-100">
-              {error}
-            </p>
-          )}
-          {progress && !error && (
-            <p role="status" className="flex items-center gap-2 text-sm text-neutral-600">
-              <Loader2 className="h-4 w-4 animate-spin" /> {progress}
-            </p>
-          )}
-
-          <button
-            type="submit"
-            disabled={sending}
-            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-neutral-950 px-5 text-sm font-semibold text-white transition hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-            {sending ? "Sending…" : "Send"}
-          </button>
-          <p className="text-center text-xs text-neutral-400">Only your web person can see this.</p>
+          <p className="mt-1.5 text-center text-[11px] text-neutral-400">
+            Photos or videos: up to {CLIENT_REQUEST_MAX_FILES} files, 50 MB each. Only your web person can see this chat.
+          </p>
         </form>
       </div>
     </main>
+  );
+}
+
+function ChatMessage({ message }: { message: ClientChatMessage }) {
+  const mine = message.from === "client";
+  return (
+    <div className={`flex ${mine ? "justify-end" : "justify-start"}`}>
+      <div className={`flex max-w-[85%] flex-col ${mine ? "items-end" : "items-start"}`}>
+        <div
+          className={`max-w-full rounded-2xl px-4 py-2.5 ${
+            mine
+              ? "rounded-br-md bg-neutral-950 text-white"
+              : "rounded-bl-md bg-white text-neutral-900 ring-1 ring-black/5"
+          }`}
+        >
+          {message.body && <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{message.body}</p>}
+          <ChatFiles files={message.files} removed={message.filesRemoved} />
+        </div>
+        <p className="mt-1 px-1 text-[11px] text-neutral-500">
+          {mine ? "You" : "Your web person"} · {formatWhen(message.at)}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function ChatFiles({ files, removed }: { files: ChatFileView[]; removed: boolean }) {
+  if (files.length === 0) return null;
+
+  if (removed) {
+    return (
+      <ul className="mt-2 space-y-1">
+        {files.map((file, index) => (
+          <li
+            key={`${file.name}-${index}`}
+            className="rounded-lg bg-white/10 px-2.5 py-1.5 text-xs text-neutral-300"
+          >
+            {file.name} · File saved
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
+  return (
+    <div className="mt-2 space-y-2">
+      {files.map((file, index) => (
+        <div key={`${file.name}-${index}`} className="overflow-hidden rounded-xl bg-white/10">
+          {file.url && file.type.startsWith("image/") ? (
+            // eslint-disable-next-line @next/next/no-img-element -- short-lived signed storage URL
+            <img src={file.url} alt={file.name} className="max-h-64 w-full object-cover" />
+          ) : file.url && file.type.startsWith("video/") ? (
+            <video src={file.url} controls playsInline preload="metadata" className="max-h-64 w-full bg-black" />
+          ) : null}
+          <p className="px-3 py-1.5 text-xs text-neutral-300">
+            {file.name}
+            {!file.url && <span className="text-neutral-400"> · not available right now</span>}
+          </p>
+        </div>
+      ))}
+    </div>
   );
 }

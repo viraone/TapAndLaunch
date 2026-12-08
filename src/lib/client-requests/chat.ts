@@ -1,0 +1,227 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { createAdminClient } from "@/lib/supabase/admin";
+import type { ClientRequestFile, ClientRequestStatus, Database } from "@/types/database";
+import type { ChatFileView, ClientChatMessage, OwnerChatMessage } from "./chat-types";
+import { CLIENT_REPLY_EMAIL_WINDOW_MS, CLIENT_REQUEST_BUCKET } from "./config";
+import { parseClientRequestFiles } from "./paths";
+
+/** Ten minutes: long enough to read a message and save a file, short enough that a copied URL stops working quickly. */
+export const CHAT_SIGNED_URL_SECONDS = 600;
+
+/** The newest messages shown in one thread. */
+export const CHAT_THREAD_LIMIT = 100;
+
+/** The public side's columns. `ai_summary`, `ai_draft` and `notify_email` are deliberately not in this list. */
+const CLIENT_REQUEST_COLUMNS = "id, message, files, status, created_at, submitted_at, files_removed_at";
+
+/** The owner's side also gets the status and the private Qwen note. */
+const OWNER_REQUEST_COLUMNS = `${CLIENT_REQUEST_COLUMNS}, archived_at, ai_summary, ai_draft`;
+
+const REPLY_COLUMNS = "id, body, created_at";
+
+interface RequestRow {
+  id: string;
+  message: string;
+  files: ClientRequestFile[];
+  status: ClientRequestStatus;
+  created_at: string;
+  submitted_at: string | null;
+  files_removed_at: string | null;
+  archived_at?: string | null;
+  ai_summary?: string | null;
+  ai_draft?: string | null;
+}
+
+interface ReplyRow {
+  id: string;
+  body: string;
+  created_at: string;
+}
+
+interface BuiltMessage {
+  id: string;
+  from: "client" | "owner";
+  at: string;
+  body: string;
+  files: ClientRequestFile[];
+  filesRemoved: boolean;
+  status?: "new" | "done";
+  archivedAt?: string | null;
+  aiSummary?: string | null;
+  aiDraft?: string | null;
+}
+
+/** The same message after its file paths have been turned into short-lived signed URLs. */
+type ThreadMessage = Omit<BuiltMessage, "files"> & { files: ChatFileView[] };
+
+function messageTime(message: BuiltMessage): number {
+  const time = Date.parse(message.at);
+  return Number.isFinite(time) ? time : 0;
+}
+
+/**
+ * Loads one link's conversation. Both queries are scoped to `link_id`, so a replaced link can never show the old
+ * link's messages, and the explicit column lists are what keep the private Qwen fields off the public thread.
+ */
+async function loadThread(
+  linkId: string,
+  admin: SupabaseClient<Database>,
+  owner: boolean
+): Promise<ThreadMessage[]> {
+  const [requestResult, replyResult] = await Promise.all([
+    admin
+      .from("client_requests")
+      .select(owner ? OWNER_REQUEST_COLUMNS : CLIENT_REQUEST_COLUMNS)
+      .eq("link_id", linkId)
+      .in("status", ["new", "done"])
+      .order("submitted_at", { ascending: false })
+      .limit(CHAT_THREAD_LIMIT),
+    admin
+      .from("client_replies")
+      .select(REPLY_COLUMNS)
+      .eq("link_id", linkId)
+      .order("created_at", { ascending: false })
+      .limit(CHAT_THREAD_LIMIT),
+  ]);
+
+  if (requestResult.error) throw new Error(`chat request lookup failed: ${requestResult.error.message}`);
+  if (replyResult.error) throw new Error(`chat reply lookup failed: ${replyResult.error.message}`);
+
+  // The select string is built from constants above, but its parsed type is broader than this row shape.
+  const requestRows = (requestResult.data ?? []) as unknown as RequestRow[];
+  const replyRows = (replyResult.data ?? []) as ReplyRow[];
+
+  const messages: BuiltMessage[] = [
+    ...requestRows.map((row) => ({
+      id: row.id,
+      from: "client" as const,
+      at: row.submitted_at ?? row.created_at,
+      body: row.message ?? "",
+      files: parseClientRequestFiles(row.files),
+      filesRemoved: Boolean(row.files_removed_at),
+      ...(owner
+        ? {
+            status: row.status === "done" ? ("done" as const) : ("new" as const),
+            archivedAt: row.archived_at ?? null,
+            aiSummary: row.ai_summary ?? null,
+            aiDraft: row.ai_draft ?? null,
+          }
+        : {}),
+    })),
+    ...replyRows.map((row) => ({
+      id: row.id,
+      from: "owner" as const,
+      at: row.created_at,
+      body: row.body,
+      files: [] as ClientRequestFile[],
+      filesRemoved: false,
+    })),
+  ];
+
+  messages.sort(
+    (a, b) =>
+      messageTime(a) - messageTime(b) ||
+      (a.from === b.from ? a.id.localeCompare(b.id) : a.from === "client" ? -1 : 1)
+  );
+
+  // The 100 newest overall, still oldest first for the screen.
+  const recent = messages.slice(-CHAT_THREAD_LIMIT);
+
+  // Files that were removed after a confirmed copy are gone from storage; there is nothing left to sign.
+  const paths = [
+    ...new Set(
+      recent
+        .filter((message) => !message.filesRemoved)
+        .flatMap((message) => message.files.map((file) => file.path))
+    ),
+  ];
+  const urlByPath = new Map<string, string>();
+  for (let index = 0; index < paths.length; index += 100) {
+    const { data: signed, error } = await admin.storage
+      .from(CLIENT_REQUEST_BUCKET)
+      .createSignedUrls(paths.slice(index, index + 100), CHAT_SIGNED_URL_SECONDS);
+    if (error) {
+      console.error("client chat signed URLs failed:", error.message);
+      break;
+    }
+    for (const item of signed ?? []) {
+      if (item.path && item.signedUrl) urlByPath.set(item.path, item.signedUrl);
+    }
+  }
+
+  return recent.map((message) => ({
+    ...message,
+    files: message.files.map((file) => ({
+      name: file.name,
+      type: file.type,
+      size: file.size,
+      url: message.filesRemoved ? null : urlByPath.get(file.path) ?? null,
+    })),
+  }));
+}
+
+/** The thread the client sees: no AI fields, no owner email, no other link's rows. */
+export async function loadClientThread(
+  linkId: string,
+  admin: SupabaseClient<Database> = createAdminClient()
+): Promise<ClientChatMessage[]> {
+  const messages = await loadThread(linkId, admin, false);
+  return messages.map((message) => ({
+    id: message.id,
+    from: message.from,
+    at: message.at,
+    body: message.body,
+    files: message.files,
+    filesRemoved: message.filesRemoved,
+  }));
+}
+
+/** The conversation the owner sees, with each client message's status and private Qwen note. */
+export async function loadOwnerThread(
+  linkId: string,
+  admin: SupabaseClient<Database> = createAdminClient()
+): Promise<OwnerChatMessage[]> {
+  const messages = await loadThread(linkId, admin, true);
+  return messages.map((message) => ({
+    id: message.id,
+    from: message.from,
+    at: message.at,
+    body: message.body,
+    files: message.files,
+    filesRemoved: message.filesRemoved,
+    ...(message.from === "client"
+      ? {
+          status: message.status ?? "new",
+          archivedAt: message.archivedAt ?? null,
+          aiSummary: message.aiSummary ?? null,
+          aiDraft: message.aiDraft ?? null,
+        }
+      : {}),
+  }));
+}
+
+/**
+ * Whether a reply sent just before this one was already announced by email. Counting the link's other replies in
+ * the last ten minutes is the whole limit: a reply saved during a failed send is not retried.
+ */
+export async function hasRecentReplyEmail(
+  linkId: string,
+  replyId: string,
+  admin: SupabaseClient<Database> = createAdminClient(),
+  now: Date = new Date()
+): Promise<boolean> {
+  const since = new Date(now.getTime() - CLIENT_REPLY_EMAIL_WINDOW_MS).toISOString();
+  const { count, error } = await admin
+    .from("client_replies")
+    .select("id", { count: "exact", head: true })
+    .eq("link_id", linkId)
+    .gte("created_at", since)
+    .neq("id", replyId);
+  if (error) {
+    // Without a count the safe answer is "don't send": the client must never get a burst of emails.
+    console.error("client reply email window check failed:", error.message);
+    return true;
+  }
+  return (count ?? 0) > 0;
+}

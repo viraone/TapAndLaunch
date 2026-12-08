@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { loadClientThread } from "@/lib/client-requests/chat";
 import { getRequestLinkContext } from "@/lib/client-requests/data";
 import {
   CLIENT_REQUEST_BUCKET,
@@ -10,6 +11,27 @@ import { buildStoragePath } from "@/lib/client-requests/paths";
 import { validateClientRequest } from "@/lib/client-requests/validation";
 
 type Params = Promise<{ token: string }>;
+
+export const dynamic = "force-dynamic";
+
+/**
+ * The public thread for one live link: the client's submitted messages and the owner's replies, oldest first.
+ * `getRequestLinkContext` is the authorization (live token, app still in `CLIENT_REQUEST_APP_IDS`), and the loader's
+ * explicit columns keep the private Qwen note and the owner's email out of the response entirely.
+ */
+export async function GET(_request: Request, context: { params: Params }) {
+  const { token } = await context.params;
+  const linkContext = await getRequestLinkContext(token);
+  if (!linkContext) return Response.json({ error: "Not found" }, { status: 404 });
+
+  try {
+    const messages = await loadClientThread(linkContext.link.id);
+    return Response.json({ messages }, { headers: { "Cache-Control": "no-store" } });
+  } catch (error) {
+    console.error("client request thread failed:", error instanceof Error ? error.message : error);
+    return Response.json({ error: "Couldn't load the chat." }, { status: 500 });
+  }
+}
 
 /**
  * Starts one public request: checks the link, validates the message and file metadata, makes an `uploading` row with

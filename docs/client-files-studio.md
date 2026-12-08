@@ -22,6 +22,24 @@ request to its own disk, confirms the copy, and only then may Supabase delete it
 The dashboard shows "Copied to the Mac Studio" for an archived request whose files are still in Supabase, and
 "Saved on the Mac Studio" per file once they are removed.
 
+## Qwen notes for the owner
+
+Every 60 seconds the second launchd job (`notes.py`, agent `com.rickshaw.client-notes`) asks
+`GET /api/worker/client-requests/notes` for submitted requests in `CLIENT_REQUEST_APP_IDS` that have no
+`ai_noted_at` yet and carry a message or files (at most 10, oldest first, with up to six earlier messages/replies as
+context and no file URLs). For each one it calls the model running on the same Mac at
+`http://127.0.0.1:8000/v1/chat/completions` (model `Qwen3.8-Flash-Next-oQ4e-mtp`, temperature 0) with the model key
+from `~/.omlx/api_key`, and asks for `{summary, draft}`: a short "your client wants …" summary for the owner, and a
+friendly draft reply or clarifying question that promises no dates or prices.
+
+The script then `POST /api/worker/client-requests/<requestId>/note` with exactly those two strings. It never stores
+anything else and never logs the client's text. The client's message and earlier chat are labelled as untrusted data
+in the system prompt; the script also tolerates a model reply that is not clean JSON by skipping that request.
+`--dry-run` lists the queue without calling the model or storing anything.
+
+In the dashboard's Chat page, each client message shows "Qwen's note (only you see this)". "Use this reply" only puts
+the draft in the reply box; it never sends it.
+
 ## Setup (once)
 
 From the owner's Mac, with ssh access to the Studio:
@@ -40,15 +58,19 @@ Then install the job:
 bash install.sh studio
 ```
 
-This copies `archive.py` to `~/Library/Application Support/RickshawClientFiles/` on the Studio, expands the launchd
-plist to that home folder, and loads `com.rickshaw.client-files`. It stops with a message if the key file is missing.
-A reinstall reloads the agent.
+This copies `archive.py` and `notes.py` to `~/Library/Application Support/RickshawClientFiles/` on the Studio,
+expands both launchd plists to that home folder, and loads `com.rickshaw.client-files` and
+`com.rickshaw.client-notes`. It stops with a message if the worker key file is missing, and warns if the model key
+is missing. A reinstall reloads both agents.
 
 ## Checking on it
 
-- Log: `~/RickshawClientFiles/archive.log` on the Studio (the launchd job writes stdout and stderr there).
+- Logs: `~/RickshawClientFiles/archive.log` and `~/RickshawClientFiles/notes.log` on the Studio (the launchd jobs
+  write stdout and stderr there).
 - Saved files: `~/RickshawClientFiles/` on the Studio.
 - Manual pass, from the Studio: `python3 ~/Library/Application\ Support/RickshawClientFiles/archive.py`
+- Manual notes pass: `python3 ~/Library/Application\ Support/RickshawClientFiles/notes.py` (add `--dry-run` to
+  list the queue without calling the model).
 - Show what would happen, changing nothing: add `--dry-run`.
 - Local development: `--base http://127.0.0.1:3100 --dest /tmp/rickshaw-files` (plain http is allowed only for
   localhost and 127.0.0.1).

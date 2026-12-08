@@ -44,7 +44,35 @@ export function renderClientRequestEmail(input: ClientRequestEmailInput): { subj
 <h1 style="margin:0 0 12px;font-size:22px;line-height:1.25">New request from ${escapeHtml(clientName)}</h1>
 <p style="margin:0 0 16px;font-size:15px;color:#6e6e73">${escapeHtml(filesLine)}</p>
 <div style="margin:0 0 20px;padding:14px 16px;border-left:3px solid #d4d4d8;background:#fafafa;font-size:16px;line-height:1.5">${messageHtml}</div>
-<p style="margin:0"><a href="${inboxUrl}" style="display:inline-block;background:#18181b;color:#ffffff;text-decoration:none;border-radius:999px;padding:11px 18px;font-size:15px;font-weight:600">Open the requests inbox</a></p>
+<p style="margin:0"><a href="${inboxUrl}" style="display:inline-block;background:#18181b;color:#ffffff;text-decoration:none;border-radius:999px;padding:11px 18px;font-size:15px;font-weight:600">Open the chat</a></p>
+</div>
+</body></html>`;
+
+  return { subject, html };
+}
+
+export interface ClientReplyEmailInput {
+  appName: string;
+  /** The client's private `/request/<token>` link. */
+  chatUrl: string;
+}
+
+/**
+ * The client's "you have a new message" email. It deliberately carries no message text: the private link is the
+ * only way to read the conversation, and email is not a second copy of it.
+ */
+export function renderClientReplyEmail(input: ClientReplyEmailInput): { subject: string; html: string } {
+  const appName = oneLine(input.appName) || "your app";
+  const subject = `You have a new message from ${appName}`;
+  const chatUrl = escapeHtml(input.chatUrl);
+
+  const html = `<!doctype html><html><body style="margin:0;background:#f5f5f7;padding:24px 12px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;color:#1d1d1f">
+<div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:12px;padding:28px">
+<p style="margin:0 0 20px;font-size:13px;color:#6e6e73">${escapeHtml(appName)}</p>
+<h1 style="margin:0 0 12px;font-size:22px;line-height:1.25">You have a new message</h1>
+<p style="margin:0 0 20px;font-size:16px;line-height:1.5">Your web person replied in your private chat. Open it to read the message and write back.</p>
+<p style="margin:0"><a href="${chatUrl}" style="display:inline-block;background:#18181b;color:#ffffff;text-decoration:none;border-radius:999px;padding:11px 18px;font-size:15px;font-weight:600">Open the chat</a></p>
+<p style="margin:20px 0 0;font-size:12px;line-height:1.5;color:#6e6e73">This link is private to you. Please don't forward it.</p>
 </div>
 </body></html>`;
 
