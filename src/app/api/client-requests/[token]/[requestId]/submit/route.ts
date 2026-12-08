@@ -3,6 +3,8 @@ import { getRequestLinkContext } from "@/lib/client-requests/data";
 import { CLIENT_REQUEST_BUCKET, CLIENT_REQUEST_MAX_FILE_BYTES, isAllowedClientRequestType } from "@/lib/client-requests/config";
 import { parseClientRequestFiles } from "@/lib/client-requests/paths";
 import { notifyClientRequest } from "@/lib/client-requests/notify";
+import { clientRequestsInboxPath } from "@/lib/client-requests/config";
+import { notifyOwnerPhones } from "@/lib/client-requests/owner-push";
 
 type Params = Promise<{ token: string; requestId: string }>;
 
@@ -100,6 +102,12 @@ export async function POST(_request: Request, context: { params: Params }) {
     // The request is already saved and visible in the inbox; a notification problem must not undo that.
     console.error("client request email failed:", error instanceof Error ? error.message : error);
   }
+
+  await notifyOwnerPhones(admin, row.app_id, {
+    title: `Message from ${linkContext.link.client_name}`,
+    body: (row.message ?? "").trim().slice(0, 120) || "Sent you a file",
+    url: clientRequestsInboxPath(row.app_id),
+  });
 
   return Response.json({ ok: true });
 }

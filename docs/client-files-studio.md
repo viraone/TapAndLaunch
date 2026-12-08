@@ -52,6 +52,31 @@ in the system prompt; the script also tolerates a model reply that is not clean 
 In the dashboard's Chat page, each client message shows "Qwen's note (only you see this)". "Use this reply" only puts
 the draft in the reply box; it never sends it.
 
+## Approve a change from your phone
+
+This is on only for app ids listed in `CLIENT_CHANGE_APP_IDS` (and also `CLIENT_REQUEST_APP_IDS`); other chats behave as before.
+
+Qwen's notes job may suggest a words-only change for a client request. Nothing changes on the site until the owner
+taps Approve in the chat.
+
+After Approve, the next notes run uses the `sitecheck` program to open the site, look for the new words and take a
+screenshot. If it misses the change `CHECK_MAX_ATTEMPTS` times, the change is marked "didn't update" and the client
+gets no message.
+
+An unpublished site is checked through a private preview link.
+
+`install.sh` compiles `sitecheck.swift` on the Studio with `swiftc`.
+
+Exit codes of `sitecheck`:
+
+- 0 — every word was found.
+- 2 — the page loaded but a word was missing.
+- 1 — the page could not be checked.
+
+Phone notifications need the owner chat added to the iPhone Home Screen and the VAPID environment variables.
+
+Database migration 0067 must be applied before the new code is deployed.
+
 ## Setup (once)
 
 From the owner's Mac, with ssh access to the Studio:

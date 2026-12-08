@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { ClientRequestFile, ClientRequestStatus, Database } from "@/types/database";
 import type { ChatFileView, ClientChatMessage, OwnerChatMessage } from "./chat-types";
+import type { ChangeView } from "./changes-types";
 import { CLIENT_REPLY_EMAIL_WINDOW_MS, CLIENT_REQUEST_BUCKET } from "./config";
 import { parseClientRequestFiles } from "./paths";
 
@@ -187,6 +188,45 @@ export async function loadOwnerThread(
   admin: SupabaseClient<Database> = createAdminClient()
 ): Promise<OwnerChatMessage[]> {
   const messages = await loadThread(linkId, admin, true);
+
+  const clientIds = messages.filter((message) => message.from === "client").map((message) => message.id);
+  const changeByRequest = new Map<string, ChangeView>();
+  if (clientIds.length > 0) {
+    try {
+      const { data: rows, error } = await admin
+        .from("client_changes")
+        .select("id, request_id, status, edits, preview, screenshot_path")
+        .in("request_id", clientIds);
+      if (error) throw new Error(error.message);
+
+      const paths = (rows ?? []).map((row) => row.screenshot_path).filter((path): path is string => Boolean(path));
+      const urlByPath = new Map<string, string>();
+      if (paths.length > 0) {
+        const { data: signed, error: signError } = await admin.storage
+          .from(CLIENT_REQUEST_BUCKET)
+          .createSignedUrls(paths, CHAT_SIGNED_URL_SECONDS);
+        if (signError) throw new Error(signError.message);
+        for (const item of signed ?? []) {
+          if (item.path && item.signedUrl) urlByPath.set(item.path, item.signedUrl);
+        }
+      }
+
+      for (const row of rows ?? []) {
+        changeByRequest.set(row.request_id, {
+          id: row.id,
+          requestId: row.request_id,
+          status: row.status,
+          edits: (row.edits ?? []).map(({ label, before, after }) => ({ label, before, after })),
+          preview: row.preview,
+          screenshotUrl: row.screenshot_path ? urlByPath.get(row.screenshot_path) ?? null : null,
+        });
+      }
+    } catch (error) {
+      // The chat must never fail because of the change lookup: on any error, show no changes.
+      console.error("client chat change lookup failed:", error);
+    }
+  }
+
   return messages.map((message) => ({
     id: message.id,
     from: message.from,
@@ -200,6 +240,7 @@ export async function loadOwnerThread(
           archivedAt: message.archivedAt ?? null,
           aiSummary: message.aiSummary ?? null,
           aiDraft: message.aiDraft ?? null,
+          change: changeByRequest.get(message.id) ?? null,
         }
       : {}),
   }));

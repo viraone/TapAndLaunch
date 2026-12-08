@@ -1,9 +1,9 @@
-import type { Viewport } from "next";
+import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isAppEditor } from "@/lib/org";
-import { isClientRequestsApp } from "@/lib/client-requests/config";
+import { isClientChangesApp, isClientRequestsApp } from "@/lib/client-requests/config";
 import { loadOwnerThread } from "@/lib/client-requests/chat";
 import type { OwnerChatMessage } from "@/lib/client-requests/chat-types";
 import { siteOrigin } from "@/lib/site";
@@ -18,6 +18,23 @@ export const viewport: Viewport = {
   viewportFit: "cover",
   themeColor: "#0a0a0a",
 };
+
+export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+  const { appId } = await params;
+  if (!isClientChangesApp(appId)) return {};
+  return {
+    title: "Client chat",
+    manifest: `/owner-chat.webmanifest?app=${appId}`,
+    appleWebApp: {
+      capable: true,
+      title: "Client chat",
+      statusBarStyle: "black-translucent",
+    },
+    icons: {
+      apple: "/owner-icon?size=180",
+    },
+  };
+}
 
 export default async function ClientRequestsPage({ params }: { params: Params }) {
   const { appId } = await params;
@@ -62,5 +79,5 @@ export default async function ClientRequestsPage({ params }: { params: Params })
       }
     : null;
 
-  return <RequestsManager appId={appId} appName={app.name} initialLink={initialLink} initialMessages={initialMessages} />;
+  return <RequestsManager appId={appId} appName={app.name} initialLink={initialLink} initialMessages={initialMessages} approveOn={isClientChangesApp(appId)} />;
 }

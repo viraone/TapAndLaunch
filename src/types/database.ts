@@ -10,6 +10,8 @@
 // ManifestConfig) to match however that generator shapes `jsonb` columns
 // (it emits `Json`, so the narrower types here stay as app-level casts).
 
+import type { ChangeEdit, ClientChangeStatus } from "@/lib/client-requests/changes-types";
+
 /** Why someone reported a published app. */
 export type AppReportReason = "phishing" | "malware" | "scam" | "illegal" | "other";
 
@@ -1764,6 +1766,50 @@ export interface Database {
        * One client's message and files (migration 0063). Service-role only, like its link. `uploading` rows are
        * created before the browser uploads; the submit route flips one to `new` after checking storage.
        */
+      /** A suggested site change from a client's chat message (migration 0067). Service-role only. */
+      client_changes: {
+        Row: {
+          id: string;
+          app_id: string;
+          request_id: string;
+          status: ClientChangeStatus;
+          edits: ChangeEdit[];
+          preview: boolean;
+          check_attempts: number;
+          screenshot_path: string | null;
+          applied_at: string | null;
+          checked_at: string | null;
+          done_reply_id: string | null;
+          created_at: string;
+        };
+        Insert: Partial<Database["public"]["Tables"]["client_changes"]["Row"]> & {
+          app_id: string;
+          request_id: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["client_changes"]["Row"]>;
+        Relationships: [];
+      };
+      /** A phone that gets client chat notifications (migration 0067). Service-role only. */
+      owner_push_subscriptions: {
+        Row: {
+          id: string;
+          app_id: string;
+          user_id: string;
+          endpoint: string;
+          p256dh: string;
+          auth: string;
+          created_at: string;
+        };
+        Insert: Partial<Database["public"]["Tables"]["owner_push_subscriptions"]["Row"]> & {
+          app_id: string;
+          user_id: string;
+          endpoint: string;
+          p256dh: string;
+          auth: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["owner_push_subscriptions"]["Row"]>;
+        Relationships: [];
+      };
       client_requests: {
         Row: {
           id: string;

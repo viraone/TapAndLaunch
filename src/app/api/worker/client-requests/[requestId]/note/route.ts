@@ -9,8 +9,9 @@ export const dynamic = "force-dynamic";
 
 /**
  * The Studio stores Qwen's note for one request: a short summary for the owner and an optional draft reply. Only
- * requests whose app is in `CLIENT_REQUEST_APP_IDS` are eligible. The body is exactly those two strings; anything
- * else is rejected so the worker can never write arbitrary fields.
+ * requests whose app is in `CLIENT_REQUEST_APP_IDS` are eligible. The body is those two strings plus an optional
+ * `change`, which is only a suggestion and is validated against the site's editable text; the worker can never
+ * write to the site. Anything else is rejected so the worker can never write arbitrary fields.
  */
 export async function POST(request: Request, context: { params: Params }) {
   const refused = checkWorkerAuthorization(request);
@@ -28,7 +29,7 @@ export async function POST(request: Request, context: { params: Params }) {
   }
 
   try {
-    const outcome = await saveRequestNote(requestId, parsed.summary, parsed.draft);
+    const outcome = await saveRequestNote(requestId, parsed.summary, parsed.draft, undefined, undefined, parsed.change);
     if (!outcome.ok) return Response.json({ error: outcome.error }, { status: outcome.status });
     return Response.json({ ok: true });
   } catch (error) {

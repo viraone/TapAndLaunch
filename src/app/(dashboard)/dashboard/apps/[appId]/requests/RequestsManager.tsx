@@ -16,6 +16,8 @@ import {
 import type { ChatFileView, OwnerChatMessage } from "@/lib/client-requests/chat-types";
 import { keepFileUrls, type FileUrlCache } from "@/lib/client-requests/stable-urls";
 import { CLIENT_REQUEST_TYPE_HINT, resolveClientRequestType } from "@/lib/client-requests/validation";
+import { ChangeCard } from "./ChangeCard";
+import { OwnerAlerts } from "./OwnerAlerts";
 
 export interface ClientRequestLinkView {
   id: string;
@@ -60,11 +62,13 @@ export function RequestsManager({
   appName,
   initialLink,
   initialMessages,
+  approveOn,
 }: {
   appId: string;
   appName: string;
   initialLink: ClientRequestLinkView | null;
   initialMessages: OwnerChatMessage[];
+  approveOn: boolean;
 }) {
   const [link, setLink] = useState(initialLink);
   const [messages, setMessages] = useState(initialMessages);
@@ -78,6 +82,7 @@ export function RequestsManager({
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [reply, setReply] = useState("");
   const [files, setFiles] = useState<File[]>([]);
+  const [changeNotes, setChangeNotes] = useState<Record<string, string>>({});
   const [progress, setProgress] = useState<string | null>(null);
   const [sendingReply, setSendingReply] = useState(false);
   const replyRef = useRef<HTMLTextAreaElement>(null);
@@ -467,6 +472,8 @@ export function RequestsManager({
         </div>
       </header>
 
+      {approveOn && <OwnerAlerts appId={appId} />}
+
       <div
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4"
         onScroll={(event) => {
@@ -584,6 +591,18 @@ export function RequestsManager({
                         {isNew ? "Mark done" : "Done · reopen"}
                       </button>
                     </div>
+
+                    {message.change ? (
+                      <ChangeCard
+                        key={message.change.id}
+                        appId={appId}
+                        change={message.change}
+                        onChanged={refresh}
+                        onRefused={(requestId, message) => setChangeNotes((notes) => ({ ...notes, [requestId]: message }))}
+                      />
+                    ) : changeNotes[message.id] ? (
+                      <p className="mt-2 px-1 text-xs text-amber-300">{changeNotes[message.id]}</p>
+                    ) : null}
 
                     {(message.aiSummary || aiDraft) && (
                       <div className="mt-2 w-full max-w-[92%] rounded-2xl bg-violet-500/10 p-3 ring-1 ring-violet-400/25">

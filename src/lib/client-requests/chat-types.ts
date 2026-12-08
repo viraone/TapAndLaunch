@@ -5,6 +5,8 @@
  * `chat.ts` is what decides which fields are read from the database.
  */
 
+import type { ChangeView } from "./changes-types";
+
 /** One file in a chat message, with a short-lived signed URL when it is still in storage. */
 export interface ChatFileView {
   name: string;
@@ -33,4 +35,6 @@ export interface OwnerChatMessage extends ClientChatMessage {
   archivedAt?: string | null;
   aiSummary?: string | null;
   aiDraft?: string | null;
+  /** Client messages only: the suggested site change, when there is one. */
+  change?: ChangeView | null;
 }

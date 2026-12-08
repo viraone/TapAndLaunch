@@ -65,6 +65,12 @@ export function isClientRequestsApp(appId: string, list: string | undefined = pr
   return clientRequestAppIds(list).includes(appId);
 }
 
+/** Whether "approve a change" is on for `appId`: it must be in `CLIENT_CHANGE_APP_IDS` and also have client chat. Unset or blank means off. */
+export function isClientChangesApp(appId: string): boolean {
+  if (!appId) return false;
+  return clientRequestAppIds(process.env.CLIENT_CHANGE_APP_IDS ?? "").includes(appId) && isClientRequestsApp(appId);
+}
+
 export function isAllowedClientRequestType(type: string): type is ClientRequestAllowedType {
   return (CLIENT_REQUEST_ALLOWED_TYPES as readonly string[]).includes(type);
 }

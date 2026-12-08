@@ -2,8 +2,10 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database } from "@/types/database";
-import { clientRequestAppIds, isClientRequestsApp } from "./config";
+import { clientRequestAppIds, clientRequestsInboxPath, isClientChangesApp, isClientRequestsApp } from "./config";
 import { parseClientRequestFiles } from "./paths";
+import { loadAppSite, saveSuggestion } from "./changes";
+import { notifyOwnerPhones } from "./owner-push";
 
 /** The notes queue is small because the Studio asks every minute; ten is one comfortable pass. */
 export const NOTES_QUEUE_LIMIT = 10;
@@ -38,6 +40,8 @@ export interface NoteRequestView {
   files: NoteFileView[];
   /** Up to six earlier messages/replies in the same link, oldest first. Never a file URL. */
   context: NoteContextView[];
+  /** The editable text on that app's site, so the Studio can propose changes against real keys. */
+  fields: { key: string; label: string; current: string; max: number }[];
 }
 
 function filesOf(value: unknown): NoteFileView[] {
@@ -140,6 +144,29 @@ export async function listRequestsForNotes(
   const appNameById = new Map((appResult.data ?? []).map((app) => [app.id, app.name]));
   const clientNameById = new Map((linkResult.data ?? []).map((link) => [link.id, link.client_name]));
 
+  const fieldsByAppId = new Map<string, NoteRequestView["fields"]>();
+  for (const appId of new Set(pending.map((row) => row.app_id))) {
+    if (!isClientChangesApp(appId)) {
+      fieldsByAppId.set(appId, []);
+      continue;
+    }
+    try {
+      const site = await loadAppSite(admin, appId);
+      fieldsByAppId.set(
+        appId,
+        (site?.targets ?? []).map((target) => ({
+          key: target.key,
+          label: target.label,
+          current: target.current,
+          max: target.max,
+        }))
+      );
+    } catch (error) {
+      console.error("notes field lookup failed:", error instanceof Error ? error.message : error);
+      fieldsByAppId.set(appId, []);
+    }
+  }
+
   const requests: NoteRequestView[] = [];
   for (const row of pending) {
     const submittedAt = row.submitted_at ?? "";
@@ -151,6 +178,7 @@ export async function listRequestsForNotes(
       message: row.message ?? "",
       files: filesOf(row.files),
       context: await loadEarlierContext(admin, row.link_id, submittedAt),
+      fields: fieldsByAppId.get(row.app_id) ?? [],
     });
   }
   return requests;
@@ -159,6 +187,7 @@ export async function listRequestsForNotes(
 export interface NoteBody {
   summary: string;
   draft: string;
+  change?: unknown;
 }
 
 /** `{ summary, draft }` from the Studio, or null when either is the wrong type or outside its limit. */
@@ -173,7 +202,12 @@ export function parseNoteBody(input: unknown): NoteBody | null {
   if (!summary || summary.length > NOTE_SUMMARY_MAX) return null;
   if (draft.length > NOTE_DRAFT_MAX) return null;
   if (summary.includes("\u0000") || draft.includes("\u0000")) return null;
-  return { summary, draft };
+  const result: NoteBody = { summary, draft };
+  const rawChange = (input as { change?: unknown }).change;
+  if (rawChange && typeof rawChange === "object" && !Array.isArray(rawChange)) {
+    result.change = rawChange;
+  }
+  return result;
 }
 
 export type NoteOutcome =
@@ -189,7 +223,8 @@ export async function saveRequestNote(
   summary: string,
   draft: string,
   admin: SupabaseClient<Database> = createAdminClient(),
-  now: Date = new Date()
+  now: Date = new Date(),
+  change?: unknown
 ): Promise<NoteOutcome> {
   const { data: row, error } = await admin
     .from("client_requests")
@@ -212,6 +247,21 @@ export async function saveRequestNote(
     .eq("id", requestId)
     .eq("app_id", row.app_id);
   if (updateError) return { ok: false, status: 500, error: "Couldn't save the note." };
+
+  if (change !== undefined && isClientChangesApp(row.app_id)) {
+    try {
+      const saved = await saveSuggestion(admin, row.app_id, requestId, change);
+      if (saved?.status === "proposed") {
+        await notifyOwnerPhones(admin, row.app_id, {
+          title: "Ready to approve",
+          body: saved.edits.map((e) => `${e.short}: ${e.after}`).join(" · ").slice(0, 120),
+          url: clientRequestsInboxPath(row.app_id),
+        });
+      }
+    } catch (error) {
+      console.error("client change suggestion failed:", error instanceof Error ? error.message : error);
+    }
+  }
 
   return { ok: true };
 }

@@ -5,7 +5,7 @@
 #   bash install.sh            # host "studio"
 #   bash install.sh mac-studio # another ssh name
 #
-# It copies archive.py, notes.py and both launchd agents, then loads them. It does not make the worker key: run
+# It copies archive.py, notes.py, the site checker and both launchd agents, then loads them. It does not make the worker key: run
 # make-key.sh first. The notes job also needs the local model key at ~/.omlx/api_key.
 set -euo pipefail
 
@@ -34,6 +34,13 @@ ssh "$HOST" "mkdir -p \"$REMOTE_HOME/$REMOTE_SUPPORT\" \"$REMOTE_HOME/Library/La
 
 ssh "$HOST" "cat > \"$REMOTE_HOME/$REMOTE_SUPPORT/archive.py\"" < "$SCRIPT_DIR/archive.py"
 ssh "$HOST" "cat > \"$REMOTE_HOME/$REMOTE_SUPPORT/notes.py\"" < "$SCRIPT_DIR/notes.py"
+
+# The site checker is compiled on the Studio itself (it needs only Apple's command line tools).
+ssh "$HOST" "cat > \"$REMOTE_HOME/$REMOTE_SUPPORT/sitecheck.swift\"" < "$SCRIPT_DIR/sitecheck.swift"
+if ! ssh "$HOST" "cd \"$REMOTE_HOME/$REMOTE_SUPPORT\" && swiftc -O sitecheck.swift -o sitecheck"; then
+  echo "Could not compile the site checker on $HOST. Run there: xcode-select --install" >&2
+  exit 1
+fi
 
 for agent in client-files client-notes; do
   sed "s|__HOME__|$REMOTE_HOME|g" "$SCRIPT_DIR/com.rickshaw.$agent.plist" \
