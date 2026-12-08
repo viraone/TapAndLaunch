@@ -17,6 +17,7 @@ import { canTapOnDeck, spotlightIndex, useSpotlight, ymd } from "@/lib/openmic/s
 import { pushUpNext } from "@/lib/openmic/spotlight-actions";
 import { clockProgress, finishedLabel, finishedRecord, onDeckFor, showClock, type ShowClock } from "@/lib/openmic/show-clock";
 import { resetClock, startClock, stopClock } from "@/lib/openmic/show-clock-actions";
+import { CLOCK_DEADLINE_MS, withDeadline } from "@/lib/openmic/with-deadline";
 import { formatCountdown } from "@/lib/openmic/tv-timer";
 import { useSecond } from "@/lib/openmic/use-second";
 import { ShowClockBar } from "./ShowClockBar";
@@ -1485,7 +1486,7 @@ const isMessageable = (entry: LineupEntry) => MESSAGEABLE_COMICS.includes(entry.
 function HostLineup({ client, config, viewerEmail, hostName }: { client: SupabaseClient; config: OpenMicSignupBlockConfig; viewerEmail?: string | null; hostName?: string }) {
   const router = useRouter();
   const { feed: sheetFeed, failed } = useLineup(config.lineup_url, client, undefined, true);
-  const { spotlight } = useSpotlight(client);
+  const { spotlight, refresh } = useSpotlight(client);
   const feed = useMemo(() => applyComicMinutes(sheetFeed, spotlight, config.host_row === true), [sheetFeed, spotlight, config.host_row]);
   const now = useSecond();
   const window_ = windowOf(config);
@@ -1527,9 +1528,11 @@ function HostLineup({ client, config, viewerEmail, hostName }: { client: Supabas
     if (busy) return;
     setBusy(true);
     try {
-      const problem = await action();
+      const problem = await withDeadline(action(), CLOCK_DEADLINE_MS, "No answer from the server.");
       setStatus(problem ? "That did not save. Check the connection and try again." : "");
       if (!problem) after?.();
+      // Read the row back now: the live connection may be asleep, and the buttons follow this row.
+      await withDeadline(refresh(), CLOCK_DEADLINE_MS, undefined);
     } finally {
       setBusy(false);
     }

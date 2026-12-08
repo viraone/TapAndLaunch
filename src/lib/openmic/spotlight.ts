@@ -4,7 +4,7 @@
 // it. The board, the remote and each comic's phone follow it over realtime. The pure parts are here so they
 // can be tested without a browser.
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { LineupEntry } from "@/lib/openmic/selection";
 
@@ -80,18 +80,24 @@ export function spotlightIndex(spotlight: Spotlight | null, lineup: LineupEntry[
 }
 
 /** The spotlight, kept current over realtime (and re-read every half minute in case the connection drops). */
-export function useSpotlight(client: SupabaseClient | null): { spotlight: Spotlight | null; failed: boolean } {
+export function useSpotlight(client: SupabaseClient | null): { spotlight: Spotlight | null; failed: boolean; refresh: () => Promise<void> } {
   const [spotlight, setSpotlight] = useState<Spotlight | null>(null);
   const [failed, setFailed] = useState(false);
+  const reload = useRef<() => Promise<void>>(async () => {});
   useEffect(() => {
     if (!client) return;
     let cancelled = false;
     let updates = 0; // realtime updates seen so far
+    let started = 0; // reads begun so far
+    let applied = 0; // number of the newest read that was applied
     const load = async () => {
+      const mine = ++started;
       const before = updates;
       const { data, error } = await client.from("lineup_spotlight").select("show_date, position, name, set_at, set_by, stopped_at, sets, set_minutes, set_minutes_for, set_each").eq("id", 1).maybeSingle();
       if (cancelled) return;
       if (updates !== before) return; // a newer realtime update arrived while this was loading
+      if (mine < applied) return; // a later read already answered
+      applied = mine;
       if (error || !data) {
         setFailed(true);
         return;
@@ -100,6 +106,13 @@ export function useSpotlight(client: SupabaseClient | null): { spotlight: Spotli
       setFailed(false);
     };
     void load();
+    reload.current = load;
+    const onResume = () => {
+      if (document.visibilityState === "visible") void load();
+    };
+    document.addEventListener("visibilitychange", onResume);
+    window.addEventListener("pageshow", onResume);
+    window.addEventListener("online", onResume);
     const channel = client
       .channel("lineup_spotlight")
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "lineup_spotlight" }, (payload) => {
@@ -113,10 +126,14 @@ export function useSpotlight(client: SupabaseClient | null): { spotlight: Spotli
     return () => {
       cancelled = true;
       clearInterval(timer);
+      document.removeEventListener("visibilitychange", onResume);
+      window.removeEventListener("pageshow", onResume);
+      window.removeEventListener("online", onResume);
       void client.removeChannel(channel);
     };
   }, [client]);
-  return { spotlight, failed };
+  const refresh = useCallback(() => reload.current(), []);
+  return { spotlight, failed, refresh };
 }
 
 /** Move the spotlight (hosts only; the database refuses anyone else). `index` -1 clears it. */
