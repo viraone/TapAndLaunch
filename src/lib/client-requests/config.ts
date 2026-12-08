@@ -8,6 +8,9 @@
 
 export const CLIENT_REQUEST_BUCKET = "client-requests";
 
+/** Who the client is talking to, as the chat page and the reply email name them. */
+export const CLIENT_CHAT_OWNER_NAME = "Viradeth";
+
 /** The most files one request may carry. */
 export const CLIENT_REQUEST_MAX_FILES = 5;
 

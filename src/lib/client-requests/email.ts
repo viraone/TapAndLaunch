@@ -1,3 +1,4 @@
+import { CLIENT_CHAT_OWNER_NAME } from "./config";
 import { escapeHtml } from "@/lib/notifications/email-content";
 
 /** How much of the client's message the email shows before linking to the full request. */
@@ -71,7 +72,7 @@ export function renderClientReplyEmail(input: ClientReplyEmailInput): { subject:
 <div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:12px;padding:28px">
 <p style="margin:0 0 20px;font-size:13px;color:#6e6e73">${escapeHtml(appName)}</p>
 <h1 style="margin:0 0 12px;font-size:22px;line-height:1.25">You have a new message</h1>
-<p style="margin:0 0 20px;font-size:16px;line-height:1.5">Your web person replied in your private chat. Open it to read the message and write back.</p>
+<p style="margin:0 0 20px;font-size:16px;line-height:1.5">${CLIENT_CHAT_OWNER_NAME} replied in your private chat. Open it to read the message and write back.</p>
 <p style="margin:0"><a href="${chatUrl}" style="display:inline-block;background:#18181b;color:#ffffff;text-decoration:none;border-radius:999px;padding:11px 18px;font-size:15px;font-weight:600">Open the chat</a></p>
 <p style="margin:20px 0 0;font-size:12px;line-height:1.5;color:#6e6e73">This link is private to you. Please don't forward it.</p>
 </div>

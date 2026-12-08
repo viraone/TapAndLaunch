@@ -124,7 +124,7 @@ export async function POST(request: Request, context: { params: Params }) {
       if (!recentlyEmailed) {
         const { data: app } = await admin.from("apps").select("name").eq("id", appId).maybeSingle();
         await notifyClientReply({
-          appName: app?.name ?? "your web person",
+          appName: app?.name ?? "own",
           to: link.client_email,
           chatUrl: `${siteOrigin()}/request/${link.token}`,
         });

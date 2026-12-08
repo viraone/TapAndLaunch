@@ -5,6 +5,7 @@ import { createClient } from "@supabase/supabase-js";
 import { Loader2, Paperclip, Send, X } from "lucide-react";
 import {
   CLIENT_REQUEST_BUCKET,
+  CLIENT_CHAT_OWNER_NAME,
   CLIENT_REQUEST_MAX_FILES,
   CLIENT_REQUEST_MAX_FILE_BYTES,
   CLIENT_REQUEST_MAX_MESSAGE,
@@ -371,7 +372,7 @@ export function ClientChat({ token, appName }: { token: string; appName: string 
             </button>
           </div>
           <p className="mt-1.5 text-center text-[11px] text-neutral-400">
-            Photos or videos: up to {CLIENT_REQUEST_MAX_FILES} files, 50 MB each. Only your web person can see this chat.
+            Photos or videos: up to {CLIENT_REQUEST_MAX_FILES} files, 50 MB each. Only you and {CLIENT_CHAT_OWNER_NAME} can see this chat.
           </p>
         </form>
       </div>
@@ -395,7 +396,7 @@ function ChatMessage({ message }: { message: ClientChatMessage }) {
           <ChatFiles files={message.files} removed={message.filesRemoved} />
         </div>
         <p className="mt-1 px-1 text-[11px] text-neutral-500">
-          {mine ? "You" : "Your web person"} · {formatWhen(message.at)}
+          {mine ? "You" : CLIENT_CHAT_OWNER_NAME} · {formatWhen(message.at)}
         </p>
       </div>
     </div>
