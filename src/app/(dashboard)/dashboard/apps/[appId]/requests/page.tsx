@@ -1,3 +1,4 @@
+import type { Viewport } from "next";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -9,6 +10,14 @@ import { siteOrigin } from "@/lib/site";
 import { RequestsManager, type ClientRequestLinkView } from "./RequestsManager";
 
 type Params = Promise<{ appId: string }>;
+
+// Covers the whole phone screen, so the page itself keeps clear of the clock and the home bar.
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#0a0a0a",
+};
 
 export default async function ClientRequestsPage({ params }: { params: Params }) {
   const { appId } = await params;

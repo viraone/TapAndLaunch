@@ -2,9 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Link2, Loader2, MessageSquare, RefreshCw, Send, Sparkles } from "lucide-react";
+import { ArrowUp, Check, ChevronLeft, Copy, Link2, Loader2, RefreshCw, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
-import { CopyButton } from "@/components/dashboard/CopyButton";
 import { LocalTime } from "@/components/dashboard/LocalTime";
 import { CLIENT_REPLY_MAX_BODY } from "@/lib/client-requests/config";
 import type { ChatFileView, OwnerChatMessage } from "@/lib/client-requests/chat-types";
@@ -108,6 +107,48 @@ export function RequestsManager({
 
   const newCount = messages.filter((message) => message.from === "client" && message.status === "new").length;
 
+  const [showLink, setShowLink] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  // Open at the newest message and stay there unless the reader scrolls up. Watching the list's height covers
+  // photos and videos, which get theirs after the page has already drawn.
+  const listRef = useRef<HTMLDivElement>(null);
+  const atBottom = useRef(true);
+  const lastScrollTop = useRef(0);
+  const messageCount = messages.length;
+  useEffect(() => {
+    const list = listRef.current;
+    const box = list?.parentElement;
+    if (!list || !box) return;
+    atBottom.current = true;
+    const toBottom = () => {
+      if (atBottom.current) box.scrollTop = box.scrollHeight;
+    };
+    toBottom();
+    const observer = new ResizeObserver(toBottom);
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [messageCount]);
+
+  // The reply box grows with what is typed (or with Qwen's draft), up to about six lines.
+  useEffect(() => {
+    const box = replyRef.current;
+    if (!box) return;
+    box.style.height = "auto";
+    box.style.height = `${Math.min(box.scrollHeight, 160)}px`;
+  }, [reply]);
+
+  async function copyLink() {
+    if (!link) return;
+    try {
+      await navigator.clipboard.writeText(link.url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast.error("Couldn't copy. Press and hold the link to copy it.");
+    }
+  }
+
   function fillReply(draft: string) {
     setReply(draft);
     replyRef.current?.focus();
@@ -156,6 +197,8 @@ export function RequestsManager({
       return;
     }
 
+    // Close the sheet so a failure message is not hidden behind it.
+    setShowLink(false);
     setReplacing(true);
     setActionError(null);
     try {
@@ -200,7 +243,6 @@ export function RequestsManager({
       setMessages((current) =>
         current.map((row) => (row.id === message.id ? { ...row, status } : row))
       );
-      toast.success(status === "done" ? "Marked done" : "Reopened");
       void refresh();
     } catch {
       setActionError("Couldn't update that message. Check your connection and try again.");
@@ -251,7 +293,6 @@ export function RequestsManager({
         },
       ]);
       setReply("");
-      toast.success("Reply sent");
       void refresh();
     } catch {
       setActionError("Couldn't send that reply. Check your connection and try again.");
@@ -260,70 +301,81 @@ export function RequestsManager({
     }
   }
 
+  const title = link?.clientName ?? appName;
+  const initials = title
+    .split(/\s+/)
+    .map((word) => word[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+
+  // Full screen on purpose: this is the page the owner keeps on their phone's home screen.
   return (
-    <main className="mx-auto w-full max-w-3xl flex-1 p-6">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold">{appName} — Chat</h1>
-          <p className="mt-1 text-sm text-neutral-500">
-            One conversation with your client: messages, photos and videos.
-          </p>
-        </div>
-        <Link href={`/dashboard/apps/${appId}`} className="text-sm underline underline-offset-2">
-          Back to app
-        </Link>
-      </div>
-
-      <section className="rounded-3xl bg-white p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-12px_rgba(0,0,0,0.18)] ring-1 ring-black/5">
-        <h2 className="flex items-center gap-2 text-lg font-semibold text-neutral-950">
-          <Link2 className="h-5 w-5 text-neutral-500" /> Client link
-        </h2>
-
-        {link ? (
-          <div className="mt-4 space-y-3">
-            <p className="text-sm text-neutral-600">
-              For <span className="font-medium text-neutral-900">{link.clientName}</span>
-              {link.clientEmail ? ` (${link.clientEmail})` : ""}. Anyone with this link can open the chat.
-            </p>
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="min-w-0 flex-1 break-all rounded-xl bg-neutral-50 px-3 py-2.5 font-mono text-xs text-neutral-800 ring-1 ring-black/5">
-                {link.url}
-              </p>
-              <CopyButton value={link.url} />
-              <button
-                type="button"
-                onClick={replaceLink}
-                disabled={replacing}
-                className="inline-flex h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold text-neutral-700 transition hover:bg-neutral-100 disabled:opacity-60"
-              >
-                {replacing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-                Replace link
-              </button>
-            </div>
-            <p className="text-xs text-neutral-500">
-              You&rsquo;ll get an email when they send a message. Replacing the link starts a new conversation.
+    <main className="fixed inset-0 z-50 flex flex-col bg-neutral-950 text-neutral-100">
+      <header className="shrink-0 border-b border-white/10 bg-neutral-950/90 px-3 pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)]">
+        <div className="mx-auto flex w-full max-w-2xl items-center gap-3">
+          <Link
+            href={`/dashboard/apps/${appId}`}
+            aria-label="Back to app"
+            className="grid h-11 w-9 shrink-0 place-items-center rounded-full text-neutral-300 transition hover:bg-white/10"
+          >
+            <ChevronLeft className="h-6 w-6" />
+          </Link>
+          <span
+            aria-hidden
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-indigo-500 to-pink-500 text-sm font-bold text-white"
+          >
+            {initials}
+          </span>
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-[17px] font-semibold leading-tight tracking-tight">{title}</h1>
+            <p className="truncate text-xs text-neutral-400">
+              {!link ? "No chat link yet" : newCount > 0 ? `${newCount} new` : "Private chat"}
             </p>
           </div>
-        ) : (
-          <form onSubmit={createLink} className="mt-4 space-y-4">
-            <p className="text-sm text-neutral-600">
-              Make a private link for one client. They can send photos, videos or a note, and you can reply here.
-            </p>
-            <div className="grid gap-4 sm:grid-cols-2">
+          {link && (
+            <button
+              type="button"
+              onClick={() => setShowLink(true)}
+              aria-label="Client link"
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/5 text-neutral-200 ring-1 ring-white/10 transition hover:bg-white/10"
+            >
+              <Link2 className="h-5 w-5" />
+            </button>
+          )}
+        </div>
+      </header>
+
+      <div
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4"
+        onScroll={(event) => {
+          // Only an upward scroll lets go of the bottom: content growing underneath must not.
+          const box = event.currentTarget;
+          if (box.scrollHeight - box.scrollTop - box.clientHeight < 80) atBottom.current = true;
+          else if (box.scrollTop < lastScrollTop.current) atBottom.current = false;
+          lastScrollTop.current = box.scrollTop;
+        }}
+      >
+        <div ref={listRef} className="mx-auto flex min-h-full w-full max-w-2xl flex-col justify-end gap-4">
+          {!link ? (
+            <form onSubmit={createLink} className="my-auto space-y-4 rounded-3xl bg-white/5 p-5 ring-1 ring-white/10">
+              <p className="text-sm leading-relaxed text-neutral-300">
+                Make a private link for one client. They can send photos, videos or a note, and you can reply here.
+              </p>
               <label className="block text-sm">
-                <span className="font-medium text-neutral-800">Client name</span>
+                <span className="font-medium">Client name</span>
                 <input
                   value={clientName}
                   onChange={(event) => setClientName(event.target.value)}
                   maxLength={120}
                   required
                   placeholder="e.g. Dana at the bakery"
-                  className="mt-1.5 h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm outline-none transition focus:border-neutral-400 focus:ring-4 focus:ring-neutral-950/5"
+                  className="mt-1.5 h-12 w-full rounded-2xl bg-white/5 px-4 text-base outline-none ring-1 ring-white/10 placeholder:text-neutral-500 focus:ring-indigo-400"
                 />
               </label>
               <label className="block text-sm">
-                <span className="font-medium text-neutral-800">
-                  Client email <span className="font-normal text-neutral-400">(optional)</span>
+                <span className="font-medium">
+                  Client email <span className="font-normal text-neutral-500">(optional)</span>
                 </span>
                 <input
                   type="email"
@@ -331,118 +383,91 @@ export function RequestsManager({
                   onChange={(event) => setClientEmail(event.target.value)}
                   maxLength={254}
                   placeholder="dana@example.com"
-                  className="mt-1.5 h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm outline-none transition focus:border-neutral-400 focus:ring-4 focus:ring-neutral-950/5"
+                  className="mt-1.5 h-12 w-full rounded-2xl bg-white/5 px-4 text-base outline-none ring-1 ring-white/10 placeholder:text-neutral-500 focus:ring-indigo-400"
                 />
               </label>
-            </div>
-            {createError && (
-              <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700 ring-1 ring-red-100">
-                {createError}
-              </p>
-            )}
-            <button
-              type="submit"
-              disabled={creating}
-              className="inline-flex h-11 items-center gap-2 rounded-full bg-neutral-950 px-5 text-sm font-semibold text-white transition hover:bg-neutral-800 disabled:opacity-60"
-            >
-              {creating && <Loader2 className="h-4 w-4 animate-spin" />}
-              {creating ? "Making the link…" : "Make the link"}
-            </button>
-          </form>
-        )}
-      </section>
-
-      <section className="mt-6">
-        <div className="mb-3 flex items-baseline justify-between gap-3">
-          <h2 className="flex items-center gap-2 text-lg font-semibold text-neutral-950">
-            <MessageSquare className="h-5 w-5 text-neutral-500" /> Chat
-          </h2>
-          {newCount > 0 && (
-            <span className="rounded-full bg-sky-100 px-2.5 py-1 text-xs font-semibold text-sky-700">
-              {newCount} new
-            </span>
-          )}
-        </div>
-
-        {actionError && (
-          <p role="alert" className="mb-3 rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700 ring-1 ring-red-100">
-            {actionError}
-          </p>
-        )}
-
-        <div className="rounded-3xl bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-12px_rgba(0,0,0,0.18)] ring-1 ring-black/5">
-          {!link ? (
-            <p className="text-sm text-neutral-500">Make a link above to start the chat.</p>
+              {createError && (
+                <p role="alert" className="rounded-2xl bg-red-500/10 px-4 py-3 text-sm text-red-300">
+                  {createError}
+                </p>
+              )}
+              <button
+                type="submit"
+                disabled={creating}
+                className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-indigo-500 to-pink-500 text-sm font-semibold text-white disabled:opacity-60"
+              >
+                {creating && <Loader2 className="h-4 w-4 animate-spin" />}
+                {creating ? "Making the link…" : "Make the link"}
+              </button>
+            </form>
           ) : messages.length === 0 ? (
-            <p className="text-sm text-neutral-500">
-              No messages yet. Share the link and anything they send will appear here.
-            </p>
+            <div className="my-auto px-6 text-center">
+              <span
+                aria-hidden
+                className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-gradient-to-br from-indigo-500 to-pink-500 text-2xl font-bold text-white"
+              >
+                {initials}
+              </span>
+              <p className="mt-4 text-lg font-semibold">Say hi to {link.clientName.split(" ")[0]}</p>
+              <p className="mx-auto mt-1 max-w-xs text-sm leading-relaxed text-neutral-400">
+                Write below, or share the link with the button up top.
+              </p>
+            </div>
           ) : (
             <ol className="space-y-4">
               {messages.map((message) => {
                 if (message.from === "owner") {
                   return (
-                    <li key={`owner-${message.id}`} className="flex justify-end">
-                      <div className="max-w-[85%]">
-                        <div className="rounded-2xl rounded-br-md bg-neutral-950 px-4 py-3 text-sm text-white">
-                          <p className="whitespace-pre-wrap break-words leading-relaxed">{message.body}</p>
-                        </div>
-                        <p className="mt-1 text-right text-[11px] text-neutral-500">
-                          You · <LocalTime iso={message.at} />
-                        </p>
+                    <li key={`owner-${message.id}`} className="flex flex-col items-end">
+                      <div className="max-w-[82%] rounded-[22px] rounded-br-md bg-gradient-to-br from-indigo-500 to-fuchsia-600 px-4 py-2.5 text-white">
+                        <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{message.body}</p>
                       </div>
+                      <p className="mt-1 px-1 text-[11px] text-neutral-500">
+                        <LocalTime iso={message.at} />
+                      </p>
                     </li>
                   );
                 }
 
                 const aiDraft = message.aiDraft;
+                const isNew = (message.status ?? "new") === "new";
                 return (
-                  <li key={`client-${message.id}`} className="rounded-2xl bg-neutral-50 p-4 ring-1 ring-black/5">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p className="text-sm font-semibold text-neutral-950">{link.clientName}</p>
-                          <span
-                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${
-                              (message.status ?? "new") === "new"
-                                ? "bg-sky-100 text-sky-700"
-                                : "bg-neutral-100 text-neutral-500"
-                            }`}
-                          >
-                            {(message.status ?? "new") === "new" ? "New" : "Done"}
-                          </span>
-                        </div>
-                        <p className="mt-1 text-xs text-neutral-500">
-                          <LocalTime iso={message.at} />
-                        </p>
-                        {message.archivedAt && !message.filesRemoved && (
-                          <p className="mt-1 text-xs text-neutral-400">Copied to the Mac Studio</p>
-                        )}
-                      </div>
+                  <li key={`client-${message.id}`} className="flex flex-col items-start">
+                    <div className="max-w-[82%] rounded-[22px] rounded-bl-md bg-neutral-800 px-4 py-2.5">
+                      {message.body && (
+                        <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{message.body}</p>
+                      )}
+                      <MessageFiles files={message.files} removed={message.filesRemoved} />
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 px-1 text-[11px] text-neutral-500">
+                      <LocalTime iso={message.at} />
+                      {message.archivedAt && !message.filesRemoved && message.files.length > 0 && (
+                        <span>· On the Mac Studio</span>
+                      )}
                       <button
                         type="button"
                         onClick={() => setStatus(message)}
                         disabled={updatingId !== null}
-                        className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-4 text-xs font-semibold text-neutral-800 ring-1 ring-black/5 transition hover:bg-neutral-100 disabled:opacity-60"
+                        className={`inline-flex h-7 items-center gap-1 rounded-full px-2.5 font-semibold transition disabled:opacity-60 ${
+                          isNew ? "bg-sky-500/15 text-sky-300" : "text-neutral-500 hover:bg-white/5"
+                        }`}
                       >
-                        {updatingId === message.id && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                        {(message.status ?? "new") === "new" ? "Mark done" : "Reopen"}
+                        {updatingId === message.id ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : (
+                          <Check className="h-3 w-3" />
+                        )}
+                        {isNew ? "Mark done" : "Done · reopen"}
                       </button>
                     </div>
 
-                    <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-neutral-800">
-                      {message.body || <span className="text-neutral-400">No message.</span>}
-                    </p>
-
-                    <MessageFiles files={message.files} removed={message.filesRemoved} />
-
                     {(message.aiSummary || aiDraft) && (
-                      <div className="mt-3 rounded-xl bg-violet-50 p-3 ring-1 ring-violet-100">
-                        <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-violet-700">
-                          <Sparkles className="h-3.5 w-3.5" /> Qwen&rsquo;s note (only you see this)
+                      <div className="mt-2 w-full max-w-[92%] rounded-2xl bg-violet-500/10 p-3 ring-1 ring-violet-400/25">
+                        <p className="flex items-center gap-1.5 text-[11px] font-semibold text-violet-300">
+                          <Sparkles className="h-3.5 w-3.5" /> Qwen · only you see this
                         </p>
                         {message.aiSummary && (
-                          <p className="mt-1.5 whitespace-pre-wrap break-words text-sm leading-relaxed text-violet-950">
+                          <p className="mt-1 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-violet-100/90">
                             {message.aiSummary}
                           </p>
                         )}
@@ -450,7 +475,7 @@ export function RequestsManager({
                           <button
                             type="button"
                             onClick={() => fillReply(aiDraft)}
-                            className="mt-2 inline-flex h-8 items-center rounded-full bg-violet-700 px-3.5 text-xs font-semibold text-white transition hover:bg-violet-800"
+                            className="mt-2 inline-flex h-9 items-center rounded-full bg-violet-500 px-4 text-xs font-semibold text-white transition hover:bg-violet-400"
                           >
                             Use this reply
                           </button>
@@ -462,44 +487,91 @@ export function RequestsManager({
               })}
             </ol>
           )}
+        </div>
+      </div>
 
-          {link && (
-            <form onSubmit={sendReply} className="mt-5 border-t border-black/5 pt-4">
-              <div className="flex items-baseline justify-between gap-3">
-                <label htmlFor="reply" className="text-sm font-semibold text-neutral-950">
-                  Reply to {link.clientName}
-                </label>
-                <span className="text-xs tabular-nums text-neutral-400">
-                  {reply.length.toLocaleString("en-US")} / {CLIENT_REPLY_MAX_BODY.toLocaleString("en-US")}
-                </span>
-              </div>
+      {link && (
+        <form
+          onSubmit={sendReply}
+          className="shrink-0 border-t border-white/10 bg-neutral-950 px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3"
+        >
+          <div className="mx-auto w-full max-w-2xl">
+            {actionError && (
+              <p role="alert" className="mb-2 rounded-2xl bg-red-500/10 px-4 py-2.5 text-sm text-red-300">
+                {actionError}
+              </p>
+            )}
+            <div className="flex items-end gap-2">
               <textarea
-                id="reply"
                 ref={replyRef}
                 value={reply}
                 onChange={(event) => setReply(event.target.value)}
                 maxLength={CLIENT_REPLY_MAX_BODY}
-                rows={3}
-                placeholder="Write a reply…"
-                className="mt-2 w-full resize-y rounded-2xl border border-neutral-200 bg-white px-4 py-3 text-sm text-neutral-950 outline-none transition placeholder:text-neutral-400 focus:border-neutral-400 focus:ring-4 focus:ring-neutral-950/5"
+                rows={1}
+                aria-label={`Reply to ${link.clientName}`}
+                placeholder={`Message ${link.clientName.split(" ")[0]}…`}
+                className="min-h-12 flex-1 resize-none rounded-3xl bg-white/5 px-4 py-3 text-base leading-6 text-neutral-100 outline-none ring-1 ring-white/10 placeholder:text-neutral-500 focus:ring-indigo-400"
               />
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-                <p className="text-xs text-neutral-500">
-                  They get an email about a new reply at most once every 10 minutes.
-                </p>
-                <button
-                  type="submit"
-                  disabled={sendingReply || !reply.trim()}
-                  className="inline-flex h-11 items-center gap-2 rounded-full bg-neutral-950 px-5 text-sm font-semibold text-white transition hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {sendingReply ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                  {sendingReply ? "Sending…" : "Send reply"}
-                </button>
-              </div>
-            </form>
-          )}
+              <button
+                type="submit"
+                disabled={sendingReply || !reply.trim()}
+                aria-label="Send reply"
+                className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-gradient-to-br from-indigo-500 to-pink-500 text-white transition disabled:opacity-35"
+              >
+                {sendingReply ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowUp className="h-5 w-5" strokeWidth={2.5} />}
+              </button>
+            </div>
+          </div>
+        </form>
+      )}
+
+      {link && showLink && (
+        <div className="absolute inset-0 z-10 flex items-end justify-center bg-black/60" onClick={() => setShowLink(false)}>
+          <section
+            role="dialog"
+            aria-label="Client link"
+            onClick={(event) => event.stopPropagation()}
+            className="w-full max-w-2xl rounded-t-[28px] bg-neutral-900 p-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] ring-1 ring-white/10"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-semibold">{link.clientName}&rsquo;s link</h2>
+              <button
+                type="button"
+                onClick={() => setShowLink(false)}
+                aria-label="Close"
+                className="grid h-10 w-10 place-items-center rounded-full bg-white/5 hover:bg-white/10"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            {link.clientEmail && <p className="truncate text-sm text-neutral-400">{link.clientEmail}</p>}
+            <p className="mt-3 truncate rounded-2xl bg-white/5 px-4 py-3 font-mono text-xs text-neutral-300 ring-1 ring-white/10">
+              {link.url}
+            </p>
+            <button
+              type="button"
+              onClick={copyLink}
+              className="mt-3 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-white text-sm font-semibold text-neutral-950"
+            >
+              {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+              {copied ? "Copied" : "Copy link"}
+            </button>
+            <button
+              type="button"
+              onClick={replaceLink}
+              disabled={replacing}
+              className="mt-2 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full text-sm font-semibold text-red-300 hover:bg-white/5 disabled:opacity-60"
+            >
+              {replacing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+              Replace link
+            </button>
+            <p className="mt-2 text-center text-xs leading-relaxed text-neutral-500">
+              Anyone with this link can open the chat. They get an email about your replies at most once every 10
+              minutes.
+            </p>
+          </section>
         </div>
-      </section>
+      )}
     </main>
   );
 }
@@ -509,16 +581,10 @@ function MessageFiles({ files, removed }: { files: ChatFileView[]; removed: bool
 
   if (removed) {
     return (
-      <ul className="mt-4 space-y-2">
+      <ul className="mt-2 space-y-1.5">
         {files.map((file, index) => (
-          <li
-            key={`${file.name}-${index}`}
-            className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 ring-1 ring-black/5"
-          >
-            <span className="min-w-0 truncate text-xs font-medium text-neutral-700">
-              {file.name} <span className="font-normal text-neutral-400">· {formatSize(file.size)}</span>
-            </span>
-            <span className="shrink-0 text-xs text-neutral-500">Saved on the Mac Studio</span>
+          <li key={`${file.name}-${index}`} className="rounded-xl bg-white/5 px-3 py-2 text-xs text-neutral-300">
+            {file.name} <span className="text-neutral-500">· Saved on the Mac Studio</span>
           </li>
         ))}
       </ul>
@@ -526,29 +592,24 @@ function MessageFiles({ files, removed }: { files: ChatFileView[]; removed: bool
   }
 
   return (
-    <div className="mt-4 grid gap-3 sm:grid-cols-2">
+    <div className="mt-2 space-y-2">
       {files.map((file, index) => (
-        <div key={`${file.name}-${index}`} className="overflow-hidden rounded-xl bg-white ring-1 ring-black/5">
+        <div key={`${file.name}-${index}`} className="w-60 max-w-full overflow-hidden rounded-2xl bg-black/30">
           {!file.url ? (
-            <p className="p-4 text-xs text-neutral-500">This file is no longer available.</p>
+            <p className="p-4 text-xs text-neutral-400">This file is no longer available.</p>
           ) : file.type.startsWith("image/") ? (
             // eslint-disable-next-line @next/next/no-img-element -- short-lived signed storage URL
-            <img src={file.url} alt={file.name} className="max-h-64 w-full object-cover" />
+            <img src={file.url} alt={file.name} className="max-h-72 w-full object-cover" />
           ) : file.type.startsWith("video/") ? (
-            <video src={file.url} controls playsInline preload="metadata" className="max-h-64 w-full bg-black" />
+            <video src={file.url} controls playsInline preload="metadata" className="max-h-72 w-full bg-black" />
           ) : null}
-          <div className="flex items-center justify-between gap-3 px-3 py-2">
-            <span className="min-w-0 truncate text-xs font-medium text-neutral-700">
-              {file.name} <span className="font-normal text-neutral-400">· {formatSize(file.size)}</span>
+          <div className="flex items-center justify-between gap-3 px-3 py-2 text-xs">
+            <span className="min-w-0 truncate text-neutral-400">
+              {file.name} · {formatSize(file.size)}
             </span>
             {file.url && (
-              <a
-                href={file.url}
-                target="_blank"
-                rel="noreferrer"
-                className="shrink-0 text-xs font-semibold text-neutral-900 underline underline-offset-2"
-              >
-                Download
+              <a href={file.url} target="_blank" rel="noreferrer" className="shrink-0 font-semibold text-neutral-100">
+                Save
               </a>
             )}
           </div>
