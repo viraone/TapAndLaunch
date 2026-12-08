@@ -11,9 +11,12 @@ const state = vi.hoisted(() => ({
   > | null,
   app: { name: "Bakery" } as Record<string, unknown> | null,
   inserted: [] as Record<string, unknown>[],
-  reply: { id: "reply-1", body: "Thanks!", created_at: "2026-12-07T12:00:00.000Z" },
+  reply: { id: "reply-1", body: "Thanks!", created_at: "2026-12-07T12:00:00.000Z" } as Record<string, unknown>,
   earlierCount: 0,
   notified: [] as Record<string, unknown>[],
+  uploadPaths: [] as string[],
+  uploadError: false,
+  deleted: 0,
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
@@ -36,14 +39,17 @@ vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     from: (table: string) => {
       const builder: Record<string, unknown> = {};
-      for (const method of ["select", "eq", "is", "in", "gte", "neq", "order", "limit", "delete"]) {
+      for (const method of ["select", "eq", "is", "in", "gte", "neq", "order", "limit", "update"]) {
         builder[method] = () => builder;
       }
       builder.insert = (row: Record<string, unknown>) => {
         state.inserted.push(row);
         return builder;
       };
-      builder.update = () => builder;
+      builder.delete = () => {
+        state.deleted += 1;
+        return builder;
+      };
       builder.maybeSingle = async () => {
         if (table === "client_request_links") return { data: state.link, error: null };
         if (table === "apps") return { data: state.app, error: null };
@@ -55,6 +61,15 @@ vi.mock("@/lib/supabase/admin", () => ({
         Promise.resolve({ data: null, count: state.earlierCount, error: null }).then(resolve);
       return builder;
     },
+    storage: {
+      from: () => ({
+        createSignedUploadUrl: async (path: string) => {
+          state.uploadPaths.push(path);
+          if (state.uploadError) return { data: null, error: { message: "nope" } };
+          return { data: { token: `token-${path}`, signedUrl: `https://upload.example/${path}` }, error: null };
+        },
+      }),
+    },
   }),
 }));
 
@@ -62,6 +77,10 @@ import { POST } from "./route";
 
 const APP_ID = "app-1";
 const originalApps = process.env.CLIENT_REQUEST_APP_IDS;
+
+function file(overrides: Partial<{ name: string; type: string; size: number }> = {}) {
+  return { name: "photo.jpg", type: "image/jpeg", size: 1024, ...overrides };
+}
 
 function post(body: unknown, appId = APP_ID) {
   return POST(
@@ -84,6 +103,9 @@ beforeEach(() => {
   state.reply = { id: "reply-1", body: "Thanks!", created_at: "2026-12-07T12:00:00.000Z" };
   state.earlierCount = 0;
   state.notified = [];
+  state.uploadPaths = [];
+  state.uploadError = false;
+  state.deleted = 0;
 });
 
 afterEach(() => {
@@ -117,26 +139,108 @@ describe("POST /api/apps/[appId]/client-requests/replies", () => {
     expect(state.inserted).toHaveLength(0);
   });
 
-  it("400s an empty reply", async () => {
+  it("400s an empty reply with no files", async () => {
     const response = await post({ body: "   " });
 
     expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toEqual({ error: "Write a reply or attach at least one file." });
     expect(state.inserted).toHaveLength(0);
   });
 
-  it("writes the reply to the live link and emails the client once", async () => {
+  it("400s a file type the bucket cannot take", async () => {
+    const response = await post({ body: "", files: [file({ name: "notes.pdf", type: "application/pdf" })] });
+
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toEqual({
+      error: "Each file needs to be a JPEG, PNG, WebP, GIF, HEIC or an MP4, QuickTime or WebM video.",
+    });
+    expect(state.inserted).toHaveLength(0);
+  });
+
+  it("writes a text-only reply as sent and emails the client once", async () => {
     const response = await post({ body: "  Thanks!  " });
-    const body = (await response.json()) as { reply: { id: string; body: string } };
+    const body = (await response.json()) as { reply: { id: string; body: string; files: unknown[] } };
 
     expect(response.status).toBe(200);
-    expect(body.reply).toMatchObject({ id: "reply-1", body: "Thanks!" });
-    expect(state.inserted).toEqual([{ app_id: APP_ID, link_id: "link-1", body: "Thanks!" }]);
+    expect(body.reply).toMatchObject({ id: "reply-1", body: "Thanks!", files: [] });
+    expect(state.inserted).toHaveLength(1);
+    expect(state.inserted[0]).toMatchObject({
+      app_id: APP_ID,
+      link_id: "link-1",
+      body: "Thanks!",
+      files: [],
+      status: "sent",
+    });
+    expect(state.uploadPaths).toEqual([]);
     expect(state.notified).toHaveLength(1);
     expect(state.notified[0]).toMatchObject({
       appName: "Bakery",
       to: "client@example.com",
     });
     expect(String(state.notified[0].chatUrl)).toMatch(new RegExp(`/request/${"t".repeat(43)}$`));
+  });
+
+  it("writes a reply with files as uploading, returns signed uploads and sends no email yet", async () => {
+    const response = await post({ body: "", files: [file()] });
+    const body = (await response.json()) as {
+      replyId: string;
+      uploads: { path: string; token: string; signedUrl: string; name: string; type: string }[];
+    };
+
+    expect(response.status).toBe(200);
+    expect(body.replyId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+    expect(state.inserted).toHaveLength(1);
+    expect(state.inserted[0]).toMatchObject({
+      id: body.replyId,
+      app_id: APP_ID,
+      link_id: "link-1",
+      body: "",
+      status: "uploading",
+    });
+    expect(state.inserted[0].files).toEqual([
+      {
+        path: `${APP_ID}/${body.replyId}/0-photo.jpg`,
+        name: "photo.jpg",
+        type: "image/jpeg",
+        size: 1024,
+      },
+    ]);
+    expect(body.uploads).toEqual([
+      {
+        path: `${APP_ID}/${body.replyId}/0-photo.jpg`,
+        token: `token-${APP_ID}/${body.replyId}/0-photo.jpg`,
+        signedUrl: `https://upload.example/${APP_ID}/${body.replyId}/0-photo.jpg`,
+        name: "photo.jpg",
+        type: "image/jpeg",
+      },
+    ]);
+    expect(state.uploadPaths).toEqual([`${APP_ID}/${body.replyId}/0-photo.jpg`]);
+    expect(state.notified).toHaveLength(0);
+  });
+
+  it("keeps the files' resolved type in the stored metadata", async () => {
+    const response = await post({ files: [file({ name: "IMG_0042.HEIC", type: "" })] });
+    const body = (await response.json()) as { replyId: string; uploads: { path: string }[] };
+
+    expect(response.status).toBe(200);
+    expect(state.inserted[0].files).toEqual([
+      {
+        path: `${APP_ID}/${body.replyId}/0-IMG_0042.heic`,
+        name: "IMG_0042.HEIC",
+        type: "image/heic",
+        size: 1024,
+      },
+    ]);
+  });
+
+  it("deletes the half-made reply when a signed upload cannot be made", async () => {
+    state.uploadError = true;
+
+    const response = await post({ body: "Hi", files: [file()] });
+
+    expect(response.status).toBe(500);
+    expect(state.deleted).toBe(1);
+    expect(state.notified).toHaveLength(0);
   });
 
   it("skips the email when this link already had a reply in the last ten minutes", async () => {

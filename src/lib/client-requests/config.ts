@@ -45,6 +45,9 @@ export const CLIENT_REQUEST_ALLOWED_TYPES = [
 
 export type ClientRequestAllowedType = (typeof CLIENT_REQUEST_ALLOWED_TYPES)[number];
 
+/** The same list as an `<input type="file" accept>` value, so the two composers cannot drift apart. */
+export const CLIENT_REQUEST_ACCEPT = CLIENT_REQUEST_ALLOWED_TYPES.join(",");
+
 /** The dashboard inbox for one app. */
 export function clientRequestsInboxPath(appId: string): string {
   return `/dashboard/apps/${appId}/requests`;

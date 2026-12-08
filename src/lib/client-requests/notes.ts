@@ -44,7 +44,7 @@ function filesOf(value: unknown): NoteFileView[] {
   return parseClientRequestFiles(value).map((file) => ({ name: file.name, type: file.type }));
 }
 
-async function loadEarlierContext(
+export async function loadEarlierContext(
   admin: SupabaseClient<Database>,
   linkId: string,
   before: string
@@ -60,8 +60,10 @@ async function loadEarlierContext(
       .limit(NOTES_CONTEXT_LIMIT),
     admin
       .from("client_replies")
-      .select("id, body, created_at")
+      .select("id, body, files, created_at")
       .eq("link_id", linkId)
+      // A reply still uploading is not part of the conversation Qwen should see.
+      .eq("status", "sent")
       .lt("created_at", before)
       .order("created_at", { ascending: false })
       .limit(NOTES_CONTEXT_LIMIT),
@@ -86,7 +88,7 @@ async function loadEarlierContext(
     ...(replyResult.data ?? []).map((row) => ({
       from: "owner" as const,
       body: row.body,
-      files: [],
+      files: filesOf(row.files),
       at: row.created_at,
       sortKey: row.created_at,
     })),

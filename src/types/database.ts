@@ -107,6 +107,9 @@ export interface ClientRequestFile {
 /** Where one client request stands (migration 0063). */
 export type ClientRequestStatus = "uploading" | "new" | "done";
 
+/** Where one owner reply stands (migration 0066). Only `sent` rows are ever shown to either side. */
+export type ClientReplyStatus = "uploading" | "sent";
+
 export type CustomDomainStatus = "pending" | "verified" | "error";
 /** A domain bought through the Domain tab: see migration 0045 and `lib/domains/purchase.ts`. */
 export type DomainOrderStatus = "pending" | "paid" | "registered" | "failed" | "cancelled";
@@ -1799,12 +1802,16 @@ export interface Database {
           app_id: string;
           link_id: string;
           body: string;
+          /** Owner attachments, same shape as `client_requests.files` (migration 0066). */
+          files: ClientRequestFile[];
+          status: ClientReplyStatus;
           created_at: string;
+          /** When the cleanup removed the owner's files 30 days after sending (migration 0066). */
+          files_removed_at: string | null;
         };
         Insert: Partial<Database["public"]["Tables"]["client_replies"]["Row"]> & {
           app_id: string;
           link_id: string;
-          body: string;
         };
         Update: Partial<Database["public"]["Tables"]["client_replies"]["Row"]>;
         Relationships: [];

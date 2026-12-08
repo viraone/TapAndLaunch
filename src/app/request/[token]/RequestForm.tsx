@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { Loader2, Paperclip, Send, X } from "lucide-react";
 import {
+  CLIENT_REQUEST_ACCEPT,
   CLIENT_REQUEST_BUCKET,
   CLIENT_CHAT_OWNER_NAME,
   CLIENT_REQUEST_MAX_FILES,
@@ -26,8 +27,6 @@ interface CreatedRequest {
   uploads?: UploadSlot[];
   error?: string;
 }
-
-const ACCEPT = "image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,video/mp4,video/quicktime,video/webm";
 
 const POLL_MS = 15_000;
 
@@ -349,7 +348,7 @@ export function ClientChat({ token, appName }: { token: string; appName: string 
               id="chat-files"
               type="file"
               multiple
-              accept={ACCEPT}
+              accept={CLIENT_REQUEST_ACCEPT}
               onChange={pickFiles}
               className="sr-only"
               disabled={sending}
@@ -393,7 +392,7 @@ function ChatMessage({ message }: { message: ClientChatMessage }) {
           }`}
         >
           {message.body && <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{message.body}</p>}
-          <ChatFiles files={message.files} removed={message.filesRemoved} />
+          <ChatFiles files={message.files} removed={message.filesRemoved} from={message.from} />
         </div>
         <p className="mt-1 px-1 text-[11px] text-neutral-500">
           {mine ? "You" : CLIENT_CHAT_OWNER_NAME} · {formatWhen(message.at)}
@@ -403,8 +402,11 @@ function ChatMessage({ message }: { message: ClientChatMessage }) {
   );
 }
 
-function ChatFiles({ files, removed }: { files: ChatFileView[]; removed: boolean }) {
+function ChatFiles({ files, removed, from }: { files: ChatFileView[]; removed: boolean; from: "client" | "owner" }) {
   if (files.length === 0) return null;
+
+  // The client's own messages are the dark bubble; the owner's replies are the white one.
+  const onDark = from === "client";
 
   if (removed) {
     return (
@@ -412,9 +414,11 @@ function ChatFiles({ files, removed }: { files: ChatFileView[]; removed: boolean
         {files.map((file, index) => (
           <li
             key={`${file.name}-${index}`}
-            className="rounded-lg bg-white/10 px-2.5 py-1.5 text-xs text-neutral-300"
+            className={`rounded-lg px-2.5 py-1.5 text-xs ${
+              onDark ? "bg-white/10 text-neutral-300" : "bg-neutral-100 text-neutral-600"
+            }`}
           >
-            {file.name} · File saved
+            {file.name} · {onDark ? "File saved" : "File no longer available"}
           </li>
         ))}
       </ul>
@@ -424,17 +428,32 @@ function ChatFiles({ files, removed }: { files: ChatFileView[]; removed: boolean
   return (
     <div className="mt-2 space-y-2">
       {files.map((file, index) => (
-        <div key={`${file.name}-${index}`} className="overflow-hidden rounded-xl bg-white/10">
+        <div
+          key={`${file.name}-${index}`}
+          className={`overflow-hidden rounded-xl ${onDark ? "bg-white/10" : "bg-neutral-100"}`}
+        >
           {file.url && file.type.startsWith("image/") ? (
             // eslint-disable-next-line @next/next/no-img-element -- short-lived signed storage URL
             <img src={file.url} alt={file.name} className="max-h-64 w-full object-cover" />
           ) : file.url && file.type.startsWith("video/") ? (
             <video src={file.url} controls playsInline preload="metadata" className="max-h-64 w-full bg-black" />
           ) : null}
-          <p className="px-3 py-1.5 text-xs text-neutral-300">
-            {file.name}
-            {!file.url && <span className="text-neutral-400"> · not available right now</span>}
-          </p>
+          <div className="flex items-center justify-between gap-3 px-3 py-1.5 text-xs">
+            <span className={`min-w-0 truncate ${onDark ? "text-neutral-300" : "text-neutral-600"}`}>
+              {file.name}
+              {!file.url && <span className={onDark ? "text-neutral-400" : "text-neutral-500"}> · not available right now</span>}
+            </span>
+            {!onDark && file.url && (
+              <a
+                href={file.url}
+                target="_blank"
+                rel="noreferrer"
+                className="shrink-0 font-semibold text-neutral-950"
+              >
+                Save
+              </a>
+            )}
+          </div>
         </div>
       ))}
     </div>

@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { CLIENT_REQUEST_MAX_FILE_BYTES, CLIENT_REQUEST_MAX_FILES, CLIENT_REQUEST_MAX_MESSAGE } from "./config";
-import { resolveClientRequestType, validateClientRequest } from "./validation";
+import {
+  CLIENT_REPLY_MAX_BODY,
+  CLIENT_REQUEST_MAX_FILE_BYTES,
+  CLIENT_REQUEST_MAX_FILES,
+  CLIENT_REQUEST_MAX_MESSAGE,
+} from "./config";
+import { resolveClientRequestType, validateClientRequest, validateOwnerReply } from "./validation";
 
 function file(overrides: Partial<{ name: string; type: string; size: number }> = {}) {
   return { name: "photo.jpg", type: "image/jpeg", size: 1024, ...overrides };
@@ -93,6 +98,66 @@ describe("validateClientRequest", () => {
     expect(validateClientRequest({ files: [null] }).ok).toBe(false);
     expect(validateClientRequest({ files: [file({ name: "" })] }).ok).toBe(false);
     expect(validateClientRequest({ files: [file({ name: "a\u0000b.jpg" })] }).ok).toBe(false);
+  });
+});
+
+describe("validateOwnerReply", () => {
+  it("accepts a text-only reply and trims it", () => {
+    expect(validateOwnerReply({ body: "  Thanks!  " })).toEqual({ ok: true, body: "Thanks!", files: [] });
+  });
+
+  it("accepts an attachment-only reply with an empty body", () => {
+    expect(validateOwnerReply({ body: "", files: [file()] })).toEqual({
+      ok: true,
+      body: "",
+      files: [file()],
+    });
+    expect(validateOwnerReply({ files: [file()] }).ok).toBe(true);
+  });
+
+  it("requires a reply or at least one file", () => {
+    expect(validateOwnerReply({ body: "   ", files: [] })).toEqual({
+      ok: false,
+      error: "Write a reply or attach at least one file.",
+    });
+  });
+
+  it("allows exactly the reply limit and rejects one character more", () => {
+    const atLimit = "a".repeat(CLIENT_REPLY_MAX_BODY);
+    expect(validateOwnerReply({ body: atLimit }).ok).toBe(true);
+
+    expect(validateOwnerReply({ body: `${atLimit}b` })).toEqual({
+      ok: false,
+      error: `Keep the reply under ${CLIENT_REPLY_MAX_BODY.toLocaleString("en-US")} characters.`,
+    });
+  });
+
+  it("uses the same file rules as the client form", () => {
+    expect(validateOwnerReply({ files: [file({ name: "notes.pdf", type: "application/pdf" })] })).toEqual({
+      ok: false,
+      error: "Each file needs to be a JPEG, PNG, WebP, GIF, HEIC or an MP4, QuickTime or WebM video.",
+    });
+    expect(validateOwnerReply({ files: [file({ size: CLIENT_REQUEST_MAX_FILE_BYTES + 1 })] })).toEqual({
+      ok: false,
+      error: "Each file needs to be 50 MB or smaller.",
+    });
+    expect(
+      validateOwnerReply({
+        files: Array.from({ length: CLIENT_REQUEST_MAX_FILES + 1 }, (_, index) => file({ name: `photo-${index}.jpg` })),
+      })
+    ).toEqual({ ok: false, error: `Send up to ${CLIENT_REQUEST_MAX_FILES} files at a time.` });
+
+    const heic = validateOwnerReply({ files: [file({ name: "IMG_0042.HEIC", type: "" })] });
+    expect(heic.ok).toBe(true);
+    if (heic.ok) expect(heic.files[0].type).toBe("image/heic");
+  });
+
+  it("rejects malformed input", () => {
+    expect(validateOwnerReply(null).ok).toBe(false);
+    expect(validateOwnerReply("hello").ok).toBe(false);
+    expect(validateOwnerReply({ body: 42 }).ok).toBe(false);
+    expect(validateOwnerReply({ body: "a\u0000b" }).ok).toBe(false);
+    expect(validateOwnerReply({ files: "photo.jpg" }).ok).toBe(false);
   });
 });
 

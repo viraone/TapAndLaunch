@@ -18,7 +18,8 @@ const CLIENT_REQUEST_COLUMNS = "id, message, files, status, created_at, submitte
 /** The owner's side also gets the status and the private Qwen note. */
 const OWNER_REQUEST_COLUMNS = `${CLIENT_REQUEST_COLUMNS}, archived_at, ai_summary, ai_draft`;
 
-const REPLY_COLUMNS = "id, body, created_at";
+/** Owner files are read here too, but only on `sent` rows: an `uploading` reply is never shown to either side. */
+const REPLY_COLUMNS = "id, body, files, status, created_at, files_removed_at";
 
 interface RequestRow {
   id: string;
@@ -36,7 +37,9 @@ interface RequestRow {
 interface ReplyRow {
   id: string;
   body: string;
+  files: ClientRequestFile[];
   created_at: string;
+  files_removed_at: string | null;
 }
 
 interface BuiltMessage {
@@ -81,6 +84,7 @@ async function loadThread(
       .from("client_replies")
       .select(REPLY_COLUMNS)
       .eq("link_id", linkId)
+      .eq("status", "sent")
       .order("created_at", { ascending: false })
       .limit(CHAT_THREAD_LIMIT),
   ]);
@@ -114,8 +118,8 @@ async function loadThread(
       from: "owner" as const,
       at: row.created_at,
       body: row.body,
-      files: [] as ClientRequestFile[],
-      filesRemoved: false,
+      files: parseClientRequestFiles(row.files),
+      filesRemoved: Boolean(row.files_removed_at),
     })),
   ];
 
@@ -216,6 +220,7 @@ export async function hasRecentReplyEmail(
     .from("client_replies")
     .select("id", { count: "exact", head: true })
     .eq("link_id", linkId)
+    .eq("status", "sent")
     .gte("created_at", since)
     .neq("id", replyId);
   if (error) {

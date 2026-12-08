@@ -1,22 +1,15 @@
-import { z } from "zod";
+import { randomUUID } from "node:crypto";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isAppEditor } from "@/lib/org";
-import { hasRecentReplyEmail, loadOwnerThread } from "@/lib/client-requests/chat";
-import { CLIENT_REPLY_MAX_BODY, isClientRequestsApp } from "@/lib/client-requests/config";
-import { notifyClientReply } from "@/lib/client-requests/notify";
+import { loadOwnerThread } from "@/lib/client-requests/chat";
+import { CLIENT_REQUEST_BUCKET, isClientRequestsApp } from "@/lib/client-requests/config";
+import { buildStoragePath } from "@/lib/client-requests/paths";
+import { emailClientReplyOnce } from "@/lib/client-requests/reply";
+import { validateOwnerReply } from "@/lib/client-requests/validation";
 import { siteOrigin } from "@/lib/site";
 
 type Params = Promise<{ appId: string }>;
-
-const Schema = z.object({
-  body: z
-    .string()
-    .trim()
-    .min(1)
-    .max(CLIENT_REPLY_MAX_BODY)
-    .refine((value) => !value.includes("\u0000"), "That reply didn't look right."),
-});
 
 export const dynamic = "force-dynamic";
 
@@ -73,8 +66,10 @@ export async function GET(_request: Request, context: { params: Params }) {
  * Sends one owner reply into the app's current conversation. Editor-only, like the link itself, and it always writes
  * to the live link: after a replacement there is exactly one conversation, and it is the new one.
  *
- * The client gets an email only when the link has a `client_email` and no reply of this link was already announced in
- * the last ten minutes. A failed email never fails the reply.
+ * A text-only reply is saved as `sent` and returned in this one call. A reply with files is saved as `uploading` with
+ * server-chosen paths, and the response carries one signed upload URL per file; the browser uploads straight to
+ * Supabase, then calls the submit route, which verifies the objects, flips the row to `sent` and only then emails the
+ * client. The client is emailed at most once per ten-minute window; a failed email never fails the reply.
  */
 export async function POST(request: Request, context: { params: Params }) {
   const { appId } = await context.params;
@@ -87,13 +82,8 @@ export async function POST(request: Request, context: { params: Params }) {
   if (!user) return Response.json({ error: "Sign in first" }, { status: 401 });
   if (!(await isAppEditor(supabase, appId))) return Response.json({ error: "You can't edit this app" }, { status: 403 });
 
-  const parsed = Schema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) {
-    return Response.json(
-      { error: `Write a reply under ${CLIENT_REPLY_MAX_BODY.toLocaleString("en-US")} characters.` },
-      { status: 400 }
-    );
-  }
+  const parsed = validateOwnerReply(await request.json().catch(() => null));
+  if (!parsed.ok) return Response.json({ error: parsed.error }, { status: 400 });
 
   const admin = createAdminClient();
   const { data: link, error: linkError } = await admin
@@ -108,9 +98,18 @@ export async function POST(request: Request, context: { params: Params }) {
   }
   if (!link) return Response.json({ error: "This app has no live chat link." }, { status: 404 });
 
+  const replyId = randomUUID();
+  const files = parsed.files.map((file, index) => ({
+    path: buildStoragePath(appId, replyId, index, file.name),
+    name: file.name,
+    type: file.type,
+    size: file.size,
+  }));
+  const status = files.length > 0 ? "uploading" : "sent";
+
   const { data: reply, error: insertError } = await admin
     .from("client_replies")
-    .insert({ app_id: appId, link_id: link.id, body: parsed.data.body })
+    .insert({ id: replyId, app_id: appId, link_id: link.id, body: parsed.body, files, status })
     .select("id, body, created_at")
     .single();
   if (insertError || !reply) {
@@ -118,24 +117,24 @@ export async function POST(request: Request, context: { params: Params }) {
     return Response.json({ error: "Couldn't send that reply. Try again." }, { status: 500 });
   }
 
-  if (link.client_email) {
-    try {
-      const recentlyEmailed = await hasRecentReplyEmail(link.id, reply.id, admin);
-      if (!recentlyEmailed) {
-        const { data: app } = await admin.from("apps").select("name").eq("id", appId).maybeSingle();
-        await notifyClientReply({
-          appName: app?.name ?? "own",
-          to: link.client_email,
-          chatUrl: `${siteOrigin()}/request/${link.token}`,
-        });
-      }
-    } catch (error) {
-      // The reply is saved and visible in the dashboard; an email problem must not undo that.
-      console.error("client reply email failed:", error instanceof Error ? error.message : error);
-    }
+  if (files.length === 0) {
+    await emailClientReplyOnce(admin, appId, link, reply.id);
+    return Response.json({
+      reply: { id: reply.id, body: reply.body, createdAt: reply.created_at, files: [] },
+    });
   }
 
-  return Response.json({
-    reply: { id: reply.id, body: reply.body, createdAt: reply.created_at },
-  });
+  const uploads: { path: string; token: string; signedUrl: string; name: string; type: string }[] = [];
+  for (const file of files) {
+    const { data, error } = await admin.storage.from(CLIENT_REQUEST_BUCKET).createSignedUploadUrl(file.path);
+    if (error || !data) {
+      // No upload can finish, so the half-made row is removed instead of waiting for the abandoned cleanup.
+      await admin.from("client_replies").delete().eq("id", replyId).eq("status", "uploading");
+      console.error("client reply signed upload failed:", error?.message ?? "no data");
+      return Response.json({ error: "Couldn't start the upload. Try again." }, { status: 500 });
+    }
+    uploads.push({ path: file.path, token: data.token, signedUrl: data.signedUrl, name: file.name, type: file.type });
+  }
+
+  return Response.json({ replyId, uploads });
 }

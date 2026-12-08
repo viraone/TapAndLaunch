@@ -1,4 +1,5 @@
 import {
+  CLIENT_REPLY_MAX_BODY,
   CLIENT_REQUEST_MAX_FILES,
   CLIENT_REQUEST_MAX_FILE_BYTES,
   CLIENT_REQUEST_MAX_MESSAGE,
@@ -62,25 +63,15 @@ export function resolveClientRequestType(name: string, type: string): ClientRequ
   return TYPE_BY_EXTENSION[base.slice(dot + 1).trim().toLowerCase()] ?? null;
 }
 
+type FileValidation =
+  | { ok: true; files: RequestFileInput[] }
+  | { ok: false; error: string };
+
 /**
- * Checks one public submission. The browser is never trusted: this runs again on the server before a row is made,
- * and the file objects are checked again when the request is submitted.
+ * The file part of a submission, shared by the client's form and the owner's reply box. Only the metadata is checked
+ * here; the stored objects are checked again by each submit route.
  */
-export function validateClientRequest(input: unknown): RequestValidation {
-  if (!input || typeof input !== "object" || Array.isArray(input)) {
-    return { ok: false, error: "That didn't look right. Please try again." };
-  }
-
-  const { message: rawMessage, files: rawFiles } = input as { message?: unknown; files?: unknown };
-  if (rawMessage !== undefined && rawMessage !== null && typeof rawMessage !== "string") {
-    return { ok: false, error: "That message didn't look right. Please try again." };
-  }
-  const message = (typeof rawMessage === "string" ? rawMessage : "").trim();
-  if (message.includes("\u0000")) return { ok: false, error: "That message didn't look right. Please try again." };
-  if (message.length > CLIENT_REQUEST_MAX_MESSAGE) {
-    return { ok: false, error: `Keep the message under ${CLIENT_REQUEST_MAX_MESSAGE.toLocaleString("en-US")} characters.` };
-  }
-
+function validateFiles(rawFiles: unknown): FileValidation {
   if (rawFiles !== undefined && rawFiles !== null && !Array.isArray(rawFiles)) {
     return { ok: false, error: "Those files didn't look right. Please try again." };
   }
@@ -114,9 +105,65 @@ export function validateClientRequest(input: unknown): RequestValidation {
     files.push({ name: name.trim(), type: resolvedType, size });
   }
 
-  if (message === "" && files.length === 0) {
+  return { ok: true, files };
+}
+
+/**
+ * Checks one public submission. The browser is never trusted: this runs again on the server before a row is made,
+ * and the file objects are checked again when the request is submitted.
+ */
+export function validateClientRequest(input: unknown): RequestValidation {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    return { ok: false, error: "That didn't look right. Please try again." };
+  }
+
+  const { message: rawMessage, files: rawFiles } = input as { message?: unknown; files?: unknown };
+  if (rawMessage !== undefined && rawMessage !== null && typeof rawMessage !== "string") {
+    return { ok: false, error: "That message didn't look right. Please try again." };
+  }
+  const message = (typeof rawMessage === "string" ? rawMessage : "").trim();
+  if (message.includes("\u0000")) return { ok: false, error: "That message didn't look right. Please try again." };
+  if (message.length > CLIENT_REQUEST_MAX_MESSAGE) {
+    return { ok: false, error: `Keep the message under ${CLIENT_REQUEST_MAX_MESSAGE.toLocaleString("en-US")} characters.` };
+  }
+
+  const checked = validateFiles(rawFiles);
+  if (!checked.ok) return checked;
+  if (message === "" && checked.files.length === 0) {
     return { ok: false, error: "Add a message or at least one file." };
   }
 
-  return { ok: true, message, files };
+  return { ok: true, message, files: checked.files };
+}
+
+export type OwnerReplyValidation =
+  | { ok: true; body: string; files: RequestFileInput[] }
+  | { ok: false; error: string };
+
+/**
+ * Checks one owner reply, with the same file rules as the client's form. An attachment-only reply is allowed; the
+ * body may be empty exactly when at least one file is attached.
+ */
+export function validateOwnerReply(input: unknown): OwnerReplyValidation {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    return { ok: false, error: "That didn't look right. Please try again." };
+  }
+
+  const { body: rawBody, files: rawFiles } = input as { body?: unknown; files?: unknown };
+  if (rawBody !== undefined && rawBody !== null && typeof rawBody !== "string") {
+    return { ok: false, error: "That reply didn't look right. Please try again." };
+  }
+  const body = (typeof rawBody === "string" ? rawBody : "").trim();
+  if (body.includes("\u0000")) return { ok: false, error: "That reply didn't look right. Please try again." };
+  if (body.length > CLIENT_REPLY_MAX_BODY) {
+    return { ok: false, error: `Keep the reply under ${CLIENT_REPLY_MAX_BODY.toLocaleString("en-US")} characters.` };
+  }
+
+  const checked = validateFiles(rawFiles);
+  if (!checked.ok) return checked;
+  if (body === "" && checked.files.length === 0) {
+    return { ok: false, error: "Write a reply or attach at least one file." };
+  }
+
+  return { ok: true, body, files: checked.files };
 }

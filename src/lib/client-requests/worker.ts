@@ -2,7 +2,7 @@ import "server-only";
 import { timingSafeEqual } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
-import type { ClientRequestFile, ClientRequestStatus, Database } from "@/types/database";
+import type { ClientReplyStatus, ClientRequestFile, ClientRequestStatus, Database } from "@/types/database";
 import { CLIENT_REQUEST_BUCKET, clientRequestAppIds, isClientRequestsApp } from "./config";
 import { parseClientRequestFiles } from "./paths";
 
@@ -24,6 +24,12 @@ export const ARCHIVE_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** A row the browser never submitted is abandoned after this long. */
 export const ABANDONED_UPLOAD_MS = 24 * 60 * 60 * 1000;
+
+/** Owner files stay in Supabase for this long after the reply was sent; they are never archived to the Studio. */
+export const OWNER_FILE_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** An owner reply the browser never submitted is abandoned after this long. */
+export const ABANDONED_REPLY_MS = 24 * 60 * 60 * 1000;
 
 /** The worker key from the environment, or null when it is unset or too short to trust. */
 export function configuredWorkerKey(value: string | undefined = process.env.CLIENT_REQUEST_WORKER_KEY): string | null {
@@ -201,6 +207,12 @@ export interface CleanupCounts {
   abandonedChecked: number;
   abandonedDeleted: number;
   abandonedFailed: number;
+  ownerFilesChecked: number;
+  ownerFilesCleaned: number;
+  ownerFilesFailed: number;
+  abandonedRepliesChecked: number;
+  abandonedRepliesDeleted: number;
+  abandonedRepliesFailed: number;
 }
 
 /**
@@ -224,6 +236,27 @@ export function isAbandonedUpload(row: { status: ClientRequestStatus; created_at
 }
 
 /**
+ * Whether cleanup (c) may remove an owner reply's files: sent, still carrying files, not already removed, and sent
+ * more than 30 days ago. An `uploading` reply is handled by the abandoned-reply cleanup instead.
+ */
+export function isOwnerFileCleanupDue(
+  row: { status: ClientReplyStatus; created_at: string; files_removed_at: string | null; files: unknown },
+  now: Date
+): boolean {
+  if (row.status !== "sent" || row.files_removed_at) return false;
+  if (parseClientRequestFiles(row.files).length === 0) return false;
+  const created = Date.parse(row.created_at);
+  return Number.isFinite(created) && created < now.getTime() - OWNER_FILE_RETENTION_MS;
+}
+
+/** Whether cleanup (d) may delete this reply row: still `uploading` and created more than 24 hours ago. */
+export function isAbandonedReply(row: { status: ClientReplyStatus; created_at: string }, now: Date): boolean {
+  if (row.status !== "uploading") return false;
+  const created = Date.parse(row.created_at);
+  return Number.isFinite(created) && created < now.getTime() - ABANDONED_REPLY_MS;
+}
+
+/**
  * The object paths of one row, but only when every entry is well formed and sits under that row's own folder. A
  * corrupted row is refused whole, so cleanup never removes a path that belongs to something else.
  */
@@ -238,9 +271,11 @@ function ownObjectPaths(row: { id: string; app_id: string; files: unknown }): st
 }
 
 /**
- * One cleanup pass. (a) For archived rows submitted over seven days ago, remove the stored objects and only then set
- * `files_removed_at`; a row that is not archived can never reach this. (b) Delete `uploading` rows over 24 hours old,
- * after removing whatever reached storage at their paths. At most 50 rows per part per call.
+ * One cleanup pass. (a) For archived client requests submitted over seven days ago, remove the stored objects and only
+ * then set `files_removed_at`; a row that is not archived can never reach this. (b) Delete client `uploading` rows over
+ * 24 hours old, after removing whatever reached storage at their paths. (c) For sent owner replies over 30 days old,
+ * remove the owner's files and set `files_removed_at`; the message stays. (d) Delete `uploading` owner replies over 24
+ * hours old the same way as (b). At most 50 rows per part per call.
  */
 export async function cleanupClientFiles(
   admin: SupabaseClient<Database> = createAdminClient(),
@@ -253,6 +288,12 @@ export async function cleanupClientFiles(
     abandonedChecked: 0,
     abandonedDeleted: 0,
     abandonedFailed: 0,
+    ownerFilesChecked: 0,
+    ownerFilesCleaned: 0,
+    ownerFilesFailed: 0,
+    abandonedRepliesChecked: 0,
+    abandonedRepliesDeleted: 0,
+    abandonedRepliesFailed: 0,
   };
 
   const appIds = clientRequestAppIds();
@@ -349,6 +390,98 @@ export async function cleanupClientFiles(
       continue;
     }
     counts.abandonedDeleted += 1;
+  }
+
+  const ownerCutoff = new Date(now.getTime() - OWNER_FILE_RETENTION_MS).toISOString();
+  const { data: ownerRows, error: ownerError } = await admin
+    .from("client_replies")
+    .select("id, app_id, files, status, created_at, files_removed_at")
+    .in("app_id", appIds)
+    .eq("status", "sent")
+    .filter("files", "neq", "[]")
+    .is("files_removed_at", null)
+    .lt("created_at", ownerCutoff)
+    .order("created_at", { ascending: true })
+    .limit(CLEANUP_ARCHIVE_LIMIT);
+  if (ownerError) throw new Error(`owner reply cleanup lookup failed: ${ownerError.message}`);
+
+  for (const row of ownerRows ?? []) {
+    counts.ownerFilesChecked += 1;
+    // The query already says this; checking again keeps a stale read or a race from ever costing a file.
+    if (!isOwnerFileCleanupDue(row, now)) continue;
+
+    const paths = ownObjectPaths(row);
+    if (!paths) {
+      counts.ownerFilesFailed += 1;
+      console.error("owner reply cleanup skipped a row with malformed file paths:", row.id);
+      continue;
+    }
+
+    const { error: removeError } = await admin.storage.from(CLIENT_REQUEST_BUCKET).remove(paths);
+    if (removeError) {
+      // Keep files_removed_at null: the row is the record of what to remove, so a later run can retry.
+      counts.ownerFilesFailed += 1;
+      console.error("owner reply cleanup could not remove files:", removeError.message);
+      continue;
+    }
+
+    const { error: updateError } = await admin
+      .from("client_replies")
+      .update({ files_removed_at: now.toISOString() })
+      .eq("id", row.id)
+      .eq("status", "sent")
+      .is("files_removed_at", null);
+    if (updateError) {
+      counts.ownerFilesFailed += 1;
+      console.error("owner reply cleanup could not mark files removed:", updateError.message);
+      continue;
+    }
+    counts.ownerFilesCleaned += 1;
+  }
+
+  const abandonedReplyCutoff = new Date(now.getTime() - ABANDONED_REPLY_MS).toISOString();
+  const { data: abandonedReplyRows, error: abandonedReplyError } = await admin
+    .from("client_replies")
+    .select("id, app_id, files, status, created_at")
+    .in("app_id", appIds)
+    .eq("status", "uploading")
+    .lt("created_at", abandonedReplyCutoff)
+    .order("created_at", { ascending: true })
+    .limit(CLEANUP_ABANDONED_LIMIT);
+  if (abandonedReplyError) throw new Error(`abandoned reply cleanup lookup failed: ${abandonedReplyError.message}`);
+
+  for (const row of abandonedReplyRows ?? []) {
+    counts.abandonedRepliesChecked += 1;
+    if (!isAbandonedReply(row, now)) continue;
+
+    const paths = ownObjectPaths(row);
+    if (!paths) {
+      counts.abandonedRepliesFailed += 1;
+      console.error("abandoned reply cleanup skipped a row with malformed file paths:", row.id);
+      continue;
+    }
+
+    if (paths.length > 0) {
+      const { error: removeError } = await admin.storage.from(CLIENT_REQUEST_BUCKET).remove(paths);
+      if (removeError) {
+        // Keep the row: it is the only record of what to remove, so a later run can try again.
+        counts.abandonedRepliesFailed += 1;
+        console.error("abandoned reply cleanup could not remove files:", removeError.message);
+        continue;
+      }
+    }
+
+    const { error: deleteError } = await admin
+      .from("client_replies")
+      .delete()
+      .eq("id", row.id)
+      .eq("status", "uploading");
+    if (deleteError) {
+      counts.abandonedRepliesFailed += 1;
+      console.error("abandoned reply cleanup could not delete the row:", deleteError.message);
+      continue;
+    }
+    counts.abandonedRepliesDeleted += 1;
   }
 
   return counts;

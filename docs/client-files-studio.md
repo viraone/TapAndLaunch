@@ -16,11 +16,23 @@ request to its own disk, confirms the copy, and only then may Supabase delete it
 5. After the pass, the Studio calls `POST /api/worker/client-requests/cleanup`. For archived requests submitted more
    than seven days ago it removes the objects from storage and then sets `files_removed_at`; it also deletes
    `uploading` rows older than 24 hours (abandoned uploads) after removing anything at their paths. A request that was
-   never archived is never eligible, so its files stay.
+   never archived is never eligible, so its files stay. The same call removes an owner reply's files 30 days after
+   sending and deletes owner replies still `uploading` after 24 hours.
 6. Every saved file gets one line in `~/RickshawClientFiles/manifest.jsonl` with its sha256, size and storage path.
 
 The dashboard shows "Copied to the Mac Studio" for an archived request whose files are still in Supabase, and
 "Saved on the Mac Studio" per file once they are removed.
+
+## Owner files in the chat
+
+The owner can attach photos or videos to a reply from the dashboard. Those files use the same private bucket, allowed
+types, 50 MB per file and five files per message as the client's. The reply is saved as `uploading`, the browser
+uploads straight to Supabase, and `POST /api/apps/<appId>/client-requests/replies/<replyId>/submit` verifies the
+stored objects and flips the row to `sent` before the client's email goes out. Neither chat thread, the reply email
+window nor the Qwen notes context ever reads an `uploading` reply.
+
+Owner files are not copied to the Studio. The daily cleanup removes them 30 days after sending and sets
+`files_removed_at`; the message and its file names stay, and both chats show `<name> · File no longer available`.
 
 ## Qwen notes for the owner
 

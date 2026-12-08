@@ -1,15 +1,22 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/types/database";
 
 vi.mock("server-only", () => ({}));
 
 import {
+  ABANDONED_REPLY_MS,
   ABANDONED_UPLOAD_MS,
   ARCHIVE_GRACE_MS,
+  OWNER_FILE_RETENTION_MS,
   checkWorkerAuthorization,
+  cleanupClientFiles,
   configuredWorkerKey,
   filesMatchRequest,
+  isAbandonedReply,
   isAbandonedUpload,
   isArchiveCleanupDue,
+  isOwnerFileCleanupDue,
   parseArchiveBody,
 } from "./worker";
 
@@ -185,5 +192,81 @@ describe("cleanup eligibility", () => {
     expect(isAbandonedUpload({ status: "uploading", created_at: youngerThan(ABANDONED_UPLOAD_MS) }, now)).toBe(false);
     expect(isAbandonedUpload({ status: "new", created_at: olderThan(ABANDONED_UPLOAD_MS) }, now)).toBe(false);
     expect(isAbandonedUpload({ status: "done", created_at: olderThan(ABANDONED_UPLOAD_MS) }, now)).toBe(false);
+  });
+});
+
+describe("owner reply cleanup eligibility", () => {
+  const now = new Date("2026-12-07T12:00:00.000Z");
+  const olderThan = (ms: number) => new Date(now.getTime() - ms - 60_000).toISOString();
+  const youngerThan = (ms: number) => new Date(now.getTime() - ms + 60_000).toISOString();
+  const files = [{ path: "app-1/reply-1/0-a.jpg", name: "a.jpg", type: "image/jpeg", size: 10 }];
+
+  const sentOld = {
+    status: "sent" as const,
+    created_at: olderThan(OWNER_FILE_RETENTION_MS),
+    files_removed_at: null,
+    files,
+  };
+
+  it("allows a sent reply with files older than 30 days", () => {
+    expect(isOwnerFileCleanupDue(sentOld, now)).toBe(true);
+  });
+
+  it("never allows a younger reply, a removed one, an empty one or an uploading one", () => {
+    expect(isOwnerFileCleanupDue({ ...sentOld, created_at: youngerThan(OWNER_FILE_RETENTION_MS) }, now)).toBe(false);
+    expect(isOwnerFileCleanupDue({ ...sentOld, files_removed_at: now.toISOString() }, now)).toBe(false);
+    expect(isOwnerFileCleanupDue({ ...sentOld, files: [] }, now)).toBe(false);
+    expect(isOwnerFileCleanupDue({ ...sentOld, status: "uploading" }, now)).toBe(false);
+  });
+
+  it("allows only uploading replies older than 24 hours to be deleted", () => {
+    expect(isAbandonedReply({ status: "uploading", created_at: olderThan(ABANDONED_REPLY_MS) }, now)).toBe(true);
+    expect(isAbandonedReply({ status: "uploading", created_at: youngerThan(ABANDONED_REPLY_MS) }, now)).toBe(false);
+    expect(isAbandonedReply({ status: "sent", created_at: olderThan(ABANDONED_REPLY_MS) }, now)).toBe(false);
+  });
+});
+
+type RecordedQuery = { table: string; calls: [string, ...unknown[]][] };
+
+/** A chainable stand-in for the Supabase admin client: every filter is recorded and every query returns no rows. */
+function recordingAdmin(): { admin: SupabaseClient<Database>; queries: RecordedQuery[] } {
+  const queries: RecordedQuery[] = [];
+  const admin = {
+    from(table: string) {
+      const query: RecordedQuery = { table, calls: [] };
+      queries.push(query);
+      const builder: Record<string, unknown> = {};
+      for (const method of ["select", "in", "not", "is", "lt", "order", "limit", "eq", "neq", "filter", "update", "delete"]) {
+        builder[method] = (...args: unknown[]) => {
+          query.calls.push([method, ...args]);
+          return builder;
+        };
+      }
+      builder.then = (resolve: (result: { data: unknown[]; error: null }) => unknown) =>
+        resolve({ data: [], error: null });
+      return builder;
+    },
+  } as unknown as SupabaseClient<Database>;
+  return { admin, queries };
+}
+
+describe("cleanupClientFiles", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("asks only for sent owner replies that still carry files", async () => {
+    vi.stubEnv("CLIENT_REQUEST_APP_IDS", "app-1");
+    const { admin, queries } = recordingAdmin();
+
+    await cleanupClientFiles(admin, new Date("2026-12-07T12:00:00.000Z"));
+
+    const ownerLookup = queries.find(
+      (query) =>
+        query.table === "client_replies" &&
+        query.calls.some(([method, column, value]) => method === "eq" && column === "status" && value === "sent")
+    );
+    expect(ownerLookup).toBeDefined();
+    expect(ownerLookup?.calls).toContainEqual(["filter", "files", "neq", "[]"]);
   });
 });

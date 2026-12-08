@@ -1,13 +1,21 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowUp, Check, ChevronLeft, Copy, Link2, Loader2, RefreshCw, Sparkles, X } from "lucide-react";
+import { createClient } from "@supabase/supabase-js";
+import { ArrowUp, Check, ChevronLeft, Copy, Link2, Loader2, Paperclip, RefreshCw, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { LocalTime } from "@/components/dashboard/LocalTime";
-import { CLIENT_REPLY_MAX_BODY } from "@/lib/client-requests/config";
+import {
+  CLIENT_REPLY_MAX_BODY,
+  CLIENT_REQUEST_ACCEPT,
+  CLIENT_REQUEST_BUCKET,
+  CLIENT_REQUEST_MAX_FILES,
+  CLIENT_REQUEST_MAX_FILE_BYTES,
+} from "@/lib/client-requests/config";
 import type { ChatFileView, OwnerChatMessage } from "@/lib/client-requests/chat-types";
 import { keepFileUrls, type FileUrlCache } from "@/lib/client-requests/stable-urls";
+import { CLIENT_REQUEST_TYPE_HINT, resolveClientRequestType } from "@/lib/client-requests/validation";
 
 export interface ClientRequestLinkView {
   id: string;
@@ -18,6 +26,20 @@ export interface ClientRequestLinkView {
 }
 
 const POLL_MS = 20_000;
+
+interface UploadSlot {
+  path: string;
+  token: string;
+  name: string;
+  type: string;
+}
+
+interface RepliesResponse {
+  replyId?: string;
+  uploads?: UploadSlot[];
+  reply?: { id: string; body: string; createdAt: string };
+  error?: string;
+}
 
 function formatSize(bytes: number): string {
   if (bytes >= 1024 * 1024) {
@@ -55,11 +77,25 @@ export function RequestsManager({
   const [actionError, setActionError] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [reply, setReply] = useState("");
+  const [files, setFiles] = useState<File[]>([]);
+  const [progress, setProgress] = useState<string | null>(null);
   const [sendingReply, setSendingReply] = useState(false);
   const replyRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   // Only the newest fetch may replace the conversation: an older poll must not overwrite a just-sent reply or a
   // just-changed status.
   const latestRequest = useRef(0);
+
+  // The owner's browser needs the same direct-to-Supabase upload the client's form uses.
+  const supabase = useMemo(
+    () =>
+      createClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL ?? "",
+        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "",
+        { auth: { persistSession: false, autoRefreshToken: false } }
+      ),
+    []
+  );
 
   const refresh = useCallback(async () => {
     const requestNumber = ++latestRequest.current;
@@ -251,53 +287,138 @@ export function RequestsManager({
     }
   }
 
+  function pickFiles(event: React.ChangeEvent<HTMLInputElement>) {
+    setFiles(Array.from(event.target.files ?? []));
+    setActionError(null);
+    // Let the same file be chosen again after it was removed.
+    event.target.value = "";
+  }
+
+  function removeFile(index: number) {
+    setFiles((current) => current.filter((_, i) => i !== index));
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  }
+
   async function sendReply(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (sendingReply) return;
+
     const body = reply.trim();
-    if (!body) {
-      setActionError("Write a reply first.");
+    if (!body && files.length === 0) {
+      setActionError("Write a reply or attach at least one file.");
       return;
     }
     if (body.length > CLIENT_REPLY_MAX_BODY) {
       setActionError(`Keep the reply under ${CLIENT_REPLY_MAX_BODY.toLocaleString("en-US")} characters.`);
       return;
     }
+    if (files.length > CLIENT_REQUEST_MAX_FILES) {
+      setActionError(`Send up to ${CLIENT_REQUEST_MAX_FILES} files at a time.`);
+      return;
+    }
+
+    const types: string[] = [];
+    for (const file of files) {
+      const type = resolveClientRequestType(file.name, file.type);
+      if (!type) {
+        setActionError(`"${file.name}" isn't a photo or video we can take (${CLIENT_REQUEST_TYPE_HINT}).`);
+        return;
+      }
+      if (file.size <= 0) {
+        setActionError(`"${file.name}" came through empty. Please choose it again.`);
+        return;
+      }
+      if (file.size > CLIENT_REQUEST_MAX_FILE_BYTES) {
+        setActionError(`"${file.name}" is ${formatSize(file.size)}. Each file needs to be 50 MB or smaller.`);
+        return;
+      }
+      types.push(type);
+    }
 
     setSendingReply(true);
     setActionError(null);
+    setProgress(files.length ? "Preparing your files…" : "Sending…");
+
     try {
       const res = await fetch(`/api/apps/${appId}/client-requests/replies`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ body }),
+        body: JSON.stringify({
+          body,
+          files: files.map((file, index) => ({ name: file.name, type: types[index], size: file.size })),
+        }),
       });
-      const result = (await res.json().catch(() => null)) as {
-        reply?: { id: string; body: string; createdAt: string };
-        error?: string;
-      } | null;
-      const sent = result?.reply;
-      if (!res.ok || !sent) {
+      const result = (await res.json().catch(() => null)) as RepliesResponse | null;
+      if (!res.ok) {
         setActionError(result?.error ?? "Couldn't send that reply. Try again.");
         return;
       }
-      setMessages((current) => [
-        ...current,
-        {
-          id: sent.id,
-          from: "owner",
-          at: sent.createdAt,
-          body: sent.body,
-          files: [],
-          filesRemoved: false,
-        },
-      ]);
+
+      if (files.length === 0) {
+        const sent = result?.reply;
+        if (!sent) {
+          setActionError("Couldn't send that reply. Try again.");
+          return;
+        }
+        setMessages((current) => [
+          ...current,
+          {
+            id: sent.id,
+            from: "owner",
+            at: sent.createdAt,
+            body: sent.body,
+            files: [],
+            filesRemoved: false,
+          },
+        ]);
+        setReply("");
+        void refresh();
+        return;
+      }
+
+      if (!result?.replyId || !result.uploads || result.uploads.length !== files.length) {
+        setActionError(result?.error ?? "Couldn't send that reply. Try again.");
+        return;
+      }
+
+      for (let index = 0; index < files.length; index++) {
+        const file = files[index];
+        const slot = result.uploads[index];
+        setProgress(files.length === 1 ? "Uploading your file…" : `Uploading ${index + 1} of ${files.length}…`);
+
+        // Some phones send no type (or a generic one) for HEIC photos and videos. Upload with the type we resolved,
+        // which is also what the bucket and the submit check expect.
+        const upload = file.type.toLowerCase() === types[index] ? file : new File([file], file.name, { type: types[index] });
+        const { error: uploadError } = await supabase.storage
+          .from(CLIENT_REQUEST_BUCKET)
+          .uploadToSignedUrl(slot.path, slot.token, upload, { contentType: types[index], upsert: false });
+        if (uploadError) {
+          setActionError(`Couldn't upload "${file.name}". Check your connection and try again.`);
+          return;
+        }
+      }
+
+      setProgress("Finishing…");
+      const submitRes = await fetch(
+        `/api/apps/${appId}/client-requests/replies/${encodeURIComponent(result.replyId)}/submit`,
+        { method: "POST" }
+      );
+      const submitted = (await submitRes.json().catch(() => null)) as { error?: string } | null;
+      if (!submitRes.ok) {
+        setActionError(submitted?.error ?? "Couldn't send that reply. Check your connection and try again.");
+        return;
+      }
+
+      // Only clear once the upload and the submit both succeeded; any failure keeps the text and files for a retry.
       setReply("");
-      void refresh();
+      setFiles([]);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      await refresh();
     } catch {
       setActionError("Couldn't send that reply. Check your connection and try again.");
     } finally {
       setSendingReply(false);
+      setProgress(null);
     }
   }
 
@@ -420,7 +541,10 @@ export function RequestsManager({
                   return (
                     <li key={`owner-${message.id}`} className="flex flex-col items-end">
                       <div className="max-w-[82%] rounded-[22px] rounded-br-md bg-gradient-to-br from-indigo-500 to-fuchsia-600 px-4 py-2.5 text-white">
-                        <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{message.body}</p>
+                        {message.body && (
+                          <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{message.body}</p>
+                        )}
+                        <MessageFiles files={message.files} removed={message.filesRemoved} from="owner" />
                       </div>
                       <p className="mt-1 px-1 text-[11px] text-neutral-500">
                         <LocalTime iso={message.at} />
@@ -437,7 +561,7 @@ export function RequestsManager({
                       {message.body && (
                         <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{message.body}</p>
                       )}
-                      <MessageFiles files={message.files} removed={message.filesRemoved} />
+                      <MessageFiles files={message.files} removed={message.filesRemoved} from="client" />
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-x-2 px-1 text-[11px] text-neutral-500">
                       <LocalTime iso={message.at} />
@@ -496,12 +620,59 @@ export function RequestsManager({
           className="shrink-0 border-t border-white/10 bg-neutral-950 px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3"
         >
           <div className="mx-auto w-full max-w-2xl">
+            {files.length > 0 && (
+              <ul className="mb-2 flex flex-wrap gap-1.5">
+                {files.map((file, index) => (
+                  <li
+                    key={`${file.name}-${file.size}-${index}`}
+                    className="flex min-w-0 max-w-full items-center gap-1.5 rounded-full bg-white/10 py-1 pl-3 pr-1.5 text-xs font-medium text-neutral-300"
+                  >
+                    <span className="truncate">{file.name}</span>
+                    <button
+                      type="button"
+                      onClick={() => removeFile(index)}
+                      disabled={sendingReply}
+                      aria-label={`Remove ${file.name}`}
+                      className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-neutral-400 transition hover:bg-white/10 hover:text-white disabled:opacity-50"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+
             {actionError && (
               <p role="alert" className="mb-2 rounded-2xl bg-red-500/10 px-4 py-2.5 text-sm text-red-300">
                 {actionError}
               </p>
             )}
+            {progress && !actionError && (
+              <p role="status" className="mb-2 flex items-center gap-2 px-1 text-sm text-neutral-400">
+                <Loader2 className="h-4 w-4 animate-spin" /> {progress}
+              </p>
+            )}
+
             <div className="flex items-end gap-2">
+              <input
+                ref={fileInputRef}
+                id="owner-chat-files"
+                type="file"
+                multiple
+                accept={CLIENT_REQUEST_ACCEPT}
+                onChange={pickFiles}
+                aria-label="Attach photos or videos"
+                className="sr-only"
+                disabled={sendingReply}
+              />
+              <label
+                htmlFor="owner-chat-files"
+                className={`grid h-12 w-12 shrink-0 cursor-pointer place-items-center rounded-full bg-white/5 text-neutral-300 ring-1 ring-white/10 transition hover:bg-white/10 ${
+                  sendingReply ? "pointer-events-none opacity-40" : ""
+                }`}
+              >
+                <Paperclip className="h-5 w-5" />
+              </label>
               <textarea
                 ref={replyRef}
                 value={reply}
@@ -510,11 +681,11 @@ export function RequestsManager({
                 rows={1}
                 aria-label={`Reply to ${link.clientName}`}
                 placeholder={`Message ${link.clientName.split(" ")[0]}…`}
-                className="min-h-12 flex-1 resize-none rounded-3xl bg-white/5 px-4 py-3 text-base leading-6 text-neutral-100 outline-none ring-1 ring-white/10 placeholder:text-neutral-500 focus:ring-indigo-400"
+                className="min-h-12 min-w-0 flex-1 resize-none rounded-3xl bg-white/5 px-4 py-3 text-base leading-6 text-neutral-100 outline-none ring-1 ring-white/10 placeholder:text-neutral-500 focus:ring-indigo-400"
               />
               <button
                 type="submit"
-                disabled={sendingReply || !reply.trim()}
+                disabled={sendingReply || (!reply.trim() && files.length === 0)}
                 aria-label="Send reply"
                 className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-gradient-to-br from-indigo-500 to-pink-500 text-white transition disabled:opacity-35"
               >
@@ -576,7 +747,15 @@ export function RequestsManager({
   );
 }
 
-function MessageFiles({ files, removed }: { files: ChatFileView[]; removed: boolean }) {
+function MessageFiles({
+  files,
+  removed,
+  from,
+}: {
+  files: ChatFileView[];
+  removed: boolean;
+  from: "client" | "owner";
+}) {
   if (files.length === 0) return null;
 
   if (removed) {
@@ -584,7 +763,10 @@ function MessageFiles({ files, removed }: { files: ChatFileView[]; removed: bool
       <ul className="mt-2 space-y-1.5">
         {files.map((file, index) => (
           <li key={`${file.name}-${index}`} className="rounded-xl bg-white/5 px-3 py-2 text-xs text-neutral-300">
-            {file.name} <span className="text-neutral-500">· Saved on the Mac Studio</span>
+            {file.name}{" "}
+            <span className="text-neutral-500">
+              · {from === "owner" ? "File no longer available" : "Saved on the Mac Studio"}
+            </span>
           </li>
         ))}
       </ul>

@@ -125,7 +125,13 @@ describe("GET /api/client-requests/[token]", () => {
       }),
     ];
     state.replyRows = [
-      { id: "reply-1", body: "Hello back", created_at: "2026-12-01T11:00:00.000Z" },
+      {
+        id: "reply-1",
+        body: "Hello back",
+        files: [],
+        created_at: "2026-12-01T11:00:00.000Z",
+        files_removed_at: null,
+      },
     ];
 
     const response = await get();
@@ -156,10 +162,12 @@ describe("GET /api/client-requests/[token]", () => {
     expect(requestSelect?.columns).not.toContain("notify_email");
 
     const replySelect = state.selects.find((entry) => entry.table === "client_replies");
-    expect(replySelect?.columns).toBe("id, body, created_at");
+    expect(replySelect?.columns).toBe("id, body, files, status, created_at, files_removed_at");
 
     expect(state.eqs).toContainEqual({ table: "client_requests", column: "link_id", value: "link-1" });
     expect(state.eqs).toContainEqual({ table: "client_replies", column: "link_id", value: "link-1" });
+    // An uploading reply is never part of either thread.
+    expect(state.eqs).toContainEqual({ table: "client_replies", column: "status", value: "sent" });
     expect(state.ins).toContainEqual({
       table: "client_requests",
       column: "status",
@@ -167,7 +175,7 @@ describe("GET /api/client-requests/[token]", () => {
     });
   });
 
-  it("signs files that are still in storage and marks removed ones", async () => {
+  it("signs files that are still in storage, including owner files, and marks removed ones", async () => {
     state.requestRows = [
       requestRow({
         files: [{ path: "app-1/req-1/0-a.jpg", name: "a.jpg", type: "image/jpeg", size: 10 }],
@@ -181,11 +189,21 @@ describe("GET /api/client-requests/[token]", () => {
         files: [{ path: "app-1/req-2/0-b.mp4", name: "b.mp4", type: "video/mp4", size: 20 }],
       }),
     ];
+    state.replyRows = [
+      {
+        id: "reply-1",
+        body: "",
+        files: [{ path: "app-1/reply-1/0-c.jpg", name: "c.jpg", type: "image/jpeg", size: 30 }],
+        created_at: "2026-12-04T10:00:00.000Z",
+        files_removed_at: null,
+      },
+    ];
 
     const response = await get();
     const body = (await response.json()) as {
       messages: {
         id: string;
+        body: string;
         filesRemoved: boolean;
         files: { name: string; url: string | null }[];
       }[];
@@ -193,12 +211,18 @@ describe("GET /api/client-requests/[token]", () => {
 
     const kept = body.messages.find((message) => message.id === "req-1");
     const removed = body.messages.find((message) => message.id === "req-2");
+    const owner = body.messages.find((message) => message.id === "reply-1");
     expect(kept?.files[0]).toMatchObject({
       name: "a.jpg",
       url: "https://files.example/app-1/req-1/0-a.jpg",
     });
     expect(removed?.filesRemoved).toBe(true);
     expect(removed?.files[0].url).toBeNull();
-    expect(state.signed).toEqual([["app-1/req-1/0-a.jpg"]]);
+    expect(owner).toMatchObject({ body: "", filesRemoved: false });
+    expect(owner?.files[0]).toMatchObject({
+      name: "c.jpg",
+      url: "https://files.example/app-1/reply-1/0-c.jpg",
+    });
+    expect(state.signed).toEqual([["app-1/req-1/0-a.jpg", "app-1/reply-1/0-c.jpg"]]);
   });
 });
