@@ -63,7 +63,8 @@ export interface ClientReplyEmailInput {
  */
 export function renderClientReplyEmail(input: ClientReplyEmailInput): { subject: string; html: string } {
   const appName = oneLine(input.appName) || "your app";
-  const subject = `You have a new message from ${appName}`;
+  // The app is usually named after the client, so naming it as the sender would look like mail from themselves.
+  const subject = `New reply about your ${appName} site`;
   const chatUrl = escapeHtml(input.chatUrl);
 
   const html = `<!doctype html><html><body style="margin:0;background:#f5f5f7;padding:24px 12px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;color:#1d1d1f">

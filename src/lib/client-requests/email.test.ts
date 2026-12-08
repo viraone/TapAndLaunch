@@ -69,13 +69,13 @@ describe("renderClientReplyEmail", () => {
 
   it("puts the app name in the exact subject", () => {
     const { subject } = renderClientReplyEmail({ appName: "Maple Street Bakery", chatUrl });
-    expect(subject).toBe("You have a new message from Maple Street Bakery");
+    expect(subject).toBe("New reply about your Maple Street Bakery site");
   });
 
   it("strips line breaks so the subject stays one header", () => {
     const { subject } = renderClientReplyEmail({ appName: "Bakery\nBcc: someone@example.com", chatUrl });
     expect(subject).not.toMatch(/[\r\n]/);
-    expect(subject).toBe("You have a new message from Bakery Bcc: someone@example.com");
+    expect(subject).toBe("New reply about your Bakery Bcc: someone@example.com site");
   });
 
   it("links to the private chat and never carries message text", () => {

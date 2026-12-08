@@ -57,7 +57,7 @@ export async function notifyClientReply(input: ClientReplyNotification): Promise
     }
 
     const { subject, html } = renderClientReplyEmail({ appName: input.appName, chatUrl: input.chatUrl });
-    const result = await sendEmailBatch(fromHeader(input.appName, process.env.RESEND_FROM_EMAIL ?? ""), [
+    const result = await sendEmailBatch(fromHeader("TapAndLaunch", process.env.RESEND_FROM_EMAIL ?? ""), [
       { to: input.to, subject, html },
     ]);
     if (result.failed > 0) console.error("client reply email failed:", result.error ?? "unknown error");
