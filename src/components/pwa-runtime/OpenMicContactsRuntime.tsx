@@ -11,6 +11,7 @@ import { PINNED_PAGE, useOpenMicClient } from "./OpenMicSignupRuntime";
 import { Notice } from "./OpenMicHostsRuntime";
 import { OpenMicContactForm } from "./OpenMicContactForm";
 import { syncChatTabs } from "@/lib/openmic/host-chat";
+import { broadcastLineupRefresh } from "@/lib/openmic/lineup-refresh";
 import {
   callContacts,
   contactsUrlFor,
@@ -182,6 +183,7 @@ export function OpenMicContactsRuntime({ config }: { config: OpenMicSignupBlockC
     const code = await run(body);
     if (code === 200 || code === 409) setForm(null);
     if (code === 409) await run({ action: "list" });
+    if (code === 200) broadcastLineupRefresh();
     busyRef.current = false;
     setBusy(false);
     return code;
@@ -198,6 +200,7 @@ export function OpenMicContactsRuntime({ config }: { config: OpenMicSignupBlockC
     setRows(arrayMove(rows, oldIndex, newIndex));
     void submit(body).then((code) => {
       if (code !== 200 && code !== 409) setRows(before);
+      else broadcastLineupRefresh();
     });
   };
 

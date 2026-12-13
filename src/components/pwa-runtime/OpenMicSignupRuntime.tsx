@@ -1017,7 +1017,7 @@ export function useLineup(url: string | undefined, client: SupabaseClient, userI
         const { data } = await client.auth.getSession();
         const token = data.session?.access_token;
         const [res, removed] = await Promise.all([
-          fetch(url!, { headers: token ? { authorization: `Bearer ${token}` } : {} }),
+          fetch(url!, { headers: token ? { authorization: `Bearer ${token}` } : {}, cache: "no-store" }),
           fetchRemoved(),
         ]);
         if (!res.ok) throw new Error(String(res.status));
