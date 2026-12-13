@@ -80,8 +80,8 @@ const TONE = {
 export function TvTimerPanel({ name, next, ms, totalMs, running, label = "Performing" }: { name: string; next?: string | null; ms: number; totalMs: number; running: boolean; label?: string }) {
   if (!running) {
     return (
-      <div className="relative flex w-[46rem] shrink-0 items-center p-3">
-        <div className="w-full rounded-[2rem] bg-[#0c0c0e] p-10 ring-1 ring-white/10">
+      <div className="relative flex w-[46rem] shrink-0 items-stretch p-3">
+        <div className="flex w-full flex-col justify-center rounded-[2rem] bg-[#0c0c0e] p-10 ring-1 ring-white/10">
           <p className="text-3xl font-semibold uppercase tracking-[0.3em] text-primary">On deck</p>
           <p className="mt-6 line-clamp-2 break-words text-8xl font-black leading-[1.05]">{name}</p>
           <div className="mt-8 flex items-center gap-5">
@@ -98,8 +98,8 @@ export function TvTimerPanel({ name, next, ms, totalMs, running, label = "Perfor
   const ticks = tone === "over" ? [] : [60000, 30000].filter((at) => at < totalMs).map((at) => (100 * at) / totalMs);
   const digits = formatCountdown(ms);
   return (
-    <div className="relative flex w-[46rem] shrink-0 items-center p-3">
-      <div className={`relative w-full overflow-hidden rounded-[2rem] p-7 ${t.panel}`}>
+    <div className="relative flex w-[46rem] shrink-0 items-stretch p-3">
+      <div className={`relative flex w-full flex-col justify-center overflow-hidden rounded-[2rem] p-7 ${t.panel}`}>
         <div className="relative">
           <div className="flex h-12 items-center justify-between gap-6">
             {tone === "calm" ? (
