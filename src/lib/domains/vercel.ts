@@ -1,6 +1,7 @@
 import "server-only";
 import type { DomainVerificationRecord } from "@/types/database";
 import { companionDomain, companionRecord, routingRecord, type VercelDomainConfig } from "./dns";
+import { isSelfHosted, selfHostStatus } from "./selfhost";
 
 /**
  * Thin wrapper around Vercel's Domains API (the "Vercel Domains API"
@@ -40,8 +41,9 @@ function isConfigured(): boolean {
   return !!(process.env.VERCEL_API_TOKEN && process.env.VERCEL_PROJECT_ID);
 }
 
+/** True when custom domains work on this server: through Vercel's API, or self-hosted (see selfhost.ts). */
 export function isVercelDomainsConfigured(): boolean {
-  return isConfigured();
+  return isSelfHosted() || isConfigured();
 }
 
 function apiUrl(path: string): string {
@@ -99,6 +101,8 @@ const alreadyThere = (status: number, body: { error?: { code?: string; message?:
  * `redirect` is used, not proxy.ts, so the hop happens at its edge before any request reaches the app.
  */
 export async function ensureRedirect(name: string, target: string): Promise<{ ok: boolean; error?: string }> {
+  // Self-hosted: proxy.ts redirects the twin itself, so there is nothing to register.
+  if (isSelfHosted()) return { ok: true };
   if (!isConfigured()) {
     return { ok: false, error: "Custom domains are not configured on this server" };
   }
@@ -124,6 +128,8 @@ export async function ensureRedirect(name: string, target: string): Promise<{ ok
 }
 
 export async function addDomain(domain: string, options: CompanionOptions = {}): Promise<VercelDomainResult> {
+  // Self-hosted: nothing to register; the domain works once its DNS points at our server.
+  if (isSelfHosted()) return selfHostStatus(domain, options);
   if (!isConfigured()) {
     return { verified: false, verification: [], error: "Custom domains are not configured on this server" };
   }
@@ -150,6 +156,7 @@ export async function addDomain(domain: string, options: CompanionOptions = {}):
  * "Check verification" button once the tenant says they've added the DNS
  * records. */
 export async function verifyDomain(domain: string, options: CompanionOptions = {}): Promise<VercelDomainResult> {
+  if (isSelfHosted()) return selfHostStatus(domain, options);
   if (!isConfigured()) {
     return { verified: false, verification: [], error: "Custom domains are not configured on this server" };
   }
@@ -190,6 +197,8 @@ async function deleteFromProject(domain: string): Promise<{ ok: boolean; error?:
  * a redirect to it still exists ("Cannot remove … until existing redirects … are removed", seen 2026-10-20).
  */
 export async function removeDomain(domain: string, options: CompanionOptions = {}): Promise<{ ok: boolean; error?: string }> {
+  // Self-hosted: nothing is registered anywhere; the server stops answering once the app row lets go of the domain.
+  if (isSelfHosted()) return { ok: true };
   if (!isConfigured()) {
     return { ok: false, error: "Custom domains are not configured on this server" };
   }

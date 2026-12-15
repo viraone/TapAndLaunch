@@ -2,7 +2,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-import { addDomain, ensureRedirect, removeDomain, verifyDomain } from "./vercel";
+vi.mock("node:dns/promises", () => ({
+  Resolver: class {
+    setServers() {}
+    async resolve4(host: string) {
+      return host === "brand.com" ? ["203.0.113.7"] : [];
+    }
+  },
+}));
+
+import { addDomain, ensureRedirect, isVercelDomainsConfigured, removeDomain, verifyDomain } from "./vercel";
 
 type Answer = { status: number; body?: unknown };
 type Call = { method: string; path: string; body?: Record<string, unknown> };
@@ -161,5 +170,56 @@ describe("Vercel domains with a www twin", () => {
     const calls = vercel({ "DELETE /v9/projects/prj_test/domains/brand.com": { status: 200, body: {} } });
     expect(await removeDomain("brand.com", { companion: false })).toEqual({ ok: true });
     expect(summary(calls)).toEqual(["DELETE /v9/projects/prj_test/domains/brand.com"]);
+  });
+});
+
+describe("self-hosted mode (no Vercel API)", () => {
+  beforeEach(() => {
+    process.env.SELF_HOSTED_IPV4 = "203.0.113.7";
+    process.env.SELF_HOSTED_CNAME = "sites.example.test";
+    delete process.env.VERCEL_API_TOKEN;
+    delete process.env.VERCEL_PROJECT_ID;
+  });
+  afterEach(() => {
+    delete process.env.SELF_HOSTED_IPV4;
+    delete process.env.SELF_HOSTED_CNAME;
+    vi.unstubAllGlobals();
+  });
+
+  it("says domains are configured without any Vercel settings", () => {
+    expect(isVercelDomainsConfigured()).toBe(true);
+  });
+
+  it("adds a domain by checking its DNS", async () => {
+    const calls = vercel({});
+    expect(await addDomain("brand.com")).toEqual({
+      verified: true,
+      verification: [{ type: "CNAME", domain: "www", value: "sites.example.test", reason: "Sends www.brand.com to brand.com" }],
+    });
+    expect(calls).toEqual([]);
+  });
+
+  it("re-checks a domain that does not point here yet", async () => {
+    const calls = vercel({});
+    expect(await verifyDomain("other.com", { companion: false })).toEqual({
+      verified: false,
+      verification: [{ type: "A", domain: "@", value: "203.0.113.7", reason: "Points your domain at TapAndLaunch" }],
+    });
+    expect(calls).toEqual([]);
+  });
+
+  it("removing a domain and its redirect need no call", async () => {
+    const calls = vercel({});
+    expect(await removeDomain("brand.com")).toEqual({ ok: true });
+    expect(await ensureRedirect("www.brand.com", "brand.com")).toEqual({ ok: true });
+    expect(calls).toEqual([]);
+  });
+
+  it("without the self-hosted settings the old answer stays", async () => {
+    delete process.env.SELF_HOSTED_IPV4;
+    const calls = vercel({});
+    expect(await addDomain("brand.com")).toEqual({ verified: false, verification: [], error: "Custom domains are not configured on this server" });
+    expect(isVercelDomainsConfigured()).toBe(false);
+    expect(calls).toEqual([]);
   });
 });
