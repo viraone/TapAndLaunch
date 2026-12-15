@@ -126,7 +126,7 @@ else
   echo "Service $SERVICE is not installed yet: files copied, nothing restarted."
 fi
 cd "$ROOT/releases"
-ls -1t | grep -E '^[0-9a-f]{7}$' | grep -vx "$SHA" | tail -n +"$KEEP" | while IFS= read -r old; do
+{ ls -1t | grep -E '^[0-9a-f]{7}$' | grep -vx "$SHA" || true; } | tail -n +"$KEEP" | while IFS= read -r old; do
   [ "releases/$old" = "$PREV" ] || rm -rf -- "$old"
 done
 REMOTE
