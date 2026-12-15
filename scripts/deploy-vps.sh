@@ -68,9 +68,11 @@ echo "$PUBLIC_ENV" | grep -q '^NEXT_PUBLIC_SUPABASE_URL=' || { echo "no NEXT_PUB
 echo "==> Building $SHA in a clean copy"
 (
   cd "$WORK/src"
+  # shellcheck disable=SC2163
   while IFS= read -r line; do export "$line"; done <<< "$PUBLIC_ENV"
   npm ci --no-audit --no-fund --silent
-  NEXT_OUTPUT_STANDALONE=1 VERCEL_GIT_COMMIT_SHA="$FULL_SHA" npm run -s build
+  # The build needs this name to exist but never calls the database (checked 2026-12-14); the real key stays on the server.
+  SUPABASE_SERVICE_ROLE_KEY=not-needed-at-build NEXT_OUTPUT_STANDALONE=1 VERCEL_GIT_COMMIT_SHA="$FULL_SHA" npm run -s build
 )
 
 # 6. Assemble and check the bundle.
