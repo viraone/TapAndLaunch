@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { extractAppSlug, getRootDomain, hostRoot, resolveAppSlugForHost, wwwRedirectTarget } from "@/lib/tenant";
+import { extractAppSlug, getRootDomain, hostRoot, resolveAppSlugForHost, twinRedirectTarget, wwwRedirectTarget } from "@/lib/tenant";
 import { updateSession } from "@/lib/supabase/middleware";
 
 /**
@@ -62,6 +62,9 @@ export async function proxy(request: NextRequest) {
     appSlug = null;
   }
   if (!appSlug) {
+    // Self-hosted: the www/root twin of a customer domain goes to the domain itself (on Vercel, Vercel did this hop).
+    const twin = await twinRedirectTarget(host, request.nextUrl.pathname, request.nextUrl.search);
+    if (twin) return new Response(null, { status: 308, headers: { Location: twin } });
     // Client request links live on TapAndLaunch's own address only, so published apps route exactly as before.
     // A private link must not leak onward or be indexed, even on its 404 page.
     if (request.nextUrl.pathname.startsWith("/request/")) {

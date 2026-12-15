@@ -1,5 +1,24 @@
-import { afterEach, describe, expect, it } from "vitest";
-import { extractAppSlug, wwwRedirectTarget } from "./tenant";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const db = vi.hoisted(() => ({ slugs: {} as Record<string, string>, fail: false }));
+vi.mock("@/lib/supabase/admin", () => ({
+  createAdminClient: () => {
+    let domain = "";
+    const query = {
+      select: () => query,
+      eq: (column: string, value: string) => {
+        if (column === "custom_domain") domain = value;
+        return query;
+      },
+      maybeSingle: async () => {
+        if (db.fail) throw new Error("down");
+        return { data: db.slugs[domain] ? { slug: db.slugs[domain] } : null };
+      },
+    };
+    return { from: () => query };
+  },
+}));
+import { extractAppSlug, twinRedirectTarget, wwwRedirectTarget } from "./tenant";
 
 describe("opening an app by IP address (local development only)", () => {
   afterEach(() => {
@@ -98,5 +117,56 @@ describe("www goes to the bare domain", () => {
   it("does nothing in local development", () => {
     process.env.NEXT_PUBLIC_ROOT_DOMAIN = "localhost:3100";
     expect(wwwRedirectTarget("www.localhost:3100", "/", "")).toBeNull();
+  });
+});
+
+describe("the www/root twin of a customer domain (self-hosted)", () => {
+  const before = { root: process.env.NEXT_PUBLIC_ROOT_DOMAIN, code: process.env.NEXT_PUBLIC_CODE_APPS_DOMAIN };
+  beforeEach(() => {
+    process.env.NEXT_PUBLIC_ROOT_DOMAIN = "tapandlaunch.com";
+    process.env.NEXT_PUBLIC_CODE_APPS_DOMAIN = "tapandlaunch.app";
+    process.env.SELF_HOSTED_IPV4 = "203.0.113.7";
+    process.env.SELF_HOSTED_CNAME = "sites.example.test";
+    db.slugs = { "brand.com": "brand" };
+    db.fail = false;
+  });
+  afterEach(() => {
+    process.env.NEXT_PUBLIC_ROOT_DOMAIN = before.root;
+    if (before.code === undefined) delete process.env.NEXT_PUBLIC_CODE_APPS_DOMAIN;
+    else process.env.NEXT_PUBLIC_CODE_APPS_DOMAIN = before.code;
+    delete process.env.SELF_HOSTED_IPV4;
+    delete process.env.SELF_HOSTED_CNAME;
+    db.slugs = {};
+    db.fail = false;
+  });
+
+  it("sends www to the root domain, keeping the path", async () => {
+    expect(await twinRedirectTarget("www.brand.com", "/menu", "?x=1")).toBe("https://brand.com/menu?x=1");
+  });
+
+  it("sends the root to www when the app is on www", async () => {
+    db.slugs = { "www.shop.com": "shop" };
+    expect(await twinRedirectTarget("shop.com", "/", "")).toBe("https://www.shop.com/");
+  });
+
+  it("does nothing when no live app owns the twin", async () => {
+    expect(await twinRedirectTarget("www.nobody.com", "/", "")).toBeNull();
+  });
+
+  it("does nothing for a host with no twin, no host, or our own domains", async () => {
+    expect(await twinRedirectTarget("app.brand.com", "/", "")).toBeNull();
+    expect(await twinRedirectTarget(null, "/", "")).toBeNull();
+    expect(await twinRedirectTarget("www.tapandlaunch.com", "/", "")).toBeNull();
+    expect(await twinRedirectTarget("myapp.tapandlaunch.com", "/", "")).toBeNull();
+  });
+
+  it("does nothing on Vercel (not self-hosted)", async () => {
+    delete process.env.SELF_HOSTED_IPV4;
+    expect(await twinRedirectTarget("www.brand.com", "/", "")).toBeNull();
+  });
+
+  it("does nothing when the database is down", async () => {
+    db.fail = true;
+    expect(await twinRedirectTarget("www.brand.com", "/", "")).toBeNull();
   });
 });

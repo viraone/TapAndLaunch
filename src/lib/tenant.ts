@@ -5,6 +5,8 @@
  * `extractAppSlug` itself stays a pure, DB-free function since it's the
  * fast path that runs on every request.
  */
+import { companionDomain } from "@/lib/domains/dns";
+
 export function getRootDomain(): string {
   return process.env.NEXT_PUBLIC_ROOT_DOMAIN ?? "localhost:3000";
 }
@@ -116,4 +118,22 @@ export async function resolveAppSlugForHost(host: string | null): Promise<string
     .maybeSingle();
 
   return data?.slug ?? null;
+}
+
+/**
+ * Self-hosted only: where the www/root twin of a customer domain should go. `www.brand.com` goes to `brand.com` when
+ * an app is live on `brand.com` (and the other way round), same path. On Vercel this returns null: Vercel redirects
+ * the twin itself before the request reaches the app. Null too for our own domains, for a host with no twin, when no
+ * live app owns the twin, and on a database error.
+ */
+export async function twinRedirectTarget(host: string | null, pathname: string, search: string): Promise<string | null> {
+  if (!process.env.SELF_HOSTED_IPV4?.trim() || !process.env.SELF_HOSTED_CNAME?.trim()) return null;
+  if (!host || hostRoot(host)) return null;
+  const twin = companionDomain(host);
+  if (!twin) return null;
+  try {
+    return (await resolveAppSlugForHost(twin)) ? `https://${twin}${pathname}${search}` : null;
+  } catch {
+    return null;
+  }
 }
