@@ -24,6 +24,7 @@ import type { LineupFeed } from "@/lib/openmic/selection";
 import { allowSearch } from "@/lib/domains/search-limit";
 import { askLineupAi } from "@/lib/ai/lineup-ai";
 import type { OpenMicSignupBlockConfig } from "@/types/database";
+import { buildAiLogRow, logAiExchange, type AiLogClient, type AiLogOutcome } from "@/lib/openmic/ai-log";
 
 const MessageSchema = z.object({
   role: z.enum(["user", "assistant"]),
@@ -126,6 +127,8 @@ export async function POST(request: Request, context: { params: Promise<{ appSlu
 
   // A message that is only a comic's name is on_deck, read here so it is instant and cannot be misread.
   const lastText = parsed.data.messages[parsed.data.messages.length - 1]!.content;
+  const record = (outcome: AiLogOutcome, replyText: string, cmd: LineupCommand | null) =>
+    logAiExchange(createAdminClient() as unknown as AiLogClient, buildAiLogRow({ appId: published.app.id, hostEmail: who.email ?? "", message: lastText, reply: replyText, command: cmd, outcome, skipped, status }));
   let reply = "";
   let command: LineupCommand | null = bareNameCommand(lastText, feed?.lineup ?? []);
   if (!command) {
@@ -134,11 +137,15 @@ export async function POST(request: Request, context: { params: Promise<{ appSlu
       answer = await askLineupAi({ system: systemWithStatus, turns: parsed.data.messages, geminiKey, deepseekKey, studioUrl, studioKey });
     } catch (error) {
       console.error(`openmic/ai: ${error instanceof Error ? error.message : String(error)}`);
+      await record("error", "The AI didn't answer. Try again.", null);
       return Response.json({ error: "The AI didn't answer. Try again." }, { status: 502 });
     }
     ({ reply, command } = parseModelAnswer(answer));
   }
-  if (!command) return Response.json({ reply, command: null });
+  if (!command) {
+    await record("answered", reply, null);
+    return Response.json({ reply, command: null });
+  }
 
   command = addToMove(command, feed?.lineup ?? [], skipped);
 
@@ -148,16 +155,29 @@ export async function POST(request: Request, context: { params: Promise<{ appSlu
     // remove/no_show also look at the removed names, so removing the same comic twice gives the same answer.
     const pool = command.type === "back" ? removedRows : [...(feed?.lineup ?? []), ...removedRows];
     const check = previewCommand(command, pool);
-    if (!check.ok) return Response.json({ reply: check.text, command: null });
+    if (!check.ok) {
+      await record("refused", check.text, null);
+      return Response.json({ reply: check.text, command: null });
+    }
     const match = matchComic(command.name, pool);
-    if (match.kind !== "one") return Response.json({ reply: check.text, command: null });
+    if (match.kind !== "one") {
+      await record("refused", check.text, null);
+      return Response.json({ reply: check.text, command: null });
+    }
+    await record("command", removalReply(command, match.name), { ...command, name: match.name });
     return Response.json({ reply: removalReply(command, match.name), command: { ...command, name: match.name } });
   }
 
   const preview = previewCommand(command, feed?.lineup ?? [], skipped);
-  if (!preview.ok) return Response.json({ reply: preview.text, command: null });
+  if (!preview.ok) {
+    await record("refused", preview.text, null);
+    return Response.json({ reply: preview.text, command: null });
+  }
   // on_deck and performing are live on the hosts' phone, so they carry no "preview only" line.
-  if (isSpotlightCommand(command)) return Response.json({ reply: preview.text, command, unskip: skipTarget(command, feed?.lineup ?? [], skipped) ?? undefined });
+  if (isSpotlightCommand(command)) {
+    await record("command", preview.text, command);
+    return Response.json({ reply: preview.text, command, unskip: skipTarget(command, feed?.lineup ?? [], skipped) ?? undefined });
+  }
 
   // add, move and swap edit the Google Sheet; the lineup feed shows the change within a minute.
   if (isSheetCommand(command)) {
@@ -167,12 +187,17 @@ export async function POST(request: Request, context: { params: Promise<{ appSlu
       command: resolveSheetCommand(command, feed?.lineup ?? []),
       hostRow: config.host_row === true,
     });
+    const sheetReply = result.ok ? `${result.text} The lineup updates within a minute.` : result.text;
+    await record(result.ok ? "command" : "refused", sheetReply, result.ok ? command : null);
     return Response.json({
-      reply: result.ok ? `${result.text} The lineup updates within a minute.` : result.text,
+      reply: sheetReply,
       command: null,
       changed: result.ok,
       unskip: result.ok ? (skipTarget(command, feed?.lineup ?? [], skipped) ?? undefined) : undefined,
     });
   }
-  if (command.type === "undo") return Response.json({ reply: UNDO_NOT_AVAILABLE, command: null });
+  if (command.type === "undo") {
+    await record("command", UNDO_NOT_AVAILABLE, command);
+    return Response.json({ reply: UNDO_NOT_AVAILABLE, command: null });
+  }
 }
