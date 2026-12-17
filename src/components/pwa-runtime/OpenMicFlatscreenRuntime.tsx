@@ -39,8 +39,7 @@ export function OpenMicFlatscreenRuntime({ config }: { config: OpenMicSignupBloc
 
 function TvClockStrip() {
   return (
-    <div className="flex h-[4.5rem] shrink-0 items-center justify-between gap-4 px-6">
-      <p className="whitespace-nowrap text-[1.75rem] font-bold leading-none text-white/70">Follow us <span className="text-white">{FOLLOW_HANDLE}</span></p>
+    <div className="flex h-[4.5rem] shrink-0 items-center justify-end gap-4 px-6">
       <HeaderClock className="whitespace-nowrap text-[2.25rem] font-black tabular-nums leading-none tracking-tight text-white/80" />
     </div>
   );

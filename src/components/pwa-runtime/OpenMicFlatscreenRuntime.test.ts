@@ -133,21 +133,17 @@ describe("TvTimerPanel top strip", () => {
     expect(FOLLOW_HANDLE).toBe("@therickshawhaha");
   });
 
-  it("puts the follow strip above the on-deck panel", () => {
+  it("does not show the follow text on the on-deck panel", () => {
     const html = renderToStaticMarkup(createElement(TvTimerPanel, { name: "Evan Hales", next: "Test Jones 1", ms: 180000, totalMs: 180000, running: false }));
 
-    expect(html).toContain("Follow us");
-    expect(html).toContain("@therickshawhaha");
-    expect(html.indexOf("Follow us")).toBeLessThan(html.indexOf("On deck"));
-    expect(html.split("Follow us").length - 1).toBe(1);
+    expect(html).not.toContain("Follow us");
+    expect(html).not.toContain("@therickshawhaha");
   });
 
-  it("puts the follow strip above the running panel", () => {
+  it("does not show the follow text on the running panel", () => {
     const html = renderToStaticMarkup(createElement(TvTimerPanel, { name: "Karen Young", next: "Evan Hales", ms: 120000, totalMs: 180000, running: true }));
 
-    expect(html).toContain("Follow us");
-    expect(html).toContain("@therickshawhaha");
-    expect(html.indexOf("Follow us")).toBeLessThan(html.indexOf("Karen Young"));
-    expect(html.split("Follow us").length - 1).toBe(1);
+    expect(html).not.toContain("Follow us");
+    expect(html).not.toContain("@therickshawhaha");
   });
 });
