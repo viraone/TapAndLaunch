@@ -191,8 +191,8 @@ export function DevPreview() {
             { label: "Home", icon: "home", page_path: "signup" },
             { label: "Comics", icon: "edit", page_path: "contacts" },
             { label: "Hosts", icon: "chat", page_path: "hosts" },
-            { label: "Timer", icon: "remote", page_path: "remote" },
             { label: "DeepSeek", icon: "ai", page_path: "ai" },
+            { label: "Timer", icon: "remote", page_path: "remote" },
           ]}
         />
       </div>
