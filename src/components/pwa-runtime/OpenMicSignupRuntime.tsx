@@ -1606,7 +1606,7 @@ function HostLineup({ client, config, viewerEmail, hostName }: { client: Supabas
         onTap={canControl ? (entry) => void openThread(entry) : undefined}
         canTap={isMessageable}
       />
-      <ShowClockBar clock={clock} started={started} controls={controls} skipName={clock.kind === "idle" && clock.nextIndex >= 0 ? feed.lineup[clock.nextIndex]?.name : undefined} />
+      <ShowClockBar clock={clock} started={started} controls={controls} skipName={clock.kind === "idle" && clock.nextIndex >= 0 && !(hostRow && clock.nextIndex === 0) ? feed.lineup[clock.nextIndex]?.name : undefined} />
     </div>
   );
 }

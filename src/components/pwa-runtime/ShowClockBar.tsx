@@ -18,11 +18,13 @@ export type ShowClockControls = {
  * The show clock, pinned above the tab bar: the digits on the left, STOP and START on the right for hosts. Running:
  * the countdown, red and counting up past the set length. Idle before the show or between comics: the next comic's
  * set length, still. Idle with nobody left (and the show had started): "That's the show" and RESET in START's place.
- * Both buttons are always there so a host's thumb learns where they are; only the one that applies is lit.
- * While nobody is on stage and a comic is on deck, SKIP COMIC sits in STOP's place (STOP cannot be used then).
+ * All three buttons (START | STOP | SKIP COMIC) are always there so a host's thumb learns where they are; only the
+ * ones that apply are lit. SKIP COMIC is lit only while nobody is on stage and a comic (not the host row) is on deck.
  */
 export function ShowClockBar({ clock, started, controls, skipName, defaultConfirming }: { clock: ShowClock; started: boolean; controls?: ShowClockControls; skipName?: string; defaultConfirming?: boolean }) {
-  const [confirming, setConfirming] = useState(defaultConfirming ?? false);
+  const [confirmName, setConfirmName] = useState<string | null>(defaultConfirming ? (skipName ?? "") : null);
+  const confirming = confirmName !== null && confirmName === (skipName ?? "");
+  const setConfirming = (on: boolean) => setConfirmName(on ? (skipName ?? "") : null);
   const running = clock.kind === "running";
   const over = running && clock.remainingMs < 0;
   const hot = running && clock.remainingMs <= 10_000;
