@@ -28,7 +28,7 @@ export function ShowClockBar({ clock, started, controls, skipName, defaultConfir
   const hot = running && clock.remainingMs <= 10_000;
   const done = !running && clock.nextIndex === -1;
   const digits = running ? formatCountdown(clock.remainingMs) : done ? null : formatCountdown(clock.nextMs);
-  const digitSize = digits && digits.length >= 5 ? "text-[2.125rem] min-[390px]:text-[2.75rem]" : "text-[2.75rem]";
+  const digitSize = digits && digits.length >= 5 ? "text-[1.75rem] min-[390px]:text-[2.25rem]" : "text-[2.25rem] min-[390px]:text-[2.5rem]";
   const stopLit = running && !!controls && !controls.busy;
   const startLit = !running && !!controls && !controls.busy && (!done || started);
   const skipSlot = !running && !done && !!skipName;
@@ -36,14 +36,14 @@ export function ShowClockBar({ clock, started, controls, skipName, defaultConfir
   const litStart = "border-transparent bg-primary text-primary-foreground active:opacity-80";
   const litStop = "border-transparent bg-white text-black active:opacity-80";
   const dim = "border-sky-200/30 bg-white/10 text-sky-100/70";
-  const button = "shrink-0 min-w-[4.75rem] rounded-2xl border-2 px-4 py-5 text-base font-black tracking-wider disabled:cursor-default";
-  const skipButton = "shrink-0 min-w-[4.75rem] rounded-2xl border-2 px-2 py-4 text-[13px] font-black leading-tight tracking-wider disabled:cursor-default";
+  const button = "shrink-0 rounded-2xl border-2 px-2.5 py-5 text-[13px] font-black tracking-wide disabled:cursor-default";
+  const skipButton = "shrink-0 rounded-2xl border-2 px-2 py-4 text-[11px] font-black leading-tight tracking-wide disabled:cursor-default";
   const showConfirm = confirming && skipLit;
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+5.75rem)] z-40 px-3">
       <div
         className={
-          "pointer-events-auto relative mx-auto flex max-w-md items-center gap-3 rounded-3xl border-2 px-4 py-3 shadow-lg " +
+          "pointer-events-auto relative mx-auto flex max-w-md items-center gap-2 rounded-3xl border-2 px-3 py-3 shadow-lg " +
           (over ? "border-red-500 bg-red-950" : hot ? "border-red-500 bg-[#1f1f24]" : "border-sky-400 bg-[#0e2a47]")
         }
         role="status"
@@ -68,17 +68,14 @@ export function ShowClockBar({ clock, started, controls, skipName, defaultConfir
             )}
             {controls && (
               <>
-                {skipSlot ? (
-                  <button type="button" aria-label="Skip comic" disabled={!skipLit} onClick={() => setConfirming(true)} className={`${skipButton} ${skipLit ? "border-white/70 bg-transparent text-white active:opacity-80" : dim}`}>
-                    <span className="flex flex-col items-center"><span>SKIP</span><span>COMIC</span></span>
-                  </button>
-                ) : (
-                  <button type="button" className={`${button} ${stopLit ? litStop : dim}`} disabled={!stopLit} onClick={controls.onStop}>
-                    STOP
-                  </button>
-                )}
                 <button type="button" className={`${button} ${startLit ? litStart : dim}`} disabled={!startLit} onClick={done ? controls.onReset : controls.onStart}>
                   {done && started ? "RESET" : "START"}
+                </button>
+                <button type="button" className={`${button} ${stopLit ? litStop : dim}`} disabled={!stopLit} onClick={controls.onStop}>
+                  STOP
+                </button>
+                <button type="button" aria-label="Skip comic" disabled={!skipLit} onClick={() => setConfirming(true)} className={`${skipButton} ${skipLit ? "border-white/70 bg-transparent text-white active:opacity-80" : dim}`}>
+                  <span className="flex flex-col items-center"><span>SKIP</span><span>COMIC</span></span>
                 </button>
               </>
             )}

@@ -25,13 +25,14 @@ describe("ShowClockBar", () => {
   });
   it("five-character digits: smaller below 390px", () => {
     const html = render({ clock: { kind: "running", index: 1, remainingMs: -15000, totalMs: 180000, onDeckIndex: 2 }, started: true, controls });
-    expect(html).toContain("text-[2.125rem]");
-    expect(html).toContain("min-[390px]:text-[2.75rem]");
+    expect(html).toContain("text-[1.75rem]");
+    expect(html).toContain("min-[390px]:text-[2.25rem]");
   });
-  it("four-character digits: always 44px", () => {
+  it("four-character digits: 36px, 40px from 390px up", () => {
     const html = render({ clock: { kind: "running", index: 1, remainingMs: 161000, totalMs: 180000, onDeckIndex: 2 }, started: true, controls });
-    expect(html).toContain("text-[2.75rem]");
-    expect(html).not.toContain("text-[2.125rem]");
+    expect(html).toContain("text-[2.25rem]");
+    expect(html).toContain("min-[390px]:text-[2.5rem]");
+    expect(html).not.toContain("text-[1.75rem]");
   });
   it("buttons are shrink-0", () => {
     const html = render({ clock: { kind: "running", index: 1, remainingMs: 120000, totalMs: 180000, onDeckIndex: 2 }, started: true, controls });
@@ -84,21 +85,24 @@ describe("ShowClockBar", () => {
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>STOP</);
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>START</);
   });
-  it("idle + skipName + controls: skip button in STOP's place, not disabled, no STOP", () => {
+  it("idle + skipName + controls: START, a disabled STOP and a lit SKIP COMIC, in that order", () => {
     const html = render({ clock: { kind: "idle", nextIndex: 1, nextMs: 180000 }, started: false, controls, skipName: "Jason Katz" });
     expect(html).toContain('aria-label="Skip comic"');
-    expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*aria-label="Skip comic"/);
-    expect(html).not.toContain(">STOP<");
+    expect(html).not.toMatch(/<button[^>]*aria-label="Skip comic"[^>]*disabled=""/);
+    expect(html).toContain(">STOP<");
+    expect(html.indexOf(">START<")).toBeLessThan(html.indexOf(">STOP<"));
+    expect(html.indexOf(">STOP<")).toBeLessThan(html.indexOf("Skip comic"));
   });
-  it("running + skipName: STOP shown, no COMIC", () => {
+  it("running + skipName: STOP lit, SKIP COMIC shown but dim", () => {
     const html = render({ clock: { kind: "running", index: 1, remainingMs: 120000, totalMs: 180000, onDeckIndex: 2 }, started: true, controls, skipName: "Jason Katz" });
     expect(html).toContain(">STOP<");
-    expect(html).not.toContain("COMIC");
+    expect(html).toContain('aria-label="Skip comic"');
+    expect(html).toMatch(/<button[^>]*aria-label="Skip comic"[^>]*disabled=""/);
   });
-  it("idle, controls, no skipName: STOP shown, no COMIC", () => {
+  it("idle, controls, no skipName: STOP and a dim SKIP COMIC", () => {
     const html = render({ clock: { kind: "idle", nextIndex: 1, nextMs: 180000 }, started: false, controls });
     expect(html).toContain(">STOP<");
-    expect(html).not.toContain("COMIC");
+    expect(html).toMatch(/<button[^>]*aria-label="Skip comic"[^>]*disabled=""/);
   });
   it("no controls: no COMIC", () => {
     const html = render({ clock: { kind: "running", index: 1, remainingMs: 120000, totalMs: 180000, onDeckIndex: 2 }, started: true });
@@ -111,9 +115,9 @@ describe("ShowClockBar", () => {
     expect(html).toContain(">SKIP<");
     expect(html).not.toContain(">STOP<");
   });
-  it("show over: STOP shown, no COMIC", () => {
+  it("show over: STOP and a dim SKIP COMIC", () => {
     const html = render({ clock: { kind: "idle", nextIndex: -1, nextMs: 0 }, started: true, controls, skipName: "Jason Katz" });
     expect(html).toContain(">STOP<");
-    expect(html).not.toContain("COMIC");
+    expect(html).toMatch(/<button[^>]*aria-label="Skip comic"[^>]*disabled=""/);
   });
 });
