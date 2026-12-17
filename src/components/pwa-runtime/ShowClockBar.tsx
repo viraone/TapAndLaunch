@@ -28,6 +28,7 @@ export function ShowClockBar({ clock, started, controls, skipName, defaultConfir
   const hot = running && clock.remainingMs <= 10_000;
   const done = !running && clock.nextIndex === -1;
   const digits = running ? formatCountdown(clock.remainingMs) : done ? null : formatCountdown(clock.nextMs);
+  const digitSize = digits && digits.length >= 5 ? "text-[2.125rem] min-[390px]:text-[2.75rem]" : "text-[2.75rem]";
   const stopLit = running && !!controls && !controls.busy;
   const startLit = !running && !!controls && !controls.busy && (!done || started);
   const skipSlot = !running && !done && !!skipName;
@@ -35,8 +36,8 @@ export function ShowClockBar({ clock, started, controls, skipName, defaultConfir
   const litStart = "border-transparent bg-primary text-primary-foreground active:opacity-80";
   const litStop = "border-transparent bg-white text-black active:opacity-80";
   const dim = "border-sky-200/30 bg-white/10 text-sky-100/70";
-  const button = "min-w-[4.75rem] rounded-2xl border-2 px-4 py-5 text-base font-black tracking-wider disabled:cursor-default";
-  const skipButton = "min-w-[4.75rem] rounded-2xl border-2 px-2 py-4 text-[13px] font-black leading-tight tracking-wider disabled:cursor-default";
+  const button = "shrink-0 min-w-[4.75rem] rounded-2xl border-2 px-4 py-5 text-base font-black tracking-wider disabled:cursor-default";
+  const skipButton = "shrink-0 min-w-[4.75rem] rounded-2xl border-2 px-2 py-4 text-[13px] font-black leading-tight tracking-wider disabled:cursor-default";
   const showConfirm = confirming && skipLit;
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+5.75rem)] z-40 px-3">
@@ -61,7 +62,7 @@ export function ShowClockBar({ clock, started, controls, skipName, defaultConfir
         ) : (
           <>
             {digits ? (
-              <p className={"flex-1 text-[2.75rem] font-black leading-none tabular-nums tracking-tight " + (hot ? "text-red-400" : "text-white")}>{digits}</p>
+              <p className={"flex-1 " + digitSize + " font-black leading-none tabular-nums tracking-tight " + (hot ? "text-red-400" : "text-white")}>{digits}</p>
             ) : (
               <p className="flex-1 text-base font-black leading-tight text-white">That&apos;s the show</p>
             )}

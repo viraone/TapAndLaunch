@@ -23,6 +23,20 @@ describe("ShowClockBar", () => {
     expect(html).toContain("text-red-400");
     expect(html).toContain("bg-red-950");
   });
+  it("five-character digits: smaller below 390px", () => {
+    const html = render({ clock: { kind: "running", index: 1, remainingMs: -15000, totalMs: 180000, onDeckIndex: 2 }, started: true, controls });
+    expect(html).toContain("text-[2.125rem]");
+    expect(html).toContain("min-[390px]:text-[2.75rem]");
+  });
+  it("four-character digits: always 44px", () => {
+    const html = render({ clock: { kind: "running", index: 1, remainingMs: 161000, totalMs: 180000, onDeckIndex: 2 }, started: true, controls });
+    expect(html).toContain("text-[2.75rem]");
+    expect(html).not.toContain("text-[2.125rem]");
+  });
+  it("buttons are shrink-0", () => {
+    const html = render({ clock: { kind: "running", index: 1, remainingMs: 120000, totalMs: 180000, onDeckIndex: 2 }, started: true, controls });
+    expect(html).toContain("shrink-0");
+  });
   it("last 10 seconds: red digits and a red edge", () => {
     const html = render({ clock: { kind: "running", index: 1, remainingMs: 8000, totalMs: 180000, onDeckIndex: 2 }, started: true, controls });
     expect(html).toContain("0:08");
