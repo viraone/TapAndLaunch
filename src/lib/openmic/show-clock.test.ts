@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { anchorFresh, clockProgress, finishedLabel, finishedRecord, firstComicIndex, onDeckFor, showClock } from "./show-clock";
+import { anchorAfterUnskip, anchorFresh, clockProgress, finishedLabel, finishedRecord, firstComicIndex, onDeckFor, showClock, skippedNames, withoutSkip } from "./show-clock";
 import type { LineupEntry } from "@/lib/openmic/selection";
 import type { Spotlight } from "@/lib/openmic/spotlight";
 
@@ -97,6 +97,99 @@ describe("clockProgress", () => {
   });
   it("stops at 100 once over time", () => {
     expect(clockProgress({ kind: "running", index: 1, remainingMs: -15000, totalMs: 180000, onDeckIndex: 2 })).toBe(100);
+  });
+});
+
+describe("finishedLabel skipped", () => {
+  it("shows skipped for a no-show even when started_at equals stopped_at", () => {
+    expect(finishedLabel({ position: 1, name: "Karen Young", started_at: "2026-11-14T03:00:00.000Z", stopped_at: "2026-11-14T03:00:00.000Z", skipped: true }, "3 min")).toBe("skipped");
+  });
+  it("still shows the usual labels for normal records", () => {
+    const record = { position: 1, name: "Karen Young", started_at: "2026-11-14T03:00:00.000Z", stopped_at: "2026-11-14T03:03:40.000Z" };
+    expect(finishedLabel(record, "3 min")).toBe("+0:40");
+    expect(finishedLabel({ ...record, stopped_at: "2026-11-14T03:02:50.000Z" }, "3 min")).toBe("2:50");
+  });
+});
+
+describe("withoutSkip", () => {
+  const sets = [
+    { position: 1, name: "Karen Young", started_at: "2026-11-14T03:00:00.000Z", stopped_at: "2026-11-14T03:03:40.000Z", skipped: true },
+    { position: 2, name: "Karen Young", started_at: "2026-11-14T03:04:00.000Z", stopped_at: "2026-11-14T03:07:00.000Z" },
+    { position: 3, name: "Evan Hales", started_at: "2026-11-14T03:08:00.000Z", stopped_at: "2026-11-14T03:08:00.000Z", skipped: true },
+  ];
+  it("removes only that name's skipped records", () => {
+    expect(withoutSkip(sets, "Karen Young")).toEqual([sets[1], sets[2]]);
+  });
+  it("keeps a normal record with the same name", () => {
+    expect(withoutSkip(sets, "Karen Young")).toContain(sets[1]);
+  });
+  it("keeps other names' skipped records", () => {
+    expect(withoutSkip(sets, "Karen Young")).toContain(sets[2]);
+  });
+  it("gives [] for undefined", () => {
+    expect(withoutSkip(undefined, "Karen Young")).toEqual([]);
+  });
+});
+
+describe("skippedNames", () => {
+  const lineup = [entry("Viradeth", "5 min"), entry("Karen Young", "3 min"), entry("Evan Hales", "3 min"), entry("Jason Katz", "3 min")];
+  it("returns skipped names in order", () => {
+    const sets = [
+      { position: 1, name: "Karen Young", started_at: "2026-11-14T03:00:00.000Z", stopped_at: "2026-11-14T03:00:00.000Z", skipped: true },
+      { position: 2, name: "Evan Hales", started_at: "2026-11-14T03:01:00.000Z", stopped_at: "2026-11-14T03:01:00.000Z", skipped: true },
+    ];
+    expect(skippedNames(sets, lineup)).toEqual(["Karen Young", "Evan Hales"]);
+  });
+  it("ignores normal records", () => {
+    const sets = [
+      { position: 1, name: "Karen Young", started_at: "2026-11-14T03:00:00.000Z", stopped_at: "2026-11-14T03:03:40.000Z" },
+      { position: 2, name: "Evan Hales", started_at: "2026-11-14T03:01:00.000Z", stopped_at: "2026-11-14T03:01:00.000Z", skipped: true },
+    ];
+    expect(skippedNames(sets, lineup)).toEqual(["Evan Hales"]);
+  });
+  it("drops a skipped name not in the lineup", () => {
+    const sets = [
+      { position: 1, name: "Ghost", started_at: "2026-11-14T03:00:00.000Z", stopped_at: "2026-11-14T03:00:00.000Z", skipped: true },
+      { position: 2, name: "Evan Hales", started_at: "2026-11-14T03:01:00.000Z", stopped_at: "2026-11-14T03:01:00.000Z", skipped: true },
+    ];
+    expect(skippedNames(sets, lineup)).toEqual(["Evan Hales"]);
+  });
+  it("returns each name once", () => {
+    const sets = [
+      { position: 1, name: "Karen Young", started_at: "2026-11-14T03:00:00.000Z", stopped_at: "2026-11-14T03:00:00.000Z", skipped: true },
+      { position: 2, name: "Karen Young", started_at: "2026-11-14T03:01:00.000Z", stopped_at: "2026-11-14T03:01:00.000Z", skipped: true },
+    ];
+    expect(skippedNames(sets, lineup)).toEqual(["Karen Young"]);
+  });
+  it("gives [] for undefined", () => {
+    expect(skippedNames(undefined, lineup)).toEqual([]);
+  });
+});
+
+describe("anchorAfterUnskip", () => {
+  const lineup = [entry("Viradeth", "5 min"), entry("Karen Young", "3 min"), entry("Evan Hales", "3 min"), entry("Jason Katz", "3 min")];
+  it("uses the last remaining record with its position from the lineup", () => {
+    const sets = [
+      { position: 1, name: "Karen Young", started_at: "2026-11-14T03:00:00.000Z", stopped_at: "2026-11-14T03:03:40.000Z" },
+      { position: 2, name: "Evan Hales", started_at: "2026-11-14T03:04:00.000Z", stopped_at: "2026-11-14T03:07:00.000Z" },
+    ];
+    expect(anchorAfterUnskip(sets, lineup, "Jason Katz")).toEqual({ sets, anchor: { position: 2, name: "Evan Hales" } });
+  });
+  it("passes over a last record whose name is not in the lineup", () => {
+    const sets = [
+      { position: 1, name: "Karen Young", started_at: "2026-11-14T03:00:00.000Z", stopped_at: "2026-11-14T03:03:40.000Z" },
+      { position: 9, name: "Ghost", started_at: "2026-11-14T03:04:00.000Z", stopped_at: "2026-11-14T03:07:00.000Z" },
+    ];
+    expect(anchorAfterUnskip(sets, lineup, "Jason Katz")).toEqual({ sets, anchor: { position: 1, name: "Karen Young" } });
+  });
+  it("gives anchor null when no remaining records", () => {
+    const sets = [
+      { position: 1, name: "Karen Young", started_at: "2026-11-14T03:00:00.000Z", stopped_at: "2026-11-14T03:03:40.000Z", skipped: true },
+    ];
+    expect(anchorAfterUnskip(sets, lineup, "Karen Young")).toEqual({ sets: [], anchor: null });
+  });
+  it("gives { sets: [], anchor: null } for undefined sets", () => {
+    expect(anchorAfterUnskip(undefined, lineup, "Karen Young")).toEqual({ sets: [], anchor: null });
   });
 });
 

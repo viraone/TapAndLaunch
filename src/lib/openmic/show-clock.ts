@@ -68,6 +68,7 @@ export function finishedRecord(sets: SetRecord[] | undefined, index: number, nam
 /** How a finished comic did: "2:50" (their time on stage) when inside their set length, "+0:40" when over. */
 export function finishedLabel(record: SetRecord | undefined, setLength: string): string | null {
   if (!record) return null;
+  if (record.skipped) return "skipped";
   const started = parseSetAt(record.started_at);
   const stopped = parseSetAt(record.stopped_at);
   if (!Number.isFinite(started) || !Number.isFinite(stopped) || stopped < started) return null;
@@ -79,4 +80,39 @@ export function finishedLabel(record: SetRecord | undefined, setLength: string):
 export function clockProgress(clock: ShowClock): number | undefined {
   if (clock.kind !== "running") return undefined;
   return Math.max(0, Math.min(100, 100 * (1 - clock.remainingMs / clock.totalMs)));
+}
+
+/** The finished sets without the skipped records for one name; a comic who really performed stays. */
+export function withoutSkip(sets: SetRecord[] | undefined, name: string): SetRecord[] {
+  if (!sets) return [];
+  return sets.filter((s) => !(s.skipped === true && s.name === name));
+}
+
+/** The names of skipped records still in the lineup, in the order they were skipped, each once. */
+export function skippedNames(sets: SetRecord[] | undefined, lineup: { name: string }[]): string[] {
+  if (!sets) return [];
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const s of sets) {
+    if (s.skipped === true && lineup.some((e) => e.name === s.name) && !seen.has(s.name)) {
+      seen.add(s.name);
+      result.push(s.name);
+    }
+  }
+  return result;
+}
+
+/** The anchor after unskipping a comic: the last remaining record whose name is still in the lineup. */
+export function anchorAfterUnskip(sets: SetRecord[] | undefined, lineup: LineupEntry[], name: string): { sets: SetRecord[]; anchor: { position: number; name: string } | null } {
+  const remaining = withoutSkip(sets, name);
+  let anchor: { position: number; name: string } | null = null;
+  for (let i = remaining.length - 1; i >= 0; i--) {
+    const record = remaining[i]!;
+    const index = lineup.findIndex((e) => e.name === record.name);
+    if (index >= 0) {
+      anchor = { position: index, name: record.name };
+      break;
+    }
+  }
+  return { sets: remaining, anchor };
 }

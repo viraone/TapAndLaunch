@@ -16,7 +16,7 @@ import { setSignedInName } from "@/lib/openmic/signed-in-name";
 import { canTapOnDeck, spotlightIndex, useSpotlight, ymd } from "@/lib/openmic/spotlight";
 import { pushUpNext } from "@/lib/openmic/spotlight-actions";
 import { clockProgress, finishedLabel, finishedRecord, onDeckFor, showClock, type ShowClock } from "@/lib/openmic/show-clock";
-import { resetClock, startClock, stopClock } from "@/lib/openmic/show-clock-actions";
+import { resetClock, skipComic, startClock, stopClock } from "@/lib/openmic/show-clock-actions";
 import { CLOCK_DEADLINE_MS, withDeadline } from "@/lib/openmic/with-deadline";
 import { formatCountdown } from "@/lib/openmic/tv-timer";
 import { useSecond } from "@/lib/openmic/use-second";
@@ -1366,6 +1366,7 @@ export function LineupList({
           const performing = i === performingIndex;
           const onDeck = !performing && i === onDeckIndex;
           const result = performing ? null : (finished?.[i] ?? null);
+          const skipped = result === "skipped";
           const accent = performing || onDeck;
           const tappable = !!onTap && (!canTap || canTap(entry));
           const fill = performing
@@ -1452,7 +1453,7 @@ export function LineupList({
                   (big ? " md:w-44 md:text-4xl 2xl:w-56 2xl:text-5xl" : "")
                 }
               >
-                {result && <Check className={"h-3.5 w-3.5 shrink-0 " + (big ? "md:h-6 md:w-6" : "")} aria-hidden="true" />}
+                {result && (skipped ? <span className={"text-[10px] font-black uppercase tracking-[0.15em]" + (big ? " md:text-lg" : "")}>No show</span> : <Check className={"h-3.5 w-3.5 shrink-0 " + (big ? "md:h-6 md:w-6" : "")} aria-hidden="true" />)}
                 {result ? null : (
                   <span className="flex flex-col items-end leading-none">
                     {!performing && !(hostRow && i === 0) && <span className={"mb-1 text-[9px] font-black uppercase tracking-[0.2em] " + (onDeck ? "opacity-70 " : "text-primary ") + (big ? "md:text-sm" : "")}>Est.</span>}
@@ -1569,6 +1570,18 @@ function HostLineup({ client, config, viewerEmail, hostName }: { client: Supabas
           void run(() => stopClock(client, spotlight));
         },
         onReset: () => void run(() => resetClock(client, showYmd)),
+        onSkip: () => {
+          if (clock.kind !== "idle" || clock.nextIndex < 0) return;
+          const index = clock.nextIndex;
+          void run(
+            () => skipComic(client, spotlight, showYmd, feed.lineup, index),
+            () => {
+              // The comic after the no-show is now on deck: buzz them, same as START does.
+              const next = feed.lineup[index + 1];
+              if (next) void client.auth.getSession().then(({ data }) => pushUpNext(next.name, data.session?.access_token));
+            },
+          );
+        },
       }
     : undefined;
   return (
@@ -1591,7 +1604,7 @@ function HostLineup({ client, config, viewerEmail, hostName }: { client: Supabas
         onTap={canControl ? (entry) => void openThread(entry) : undefined}
         canTap={isMessageable}
       />
-      <ShowClockBar clock={clock} started={started} controls={controls} />
+      <ShowClockBar clock={clock} started={started} controls={controls} skipName={clock.kind === "idle" && clock.nextIndex >= 0 ? feed.lineup[clock.nextIndex]?.name : undefined} />
     </div>
   );
 }

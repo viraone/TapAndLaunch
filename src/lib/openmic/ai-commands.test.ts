@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  addToMove,
   EDITS_NOT_LIVE,
   bareNameCommand,
   buildSystemPrompt,
+  fullNameMatch,
   isRemovalCommand,
   isSheetCommand,
   matchComic,
@@ -11,6 +13,8 @@ import {
   previewCommand,
   removalReply,
   resolveSheetCommand,
+  skippedMatch,
+  skipTarget,
   spotlightReply,
   type LineupCommand,
 } from "./ai-commands";
@@ -343,7 +347,7 @@ describe("previewCommand", () => {
   it("refuses to add someone already on the lineup", () => {
     const result = previewCommand({ type: "add", name: "jeff morris", position: "end" }, LINEUP);
     expect(result.ok).toBe(false);
-    expect(result.text).toContain("already on the lineup");
+    expect(result.text).toContain("already on tonight's lineup");
   });
 
   it("asks where a new comic goes when above or below has no name", () => {
@@ -474,5 +478,169 @@ describe("buildSystemPrompt", () => {
     expect(prompt).toContain("remove, no_show, back, add, move and swap happen right away");
     expect(prompt).toContain("happen right away");
     expect(prompt).toContain("undo is not available yet");
+  });
+});
+
+const SKIPPED_LINEUP = [
+  { name: "Viradeth" },
+  { name: "Jason Katz" },
+  { name: "April Lotshaw" },
+  { name: "Sam Jones" },
+  { name: "Noah Rubin" },
+];
+const SKIPPED = ["April Lotshaw"];
+
+describe("fullNameMatch", () => {
+  it("matches a full name with one letter off", () => {
+    expect(fullNameMatch("apil lotshaw", SKIPPED_LINEUP)).toEqual({ index: 2, name: "April Lotshaw" });
+  });
+
+  it("matches an exact full name in a different case", () => {
+    expect(fullNameMatch("april lotshaw", SKIPPED_LINEUP)).toEqual({ index: 2, name: "April Lotshaw" });
+  });
+
+  it("does not match when a word is too short to be a typo", () => {
+    expect(fullNameMatch("Sam Lee", SKIPPED_LINEUP)).toBeNull();
+  });
+
+  it("does not match a one-word name", () => {
+    expect(fullNameMatch("april", SKIPPED_LINEUP)).toBeNull();
+  });
+
+  it("returns null when two entries match", () => {
+    expect(fullNameMatch("jon smath", [{ name: "Jon Smyth" }, { name: "Jon Smith" }])).toBeNull();
+  });
+});
+
+describe("matchComic", () => {
+  it("matches a full name with one letter off", () => {
+    expect(matchComic("apil lotshaw", SKIPPED_LINEUP)).toEqual({ kind: "one", name: "April Lotshaw" });
+  });
+
+  it("still finds a first name", () => {
+    expect(matchComic("Sam", SKIPPED_LINEUP)).toEqual({ kind: "one", name: "Sam Jones" });
+  });
+
+  it("still says none for a stranger", () => {
+    expect(matchComic("zzz qqq", SKIPPED_LINEUP)).toEqual({ kind: "none" });
+  });
+});
+
+describe("skippedMatch", () => {
+  it("returns the skipped comic's full name for a first name", () => {
+    expect(skippedMatch("april", SKIPPED_LINEUP, SKIPPED)).toBe("April Lotshaw");
+  });
+
+  it("returns null for a comic who is not skipped", () => {
+    expect(skippedMatch("Jason", SKIPPED_LINEUP, SKIPPED)).toBeNull();
+  });
+
+  it("returns the skipped comic's full name for a near full name", () => {
+    expect(skippedMatch("apil lotshaw", SKIPPED_LINEUP, SKIPPED)).toBe("April Lotshaw");
+  });
+});
+
+describe("addToMove", () => {
+  it("turns an add of a skipped comic into a move", () => {
+    expect(addToMove({ type: "add", name: "April Lotshaw", position: "below", of: "Noah Rubin" }, SKIPPED_LINEUP, SKIPPED)).toEqual({
+      type: "move",
+      name: "April Lotshaw",
+      position: "below",
+      of: "Noah Rubin",
+    });
+  });
+
+  it("uses the lineup's full name for the move", () => {
+    expect(addToMove({ type: "add", name: "apil lotshaw", position: "below", of: "Noah Rubin" }, SKIPPED_LINEUP, SKIPPED)).toEqual({
+      type: "move",
+      name: "April Lotshaw",
+      position: "below",
+      of: "Noah Rubin",
+    });
+  });
+
+  it("leaves an add of a comic who is not skipped unchanged", () => {
+    const command: LineupCommand = { type: "add", name: "Jason Katz", position: "below", of: "Noah Rubin" };
+    expect(addToMove(command, SKIPPED_LINEUP, SKIPPED)).toBe(command);
+  });
+
+  it("leaves a remove command unchanged", () => {
+    const command: LineupCommand = { type: "remove", name: "April Lotshaw" };
+    expect(addToMove(command, SKIPPED_LINEUP, SKIPPED)).toBe(command);
+  });
+});
+
+describe("skipTarget", () => {
+  it("finds the skipped comic in an add", () => {
+    expect(skipTarget({ type: "add", name: "April Lotshaw", position: "end" }, SKIPPED_LINEUP, SKIPPED)).toBe("April Lotshaw");
+  });
+
+  it("finds the skipped comic in an on_deck", () => {
+    expect(skipTarget({ type: "on_deck", name: "April" }, SKIPPED_LINEUP, SKIPPED)).toBe("April Lotshaw");
+  });
+
+  it("finds the skipped comic in a move", () => {
+    expect(skipTarget({ type: "move", name: "April Lotshaw", position: "top" }, SKIPPED_LINEUP, SKIPPED)).toBe("April Lotshaw");
+  });
+
+  it("finds the skipped comic in a swap's other name", () => {
+    expect(skipTarget({ type: "swap", name: "Jason Katz", other: "April" }, SKIPPED_LINEUP, SKIPPED)).toBe("April Lotshaw");
+  });
+
+  it("returns null for a remove", () => {
+    expect(skipTarget({ type: "remove", name: "April Lotshaw" }, SKIPPED_LINEUP, SKIPPED)).toBeNull();
+  });
+
+  it("returns null for an on_deck of a comic who is not skipped", () => {
+    expect(skipTarget({ type: "on_deck", name: "Jason" }, SKIPPED_LINEUP, SKIPPED)).toBeNull();
+  });
+});
+
+describe("previewCommand with skipped comics", () => {
+  it("previews an add of a skipped comic as a move", () => {
+    const result = previewCommand({ type: "add", name: "April Lotshaw", position: "below", of: "Noah Rubin" }, SKIPPED_LINEUP, SKIPPED);
+    expect(result.ok).toBe(true);
+    expect(result.text).toContain("Would move April Lotshaw below Noah Rubin");
+  });
+
+  it("refuses an add of a comic already on the lineup", () => {
+    const result = previewCommand({ type: "add", name: "Jason Katz", position: "end" }, SKIPPED_LINEUP);
+    expect(result.ok).toBe(false);
+    expect(result.text).toContain("already on tonight's lineup, number 2");
+  });
+
+  it("previews adding a new comic at the end", () => {
+    expect(previewCommand({ type: "add", name: "Sam Lee", position: "end" }, SKIPPED_LINEUP)).toEqual({ ok: true, text: "Would add Sam Lee at the end." });
+  });
+
+  it("previews an add of a near-named skipped comic as a move", () => {
+    const result = previewCommand({ type: "add", name: "apil lotshaw", position: "below", of: "Noah Rubin" }, SKIPPED_LINEUP, SKIPPED);
+    expect(result.ok).toBe(true);
+    expect(result.text).toContain("Would move April Lotshaw below Noah Rubin");
+  });
+});
+
+describe("buildSystemPrompt with skipped comics", () => {
+  const ONE = [{ name: "April Lotshaw", set_length: "5 min", start_time: "8:10 PM" }];
+
+  it("lists the skipped comics", () => {
+    const prompt = buildSystemPrompt(ONE, null, ["April Lotshaw"]);
+    expect(prompt).toContain("Skipped tonight (no-shows who are still on the lineup): April Lotshaw.");
+    expect(prompt).toContain("Never use add for someone who is already on the lineup");
+  });
+
+  it("does not mention skipped comics when there are none", () => {
+    const prompt = buildSystemPrompt(ONE, null, []);
+    expect(prompt).not.toContain("Skipped tonight");
+    expect(prompt).toContain("Never use add for someone who is already on the lineup");
+  });
+
+  it("tells the model to answer an add of an existing comic with a move, with or without skipped comics", () => {
+    for (const skipped of [["April Lotshaw"], []]) {
+      const prompt = buildSystemPrompt(ONE, null, skipped);
+      expect(prompt).toContain("never refuse and never say you cannot");
+      expect(prompt).toContain("Moving Sam Lee below Pat Doe.");
+      expect(prompt).toContain("A skipped comic is a no-show who has now arrived");
+    }
   });
 });

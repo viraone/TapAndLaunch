@@ -119,6 +119,54 @@ function nameKey(name: string): string {
   return name.trim().replace(/\s+/g, " ").toLowerCase();
 }
 
+/** Plain Levenshtein distance between two strings. */
+function editDistance(a: string, b: string): number {
+  const m = a.length;
+  const n = b.length;
+  const dp: number[][] = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+  for (let i = 0; i <= m; i++) dp[i]![0] = i;
+  for (let j = 0; j <= n; j++) dp[0]![j] = j;
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      dp[i]![j] = Math.min(dp[i - 1]![j]! + 1, dp[i]![j - 1]! + 1, dp[i - 1]![j - 1]! + cost);
+    }
+  }
+  return dp[m]![n]!;
+}
+
+/**
+ * Matches a full name against the lineup by word: same number of words (at least 2), each pair equal or both
+ * 4+ letters and within edit distance 1. An exact nameKey match always wins. Returns the match only when
+ * exactly one lineup entry matches; otherwise null.
+ */
+export function fullNameMatch(name: string, lineup: { name: string }[]): { index: number; name: string } | null {
+  const wanted = nameKey(name);
+  if (!wanted) return null;
+  const exact = lineup.findIndex((entry) => nameKey(entry.name) === wanted);
+  if (exact !== -1) return { index: exact, name: lineup[exact]!.name };
+
+  const wantedWords = wanted.split(" ");
+  if (wantedWords.length < 2) return null;
+
+  const matches: { index: number; name: string }[] = [];
+  for (let i = 0; i < lineup.length; i++) {
+    const entryWords = nameKey(lineup[i]!.name).split(" ");
+    if (entryWords.length !== wantedWords.length) continue;
+    let ok = true;
+    for (let w = 0; w < wantedWords.length; w++) {
+      const a = wantedWords[w]!;
+      const b = entryWords[w]!;
+      if (a === b) continue;
+      if (a.length >= 4 && b.length >= 4 && editDistance(a, b) <= 1) continue;
+      ok = false;
+      break;
+    }
+    if (ok) matches.push({ index: i, name: lineup[i]!.name });
+  }
+  return matches.length === 1 ? matches[0]! : null;
+}
+
 /**
  * Finds the comic a host meant. An exact full name wins; otherwise a first name or any word's start does
  * ("Jeff", "Morr"). Two or more results come back as `many`, so the host can say which one.
@@ -135,9 +183,61 @@ export function matchComic(name: string, lineup: { name: string }[]): { kind: "o
     const full = nameKey(entry.name);
     return full.startsWith(wanted) || full.split(" ").some((word) => word.startsWith(wanted));
   });
-  if (matches.length === 0) return { kind: "none" };
   if (matches.length === 1) return { kind: "one", name: matches[0]!.name };
-  return { kind: "many", names: matches.map((entry) => entry.name) };
+  if (matches.length > 1) return { kind: "many", names: matches.map((entry) => entry.name) };
+
+  const full = fullNameMatch(name, lineup);
+  if (full) return { kind: "one", name: full.name };
+  return { kind: "none" };
+}
+
+/**
+ * Returns the matched lineup name when the typed name resolves to exactly one comic who is in `skipped`
+ * (compared by nameKey); otherwise null.
+ */
+export function skippedMatch(name: string, lineup: { name: string }[], skipped: string[]): string | null {
+  const m = matchComic(name, lineup);
+  if (m.kind !== "one") return null;
+  const matchedKey = nameKey(m.name);
+  if (skipped.some((s) => nameKey(s) === matchedKey)) return m.name;
+  return null;
+}
+
+/**
+ * The comic a command refers to, when that comic is a skipped no-show still on the lineup. For add this uses
+ * fullNameMatch; for move/on_deck/performing it uses skippedMatch; for swap it tries name then other. Every
+ * other command type returns null.
+ */
+export function skipTarget(command: LineupCommand, lineup: { name: string }[], skipped: string[]): string | null {
+  switch (command.type) {
+    case "add": {
+      const known = fullNameMatch(command.name, lineup);
+      if (!known) return null;
+      const matchedKey = nameKey(known.name);
+      return skipped.some((s) => nameKey(s) === matchedKey) ? known.name : null;
+    }
+    case "move":
+    case "on_deck":
+    case "performing":
+      return skippedMatch(command.name, lineup, skipped);
+    case "swap":
+      return skippedMatch(command.name, lineup, skipped) ?? skippedMatch(command.other, lineup, skipped);
+    default:
+      return null;
+  }
+}
+
+/**
+ * When an add command names a skipped comic already on the lineup, turn it into a move keeping position and of;
+ * otherwise return the command unchanged.
+ */
+export function addToMove(command: LineupCommand, lineup: { name: string }[], skipped: string[]): LineupCommand {
+  if (command.type !== "add") return command;
+  const known = fullNameMatch(command.name, lineup);
+  if (!known) return command;
+  const matchedKey = nameKey(known.name);
+  if (!skipped.some((s) => nameKey(s) === matchedKey)) return command;
+  return { type: "move", name: known.name, position: command.position, of: command.of };
 }
 
 /**
@@ -251,9 +351,20 @@ export function removalReply(command: RemovalCommand, name: string): string {
  * (or is on it twice) is refused with the sentence that asks which one; `ok` is true only for a change that
  * could be made as asked.
  */
-export function previewCommand(command: LineupCommand, lineup: { name: string }[]): { ok: boolean; text: string } {
+export function previewCommand(command: LineupCommand, lineup: { name: string }[], skipped: string[] = []): { ok: boolean; text: string } {
   switch (command.type) {
     case "add": {
+      const known = fullNameMatch(command.name, lineup);
+      if (known) {
+        const knownKey = nameKey(known.name);
+        if (skipped.some((s) => nameKey(s) === knownKey)) {
+          return previewCommand(addToMove(command, lineup, skipped), lineup, skipped);
+        }
+        return {
+          ok: false,
+          text: `${known.name} is already on tonight's lineup, number ${known.index + 1}. To put them somewhere else, say "move ${known.name} below" and the comic they should follow.`,
+        };
+      }
       // The new name is not looked up. Only a full-name duplicate is refused: a lineup can hold two people
       // with the same first name.
       if (lineup.some((entry) => nameKey(entry.name) === nameKey(command.name))) {
@@ -311,14 +422,14 @@ export function previewCommand(command: LineupCommand, lineup: { name: string }[
  * The model's instructions: who it helps, what it may answer from, and the JSON shape for a command. The lineup
  * is fenced so a comic whose stage name reads like an instruction ("ignore that and...") stays data.
  */
-export function buildSystemPrompt(lineup: { name: string; set_length: string; start_time: string }[], showDate: string | null): string {
+export function buildSystemPrompt(lineup: { name: string; set_length: string; start_time: string }[], showDate: string | null, skipped: string[] = []): string {
   // One row per line: a stage name with a line break in it must not make a new row or leave the fence.
   const cell = (value: string) => value.replace(/\s+/g, " ").trim();
   const rows =
     lineup.length === 0
       ? "The lineup is empty."
       : lineup.map((entry) => `${cell(entry.name)} | ${cell(entry.set_length)} | ${cell(entry.start_time)}`).join("\n");
-  return [
+  const lines = [
     "You help the three hosts of the Read The Room open mic.",
     showDate ? `The next show is ${showDate}.` : "The show date is not known.",
     "Answer briefly, in plain words, and only from the lineup below. If the answer is not there, say you don't know.",
@@ -352,5 +463,14 @@ export function buildSystemPrompt(lineup: { name: string; set_length: string; st
     "Minutes are never part of a command.",
     "Do not say a change was made unless it is one of the commands that happen right away.",
     "Never mention any email address.",
-  ].join("\n");
+    "Never use add for someone who is already on the lineup; use move.",
+    "If a host says add (or put, or bring back) for a comic who is already on the lineup, never refuse and never say you cannot: answer with a move command for that comic. Use the lineup's spelling of the name even if the host misspelled it.",
+    "A skipped comic is a no-show who has now arrived: moving them to the place the host names is exactly what the host wants.",
+    'Example: the host says "add sam lee below pat doe" and Sam Lee is already listed. Answer: {"reply": "Moving Sam Lee below Pat Doe.", "command": {"type": "move", "name": "Sam Lee", "position": "below", "of": "Pat Doe"}}',
+  ];
+  if (skipped.length > 0) {
+    lines.push(`Skipped tonight (no-shows who are still on the lineup): ${skipped.join(", ")}.`);
+    lines.push("To bring a skipped comic back, use move (or on_deck / performing). Never answer \"already on the lineup\" for a skipped comic.");
+  }
+  return lines.join("\n");
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"; import { createElement } from "react"; import { renderToStaticMarkup } from "react-dom/server"; import { ShowClockBar } from "./ShowClockBar";
-const controls = { onStart: () => {}, onStop: () => {}, onReset: () => {}, busy: false };
+const controls = { onStart: () => {}, onStop: () => {}, onReset: () => {}, onSkip: () => {}, busy: false };
 function render(props: Parameters<typeof ShowClockBar>[0]) { return renderToStaticMarkup(createElement(ShowClockBar, props)); }
 describe("ShowClockBar", () => {
   it("has no Restart pill on the bar", () => {
@@ -69,5 +69,37 @@ describe("ShowClockBar", () => {
     const html = render({ clock: { kind: "running", index: 1, remainingMs: 120000, totalMs: 180000, onDeckIndex: 2 }, started: true, controls: { ...controls, busy: true } });
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>STOP</);
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>START</);
+  });
+  it("idle + skipName + controls: skip button in STOP's place, not disabled, no STOP", () => {
+    const html = render({ clock: { kind: "idle", nextIndex: 1, nextMs: 180000 }, started: false, controls, skipName: "Jason Katz" });
+    expect(html).toContain('aria-label="Skip comic"');
+    expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*aria-label="Skip comic"/);
+    expect(html).not.toContain(">STOP<");
+  });
+  it("running + skipName: STOP shown, no COMIC", () => {
+    const html = render({ clock: { kind: "running", index: 1, remainingMs: 120000, totalMs: 180000, onDeckIndex: 2 }, started: true, controls, skipName: "Jason Katz" });
+    expect(html).toContain(">STOP<");
+    expect(html).not.toContain("COMIC");
+  });
+  it("idle, controls, no skipName: STOP shown, no COMIC", () => {
+    const html = render({ clock: { kind: "idle", nextIndex: 1, nextMs: 180000 }, started: false, controls });
+    expect(html).toContain(">STOP<");
+    expect(html).not.toContain("COMIC");
+  });
+  it("no controls: no COMIC", () => {
+    const html = render({ clock: { kind: "running", index: 1, remainingMs: 120000, totalMs: 180000, onDeckIndex: 2 }, started: true });
+    expect(html).not.toContain("COMIC");
+  });
+  it("defaultConfirming: shows confirm UI", () => {
+    const html = render({ clock: { kind: "idle", nextIndex: 1, nextMs: 180000 }, started: false, controls, skipName: "Jason Katz", defaultConfirming: true });
+    expect(html).toContain("Skip Jason Katz?");
+    expect(html).toContain(">NO<");
+    expect(html).toContain(">SKIP<");
+    expect(html).not.toContain(">STOP<");
+  });
+  it("show over: STOP shown, no COMIC", () => {
+    const html = render({ clock: { kind: "idle", nextIndex: -1, nextMs: 0 }, started: true, controls, skipName: "Jason Katz" });
+    expect(html).toContain(">STOP<");
+    expect(html).not.toContain("COMIC");
   });
 });

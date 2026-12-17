@@ -3,6 +3,7 @@ import { getPublishedApp } from "@/lib/pwa/data";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { comicFromToken, isHostToken, showProjectFor } from "@/lib/openmic/push-server";
 import {
+  addToMove,
   bareNameCommand,
   buildSystemPrompt,
   isRemovalCommand,
@@ -13,6 +14,7 @@ import {
   previewCommand,
   removalReply,
   resolveSheetCommand,
+  skipTarget,
   UNDO_NOT_AVAILABLE,
   type LineupCommand,
 } from "@/lib/openmic/ai-commands";
@@ -33,6 +35,7 @@ const BodySchema = z.object({
   token: z.string().min(20),
   messages: z.array(MessageSchema).min(1).max(12),
   status: z.string().optional(),
+  skipped: z.array(z.unknown()).optional(),
 });
 
 /** The app's AI block (open_mic_signup, view "ai"), read on the server so the lineup link stays out of the page. */
@@ -93,6 +96,9 @@ export async function POST(request: Request, context: { params: Promise<{ appSlu
 
   const token = parsed.data.token;
   const status = (parsed.data.status ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
+  const skipped = Array.isArray(parsed.data.skipped)
+    ? parsed.data.skipped.filter((s): s is string => typeof s === "string").map((s) => s.slice(0, 80)).slice(0, 30)
+    : [];
   const who = await comicFromToken(project, token);
   if (!who) return Response.json({ error: "Sign in again" }, { status: 401 });
   if (!(await isHostToken(project, token))) return Response.json({ error: "Not for you" }, { status: 403 });
@@ -114,8 +120,8 @@ export async function POST(request: Request, context: { params: Promise<{ appSlu
   const removed = raw && stored && stored.show_date === raw.show_date ? stored : null;
   const feed = raw ? applyRemovals(raw, removed) : null;
   const system = feed
-    ? buildSystemPrompt(feed.lineup, feed.show_date || null)
-    : `${buildSystemPrompt([], null)}\n\nThe lineup could not be loaded just now.`;
+    ? buildSystemPrompt(feed.lineup, feed.show_date || null, skipped)
+    : `${buildSystemPrompt([], null, skipped)}\n\nThe lineup could not be loaded just now.`;
   const systemWithStatus = status ? `${system}\n\nLive show status from the hosts' timer (trust it when asked who is on stage or on deck): ${status}` : system;
 
   // A message that is only a comic's name is on_deck, read here so it is instant and cannot be misread.
@@ -134,6 +140,8 @@ export async function POST(request: Request, context: { params: Promise<{ appSlu
   }
   if (!command) return Response.json({ reply, command: null });
 
+  command = addToMove(command, feed?.lineup ?? [], skipped);
+
   // remove, no_show and back are live: they hide or restore a name in the overlay right away.
   if (isRemovalCommand(command)) {
     const removedRows = (removed?.names ?? []).map((name) => ({ name }));
@@ -146,10 +154,10 @@ export async function POST(request: Request, context: { params: Promise<{ appSlu
     return Response.json({ reply: removalReply(command, match.name), command: { ...command, name: match.name } });
   }
 
-  const preview = previewCommand(command, feed?.lineup ?? []);
+  const preview = previewCommand(command, feed?.lineup ?? [], skipped);
   if (!preview.ok) return Response.json({ reply: preview.text, command: null });
   // on_deck and performing are live on the hosts' phone, so they carry no "preview only" line.
-  if (isSpotlightCommand(command)) return Response.json({ reply: preview.text, command });
+  if (isSpotlightCommand(command)) return Response.json({ reply: preview.text, command, unskip: skipTarget(command, feed?.lineup ?? [], skipped) ?? undefined });
 
   // add, move and swap edit the Google Sheet; the lineup feed shows the change within a minute.
   if (isSheetCommand(command)) {
@@ -163,6 +171,7 @@ export async function POST(request: Request, context: { params: Promise<{ appSlu
       reply: result.ok ? `${result.text} The lineup updates within a minute.` : result.text,
       command: null,
       changed: result.ok,
+      unskip: result.ok ? (skipTarget(command, feed?.lineup ?? [], skipped) ?? undefined) : undefined,
     });
   }
   if (command.type === "undo") return Response.json({ reply: UNDO_NOT_AVAILABLE, command: null });

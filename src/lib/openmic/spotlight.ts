@@ -9,7 +9,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { LineupEntry } from "@/lib/openmic/selection";
 
 /** One finished set: who, where in the lineup, and the START and STOP moments. */
-export type SetRecord = { position: number; name: string; started_at: string; stopped_at: string };
+export type SetRecord = { position: number; name: string; started_at: string; stopped_at: string; skipped?: boolean };
 
 export interface Spotlight {
   /** YYYY-MM-DD of the show it was set for, or null when it has never been set. */

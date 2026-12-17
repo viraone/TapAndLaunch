@@ -36,7 +36,7 @@ const THEME = {
   color: "#f4f4f5",
 } as CSSProperties;
 
-const controls = { onStart: () => {}, onStop: () => {}, onReset: () => {}, busy: false };
+const controls = { onStart: () => {}, onStop: () => {}, onReset: () => {}, onSkip: () => {}, busy: false };
 const running = (remainingMs: number): ShowClock => ({ kind: "running", index: 1, remainingMs, totalMs: 180000, onDeckIndex: 2 });
 const idle: ShowClock = { kind: "idle", nextIndex: 2, nextMs: 180000 };
 const done: ShowClock = { kind: "idle", nextIndex: -1, nextMs: 0 };
@@ -59,12 +59,13 @@ const HEADER_THEME: ThemeConfig = {
   header_action: { label: "Profile", icon: "user", page_path: "profile" },
 };
 
-const BARS: { label: string; clock: ShowClock; started: boolean }[] = [
-  { label: "Host bar: before the show", clock: idle, started: false },
+const BARS: { label: string; clock: ShowClock; started: boolean; skipName?: string; defaultConfirming?: boolean }[] = [
+  { label: "Host bar: before the show", clock: idle, started: false, skipName: "Jason Katz" },
   { label: "Host bar: running 2:41", clock: running(161000), started: true },
   { label: "Host bar: last 10 s", clock: running(8000), started: true },
   { label: "Host bar: over time", clock: running(-15000), started: true },
-  { label: "Host bar: between comics", clock: idle, started: true },
+  { label: "Host bar: between comics", clock: idle, started: true, skipName: "Jason Katz" },
+  { label: "Skip confirm", clock: idle, started: false, skipName: "Jason Katz", defaultConfirming: true },
   { label: "Host bar: that's the show", clock: done, started: true },
 ];
 
@@ -99,7 +100,7 @@ export function DevPreview() {
             <p className="mb-1 text-xs text-muted-foreground">{b.label}</p>
             {/* A transformed parent makes the bar's fixed position relative to this box, so several can sit on one page. */}
             <div className="relative h-56 w-[22rem] overflow-hidden rounded-2xl border bg-black/40" style={{ transform: "translateZ(0)" }}>
-              <ShowClockBar clock={b.clock} started={b.started} controls={controls} />
+              <ShowClockBar clock={b.clock} started={b.started} controls={controls} skipName={b.skipName} defaultConfirming={b.defaultConfirming} />
             </div>
           </div>
         ))}

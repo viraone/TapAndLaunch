@@ -10,7 +10,8 @@ import { showDateFor } from "@/lib/openmic/window";
 import { setSpotlight, useSpotlight, ymd } from "@/lib/openmic/spotlight";
 import { putOnDeck, pushUpNext } from "@/lib/openmic/spotlight-actions";
 import { upNextStatus } from "@/lib/openmic/push";
-import { showClock } from "@/lib/openmic/show-clock";
+import { showClock, skippedNames } from "@/lib/openmic/show-clock";
+import { unskipComic } from "@/lib/openmic/show-clock-actions";
 import { showStatusLine } from "@/lib/openmic/show-status";
 import { isRemovalCommand, isSpotlightCommand, planSpotlight, spotlightReply, type LineupCommand } from "@/lib/openmic/ai-commands";
 import { PINNED_PAGE, PINNED_SCROLL, useLineup, useNow, useOpenMicClient, windowOf } from "./OpenMicSignupRuntime";
@@ -184,9 +185,9 @@ function Chat({ client, config, userId }: { client: SupabaseClient; config: Open
       const res = await fetch("/openmic/ai", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token: data.session?.access_token, messages: next.slice(-12), status }),
+        body: JSON.stringify({ token: data.session?.access_token, messages: next.slice(-12), status, skipped: skippedNames(spotlight?.sets, lineup) }),
       });
-      const body = (await res.json().catch(() => ({}))) as { reply?: string; error?: string; command?: LineupCommand | null; changed?: boolean };
+      const body = (await res.json().catch(() => ({}))) as { reply?: string; error?: string; command?: LineupCommand | null; changed?: boolean; unskip?: string };
       if (!res.ok) {
         // The server's own words (signed out, too fast, the AI didn't answer), with the question still in the box.
         setInput(text);
@@ -200,12 +201,19 @@ function Chat({ client, config, userId }: { client: SupabaseClient; config: Open
       }
       const command = body.command ?? null;
       const content = isSpotlightCommand(command)
-        ? await applySpotlight(command)
+        ? await (async () => {
+            if (typeof body.unskip === "string" && body.unskip) await unskipComic(client, spotlight, showYmd, lineup, body.unskip);
+            return applySpotlight(command);
+          })()
         : isRemovalCommand(command)
           ? await applyRemoval(command, typeof body.reply === "string" ? body.reply : "Lineup updated.")
           : typeof body.reply === "string"
             ? body.reply
             : "I didn't get an answer. Try again.";
+      if (body.changed === true && typeof body.unskip === "string" && body.unskip) {
+        await unskipComic(client, spotlight, showYmd, lineup, body.unskip);
+        window.dispatchEvent(new CustomEvent("openmic-lineup-refresh"));
+      }
       setMessages([...next, { role: "assistant", content }]);
     } catch {
       setInput(text);
