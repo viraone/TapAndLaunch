@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { broadcastLineupRefresh } from "./lineup-refresh";
+import { broadcastLineupRefresh, freshUrl } from "./lineup-refresh";
 
 const originalWindow = globalThis.window;
 
@@ -23,5 +23,19 @@ describe("broadcastLineupRefresh", () => {
   it("does not throw when window is undefined", () => {
     delete (globalThis as { window?: unknown }).window;
     expect(() => broadcastLineupRefresh()).not.toThrow();
+  });
+});
+
+describe("freshUrl", () => {
+  it("appends fresh=1 with a question mark when there is no query", () => {
+    expect(freshUrl("https://x.test/functions/v1/lineup-feed")).toBe("https://x.test/functions/v1/lineup-feed?fresh=1");
+  });
+
+  it("appends fresh=1 with an ampersand when there is already a query", () => {
+    expect(freshUrl("https://x.test/feed?a=1")).toBe("https://x.test/feed?a=1&fresh=1");
+  });
+
+  it("returns the url unchanged when it already contains fresh=1", () => {
+    expect(freshUrl("https://x.test/feed?fresh=1")).toBe("https://x.test/feed?fresh=1");
   });
 });

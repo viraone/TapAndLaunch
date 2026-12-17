@@ -137,7 +137,7 @@ export function OpenMicContactsRuntime({ config }: { config: OpenMicSignupBlockC
   }
   if (!user) {
     return (
-      <Notice heading="Intake & Contacts" title="Sign in to see the contacts">
+      <Notice heading="Comics" title="Sign in to see the contacts">
         <Link
           href="/signup"
           className="mt-5 flex h-12 w-full items-center justify-center rounded-xl bg-[#dc2626] text-[17px] font-semibold text-white active:bg-[#991b1b]"
@@ -147,7 +147,7 @@ export function OpenMicContactsRuntime({ config }: { config: OpenMicSignupBlockC
       </Notice>
     );
   }
-  if (status === 403) return <Notice heading="Intake & Contacts" title="This tab is only for the sheet owner." />;
+  if (status === 403) return <Notice heading="Comics" title="This tab is only for the sheet owner." />;
   if (rows === null) {
     return error ? (
       <div className="mx-4 my-6 space-y-3 text-center">
@@ -212,7 +212,7 @@ export function OpenMicContactsRuntime({ config }: { config: OpenMicSignupBlockC
   return (
     <div className={PINNED_PAGE}>
       <header className="shrink-0">
-        <h1 className="text-2xl font-black tracking-tight">Intake &amp; Contacts</h1>
+        <h1 className="text-2xl font-black tracking-tight">Comics</h1>
         {start && <p className="mt-0.5 text-sm text-muted-foreground">Show starts {start}</p>}
         <div className="mt-3 flex gap-2">
           <button type="button" className="h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground" onClick={openNew}>

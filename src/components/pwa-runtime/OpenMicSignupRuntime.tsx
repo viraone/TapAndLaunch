@@ -7,6 +7,7 @@ import { createClient, type SupabaseClient, type User } from "@supabase/supabase
 import { ArrowRight, Bell, Check, ChevronRight, Loader2, Mail, MessageCircle, X } from "lucide-react";
 import { CLOSED_NIGHT_COPY, closedNightBody, notSelectedCopy, reopenPhrase, showDayState, type LineupEntry, type LineupFeed, type ShowDayState } from "@/lib/openmic/selection";
 import { applyRemovals, readLineupRemoved, type LineupRemoved } from "@/lib/openmic/removed";
+import { freshUrl } from "@/lib/openmic/lineup-refresh";
 import { formatClock } from "@/lib/format-date";
 import type { OpenMicSignupBlockConfig } from "@/types/database";
 import { activeOneOff, closesLabel, formatShowDate, isLineupTime, isShowDay, isWindowOpen, nextMicLabel, parseOneOffWeek, reopenLabel, showDateFor, showDayName, type WeeklyWindow } from "@/lib/openmic/window";
@@ -1012,12 +1013,12 @@ export function useLineup(url: string | undefined, client: SupabaseClient, userI
   useEffect(() => {
     if (!url || !enabled) return;
     let cancelled = false;
-    async function load() {
+    async function load(fresh = false) {
       try {
         const { data } = await client.auth.getSession();
         const token = data.session?.access_token;
         const [res, removed] = await Promise.all([
-          fetch(url!, { headers: token ? { authorization: `Bearer ${token}` } : {}, cache: "no-store" }),
+          fetch(fresh ? freshUrl(url!) : url!, { headers: token ? { authorization: `Bearer ${token}` } : {}, cache: "no-store" }),
           fetchRemoved(),
         ]);
         if (!res.ok) throw new Error(String(res.status));
@@ -1031,9 +1032,9 @@ export function useLineup(url: string | undefined, client: SupabaseClient, userI
       }
     }
     void load();
-    const timer = setInterval(load, 60_000);
+    const timer = setInterval(() => void load(), 60_000);
     // The AI tab saves a removal, then asks every open screen to reload now rather than at the next minute.
-    const refresh = () => void load();
+    const refresh = () => void load(true);
     window.addEventListener("openmic-lineup-refresh", refresh);
     return () => {
       cancelled = true;
