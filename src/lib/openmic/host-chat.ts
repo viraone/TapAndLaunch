@@ -2,6 +2,7 @@ import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { setEmailNavFlag, setNavFlag } from "@/lib/pwa/nav-flags";
 import { readSignedInName, setSignedInName } from "./signed-in-name";
 import { HIDE_CALENDAR_FLAG, hidesCalendarTab } from "./calendar-tab";
+import { COMICS_TAB_FLAG, showsComicsTab } from "./comics-tab";
 
 /**
  * Two of StageTime's tabs depend on who is signed in: "Hosts" (show_if "openmic-hosts") for the show's hosts, and
@@ -23,6 +24,7 @@ export async function syncChatTabs(client: SupabaseClient, user: User | null): P
     setNavFlag(COMIC_NAV_FLAG, false);
     setNavFlag(SIGNED_IN_NAV_FLAG, false);
     setNavFlag(HIDE_CALENDAR_FLAG, false);
+    setNavFlag(COMICS_TAB_FLAG, false);
     setSignedInName(null);
     return false;
   }
@@ -30,6 +32,7 @@ export async function syncChatTabs(client: SupabaseClient, user: User | null): P
   setEmailNavFlag(user.email ?? null);
   setNavFlag(SIGNED_IN_NAV_FLAG, true);
   setNavFlag(HIDE_CALENDAR_FLAG, hidesCalendarTab(user.email));
+  setNavFlag(COMICS_TAB_FLAG, showsComicsTab(user.email));
   // The header's corner avatar: a name another screen already stored for this person (a host's display name) stays.
   if (readSignedInName()?.id !== user.id) {
     const stage = (user.user_metadata as Record<string, unknown> | undefined)?.stage_name;
