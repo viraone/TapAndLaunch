@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { OpenMicFlatscreenRuntime, TvTimerPanel } from "./OpenMicFlatscreenRuntime";
+import { FOLLOW_HANDLE, OpenMicFlatscreenRuntime, TvTimerPanel } from "./OpenMicFlatscreenRuntime";
 import type { OpenMicSignupBlockConfig } from "@/types/database";
 
 function render(config: OpenMicSignupBlockConfig) {
@@ -125,5 +125,29 @@ describe("TvTimerPanel", () => {
     const html = renderToStaticMarkup(createElement(TvTimerPanel, { name: "Karen Young", next: "Evan Hales", ms: 300000, totalMs: 300000, running: true, label: "Host" }));
     expect(html).toContain("Host</p>");
     expect(html).not.toContain("Performing");
+  });
+});
+
+describe("TvTimerPanel top strip", () => {
+  it("exports the follow handle", () => {
+    expect(FOLLOW_HANDLE).toBe("@therickshawhaha");
+  });
+
+  it("puts the follow strip above the on-deck panel", () => {
+    const html = renderToStaticMarkup(createElement(TvTimerPanel, { name: "Evan Hales", next: "Test Jones 1", ms: 180000, totalMs: 180000, running: false }));
+
+    expect(html).toContain("Follow us");
+    expect(html).toContain("@therickshawhaha");
+    expect(html.indexOf("Follow us")).toBeLessThan(html.indexOf("On deck"));
+    expect(html.split("Follow us").length - 1).toBe(1);
+  });
+
+  it("puts the follow strip above the running panel", () => {
+    const html = renderToStaticMarkup(createElement(TvTimerPanel, { name: "Karen Young", next: "Evan Hales", ms: 120000, totalMs: 180000, running: true }));
+
+    expect(html).toContain("Follow us");
+    expect(html).toContain("@therickshawhaha");
+    expect(html.indexOf("Follow us")).toBeLessThan(html.indexOf("Karen Young"));
+    expect(html.split("Follow us").length - 1).toBe(1);
   });
 });

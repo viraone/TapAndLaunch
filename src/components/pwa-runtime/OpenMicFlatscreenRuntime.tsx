@@ -8,6 +8,9 @@ import { applyComicMinutes } from "@/lib/openmic/set-minutes";
 import { formatCountdown, hostsDefault, timerTone } from "@/lib/openmic/tv-timer";
 import { anchorFresh, showClock } from "@/lib/openmic/show-clock";
 import { useLineup, useOpenMicClient, windowOf } from "./OpenMicSignupRuntime";
+import { HeaderClock } from "./HeaderClock";
+
+export const FOLLOW_HANDLE = "@therickshawhaha";
 
 /**
  * The show's flyer full screen for a flat-screen TV at the venue (block view "tv", its own page, e.g. /tv). A black
@@ -30,6 +33,15 @@ export function OpenMicFlatscreenRuntime({ config }: { config: OpenMicSignupBloc
         )}
       </div>
       {client ? <TvTimerBox client={client} config={config} /> : null}
+    </div>
+  );
+}
+
+function TvClockStrip() {
+  return (
+    <div className="flex h-[4.5rem] shrink-0 items-center justify-between gap-4 px-6">
+      <p className="whitespace-nowrap text-[1.75rem] font-bold leading-none text-white/70">Follow us <span className="text-white">{FOLLOW_HANDLE}</span></p>
+      <HeaderClock className="whitespace-nowrap text-[2.25rem] font-black tabular-nums leading-none tracking-tight text-white/80" />
     </div>
   );
 }
@@ -80,8 +92,9 @@ const TONE = {
 export function TvTimerPanel({ name, next, ms, totalMs, running, label = "Performing" }: { name: string; next?: string | null; ms: number; totalMs: number; running: boolean; label?: string }) {
   if (!running) {
     return (
-      <div className="relative flex w-[46rem] shrink-0 items-stretch p-3">
-        <div className="flex w-full flex-col justify-center rounded-[2rem] bg-[#0c0c0e] p-10 ring-1 ring-white/10">
+      <div className="relative flex w-[46rem] shrink-0 flex-col items-stretch p-3">
+        <TvClockStrip />
+        <div className="flex w-full flex-1 flex-col justify-center rounded-[2rem] bg-[#0c0c0e] p-10 ring-1 ring-white/10">
           <p className="text-3xl font-semibold uppercase tracking-[0.3em] text-primary">On deck</p>
           <p className="mt-6 line-clamp-2 break-words text-8xl font-black leading-[1.05]">{name}</p>
           <div className="mt-8 flex items-center gap-5">
@@ -98,8 +111,9 @@ export function TvTimerPanel({ name, next, ms, totalMs, running, label = "Perfor
   const ticks = tone === "over" ? [] : [60000, 30000].filter((at) => at < totalMs).map((at) => (100 * at) / totalMs);
   const digits = formatCountdown(ms);
   return (
-    <div className="relative flex w-[46rem] shrink-0 items-stretch p-3">
-      <div className={`relative flex w-full flex-col justify-center overflow-hidden rounded-[2rem] p-7 ${t.panel}`}>
+    <div className="relative flex w-[46rem] shrink-0 flex-col items-stretch p-3">
+      <TvClockStrip />
+      <div className={`relative flex w-full flex-1 flex-col justify-center overflow-hidden rounded-[2rem] p-7 ${t.panel}`}>
         <div className="relative">
           <div className="flex h-12 items-center justify-between gap-6">
             {tone === "calm" ? (
