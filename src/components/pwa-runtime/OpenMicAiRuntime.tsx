@@ -6,6 +6,7 @@ import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { Loader2, Lock, Send } from "lucide-react";
 import type { OpenMicSignupBlockConfig } from "@/types/database";
 import { syncChatTabs } from "@/lib/openmic/host-chat";
+import { broadcastLineupRefresh } from "@/lib/openmic/lineup-refresh";
 import { showDateFor } from "@/lib/openmic/window";
 import { setSpotlight, useSpotlight, ymd } from "@/lib/openmic/spotlight";
 import { putOnDeck, pushUpNext } from "@/lib/openmic/spotlight-actions";
@@ -166,7 +167,7 @@ function Chat({ client, config, userId }: { client: SupabaseClient; config: Open
         }),
       });
       if (!res.ok) return "That did not save. Check the connection and try again.";
-      window.dispatchEvent(new CustomEvent("openmic-lineup-refresh"));
+      broadcastLineupRefresh();
       return reply;
     } catch {
       return "That did not save. Check the connection and try again.";
@@ -196,8 +197,8 @@ function Chat({ client, config, userId }: { client: SupabaseClient; config: Open
       }
       if (body.changed === true) {
         // The lineup feed caches for 30 s, so reload now and again when the cache has turned over.
-        window.dispatchEvent(new CustomEvent("openmic-lineup-refresh"));
-        setTimeout(() => window.dispatchEvent(new CustomEvent("openmic-lineup-refresh")), 31000);
+        broadcastLineupRefresh();
+        setTimeout(() => broadcastLineupRefresh(), 31000);
       }
       const command = body.command ?? null;
       const content = isSpotlightCommand(command)
@@ -212,7 +213,7 @@ function Chat({ client, config, userId }: { client: SupabaseClient; config: Open
             : "I didn't get an answer. Try again.";
       if (body.changed === true && typeof body.unskip === "string" && body.unskip) {
         await unskipComic(client, spotlight, showYmd, lineup, body.unskip);
-        window.dispatchEvent(new CustomEvent("openmic-lineup-refresh"));
+        broadcastLineupRefresh();
       }
       setMessages([...next, { role: "assistant", content }]);
     } catch {

@@ -7,7 +7,7 @@ import { createClient, type SupabaseClient, type User } from "@supabase/supabase
 import { ArrowRight, Bell, Check, ChevronRight, Loader2, Mail, MessageCircle, X } from "lucide-react";
 import { CLOSED_NIGHT_COPY, closedNightBody, notSelectedCopy, reopenPhrase, showDayState, type LineupEntry, type LineupFeed, type ShowDayState } from "@/lib/openmic/selection";
 import { applyRemovals, readLineupRemoved, type LineupRemoved } from "@/lib/openmic/removed";
-import { freshUrl } from "@/lib/openmic/lineup-refresh";
+import { freshUrl, lineupChangedRecently } from "@/lib/openmic/lineup-refresh";
 import { formatClock } from "@/lib/format-date";
 import type { OpenMicSignupBlockConfig } from "@/types/database";
 import { activeOneOff, closesLabel, formatShowDate, isLineupTime, isShowDay, isWindowOpen, nextMicLabel, parseOneOffWeek, reopenLabel, showDateFor, showDayName, type WeeklyWindow } from "@/lib/openmic/window";
@@ -1031,8 +1031,9 @@ export function useLineup(url: string | undefined, client: SupabaseClient, userI
         if (!cancelled) setFailed(true);
       }
     }
-    void load();
-    const timer = setInterval(() => void load(), 60_000);
+    // A screen that opens right after a change loads fresh too.
+    void load(lineupChangedRecently());
+    const timer = setInterval(() => void load(lineupChangedRecently()), 60_000);
     // The AI tab saves a removal, then asks every open screen to reload now rather than at the next minute.
     const refresh = () => void load(true);
     window.addEventListener("openmic-lineup-refresh", refresh);
