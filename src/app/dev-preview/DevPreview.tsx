@@ -188,10 +188,10 @@ export function DevPreview() {
           onNavigate={() => {}}
           items={[
             { label: "Home", icon: "home", page_path: "signup" },
-            { label: "Timer", icon: "remote", page_path: "remote" },
-            { label: "Hosts", icon: "chat", page_path: "hosts" },
-            { label: "DeepSeek", icon: "ai", page_path: "ai" },
             { label: "Intake & Contacts", icon: "edit", page_path: "contacts" },
+            { label: "Timer", icon: "remote", page_path: "remote" },
+            { label: "DeepSeek", icon: "ai", page_path: "ai" },
+            { label: "Hosts", icon: "chat", page_path: "hosts" },
           ]}
         />
       </div>
