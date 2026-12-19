@@ -71,6 +71,12 @@ export function isClientChangesApp(appId: string): boolean {
   return clientRequestAppIds(process.env.CLIENT_CHANGE_APP_IDS ?? "").includes(appId) && isClientRequestsApp(appId);
 }
 
+/** Whether the "Ok" flyer-post button is on for `appId`: it must be in `CLIENT_FLYER_APP_IDS` and also have client chat. Unset or blank means off. */
+export function isClientFlyerApp(appId: string): boolean {
+  if (!appId) return false;
+  return clientRequestAppIds(process.env.CLIENT_FLYER_APP_IDS ?? "").includes(appId) && isClientRequestsApp(appId);
+}
+
 export function isAllowedClientRequestType(type: string): type is ClientRequestAllowedType {
   return (CLIENT_REQUEST_ALLOWED_TYPES as readonly string[]).includes(type);
 }

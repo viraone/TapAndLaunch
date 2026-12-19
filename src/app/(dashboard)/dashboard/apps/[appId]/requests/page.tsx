@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isAppEditor } from "@/lib/org";
-import { isClientChangesApp, isClientRequestsApp } from "@/lib/client-requests/config";
+import { isClientChangesApp, isClientFlyerApp, isClientRequestsApp } from "@/lib/client-requests/config";
 import { loadOwnerThread } from "@/lib/client-requests/chat";
 import type { OwnerChatMessage } from "@/lib/client-requests/chat-types";
 import { siteOrigin } from "@/lib/site";
@@ -79,5 +79,5 @@ export default async function ClientRequestsPage({ params }: { params: Params })
       }
     : null;
 
-  return <RequestsManager appId={appId} appName={app.name} initialLink={initialLink} initialMessages={initialMessages} approveOn={isClientChangesApp(appId)} />;
+  return <RequestsManager appId={appId} appName={app.name} initialLink={initialLink} initialMessages={initialMessages} approveOn={isClientChangesApp(appId)} flyerOn={isClientFlyerApp(appId)} />;
 }

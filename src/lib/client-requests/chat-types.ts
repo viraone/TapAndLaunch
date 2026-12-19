@@ -6,6 +6,7 @@
  */
 
 import type { ChangeView } from "./changes-types";
+import type { FlyerJobView } from "./flyer-types";
 
 /** One file in a chat message, with a short-lived signed URL when it is still in storage. */
 export interface ChatFileView {
@@ -37,4 +38,6 @@ export interface OwnerChatMessage extends ClientChatMessage {
   aiDraft?: string | null;
   /** Client messages only: the suggested site change, when there is one. */
   change?: ChangeView | null;
+  /** Client messages only: Instagram flyer staging jobs queued for this message's images. */
+  flyerJobs?: FlyerJobView[];
 }

@@ -11,6 +11,7 @@
 // (it emits `Json`, so the narrower types here stay as app-level casts).
 
 import type { ChangeEdit, ClientChangeStatus } from "@/lib/client-requests/changes-types";
+import type { ClientFlyerCaptionSource, ClientFlyerJobStatus } from "@/lib/client-requests/flyer-types";
 
 /** Why someone reported a published app. */
 export type AppReportReason = "phishing" | "malware" | "scam" | "illegal" | "other";
@@ -1808,6 +1809,32 @@ export interface Database {
           auth: string;
         };
         Update: Partial<Database["public"]["Tables"]["owner_push_subscriptions"]["Row"]>;
+        Relationships: [];
+      };
+      /** Instagram flyer post jobs queued from the client chat to the owner's MacBook (migration 0069). Service-role only. */
+      client_flyer_jobs: {
+        Row: {
+          id: string;
+          app_id: string;
+          request_id: string;
+          file_index: number;
+          status: ClientFlyerJobStatus;
+          show_date: string | null;
+          folder_path: string | null;
+          flyer_file: string | null;
+          caption_file: string | null;
+          caption_source: ClientFlyerCaptionSource | null;
+          error: string | null;
+          attempts: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: Partial<Database["public"]["Tables"]["client_flyer_jobs"]["Row"]> & {
+          app_id: string;
+          request_id: string;
+          file_index: number;
+        };
+        Update: Partial<Database["public"]["Tables"]["client_flyer_jobs"]["Row"]>;
         Relationships: [];
       };
       client_requests: {

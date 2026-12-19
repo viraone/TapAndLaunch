@@ -18,6 +18,7 @@ import { keepFileUrls, type FileUrlCache } from "@/lib/client-requests/stable-ur
 import { CLIENT_REQUEST_TYPE_HINT, resolveClientRequestType } from "@/lib/client-requests/validation";
 import { getLatestOwnerReplyAt, shouldShowSuggestedReply } from "@/lib/client-requests/suggested-reply";
 import { ChangeCard } from "./ChangeCard";
+import { FlyerButton } from "./FlyerButton";
 import { OwnerAlerts } from "./OwnerAlerts";
 
 export interface ClientRequestLinkView {
@@ -64,12 +65,14 @@ export function RequestsManager({
   initialLink,
   initialMessages,
   approveOn,
+  flyerOn = false,
 }: {
   appId: string;
   appName: string;
   initialLink: ClientRequestLinkView | null;
   initialMessages: OwnerChatMessage[];
   approveOn: boolean;
+  flyerOn?: boolean;
 }) {
   const [link, setLink] = useState(initialLink);
   const [messages, setMessages] = useState(initialMessages);
@@ -651,6 +654,16 @@ export function RequestsManager({
                     ) : changeNotes[message.id] ? (
                       <p className="mt-2 px-1 text-xs text-amber-300">{changeNotes[message.id]}</p>
                     ) : null}
+
+                    {flyerOn && !message.filesRemoved && message.files.length > 0 && (
+                      <FlyerButton
+                        appId={appId}
+                        requestId={message.id}
+                        files={message.files}
+                        jobs={message.flyerJobs ?? []}
+                        onQueued={() => void refresh()}
+                      />
+                    )}
 
                     {(message.aiSummary || showDraft) && (
                       <div className="mt-2 w-full max-w-[92%] rounded-2xl bg-violet-500/10 p-3 ring-1 ring-violet-400/25">

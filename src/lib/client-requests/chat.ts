@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import type { ClientRequestFile, ClientRequestStatus, Database } from "@/types/database";
 import type { ChatFileView, ClientChatMessage, OwnerChatMessage } from "./chat-types";
 import type { ChangeView } from "./changes-types";
+import type { FlyerJobView } from "./flyer-types";
 import { CLIENT_REPLY_EMAIL_WINDOW_MS, CLIENT_REQUEST_BUCKET } from "./config";
 import { parseClientRequestFiles } from "./paths";
 
@@ -227,6 +228,38 @@ export async function loadOwnerThread(
     }
   }
 
+  const flyerJobsByRequest = new Map<string, FlyerJobView[]>();
+  if (clientIds.length > 0) {
+    try {
+      const { data: jobRows, error: jobError } = await admin
+        .from("client_flyer_jobs")
+        .select("id, request_id, file_index, status, show_date, folder_path, flyer_file, caption_file, caption_source, error, updated_at")
+        .in("request_id", clientIds)
+        .order("file_index", { ascending: true });
+      if (jobError) throw new Error(jobError.message);
+      for (const row of jobRows ?? []) {
+        const list = flyerJobsByRequest.get(row.request_id) ?? [];
+        list.push({
+          id: row.id,
+          requestId: row.request_id,
+          fileIndex: row.file_index,
+          status: row.status,
+          showDate: row.show_date ?? null,
+          folderPath: row.folder_path ?? null,
+          flyerFile: row.flyer_file ?? null,
+          captionFile: row.caption_file ?? null,
+          captionSource: row.caption_source ?? null,
+          error: row.error ?? null,
+          updatedAt: row.updated_at,
+        });
+        flyerJobsByRequest.set(row.request_id, list);
+      }
+    } catch (error) {
+      // The chat must never fail because of the flyer job lookup: on any error, show no jobs.
+      console.error("client chat flyer job lookup failed:", error);
+    }
+  }
+
   return messages.map((message) => ({
     id: message.id,
     from: message.from,
@@ -241,6 +274,7 @@ export async function loadOwnerThread(
           aiSummary: message.aiSummary ?? null,
           aiDraft: message.aiDraft ?? null,
           change: changeByRequest.get(message.id) ?? null,
+          flyerJobs: flyerJobsByRequest.get(message.id) ?? [],
         }
       : {}),
   }));

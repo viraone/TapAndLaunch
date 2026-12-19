@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Polls TapAndLaunch every 10 seconds for queued Rickshaw flyer posts from the client chat.
+  When one is queued, it saves the flyer and caption under ~/Desktop/RickShawHAHA/MM-DD-YYYY/
+  (without overwriting) and stages the Instagram feed POST on emulator-5554 up to Add audio.
+  Never presses Share. install.sh replaces __HOME__ before loading.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.rickshaw.flyer-worker</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/bin/python3</string>
+    <string>__HOME__/Library/Application Support/RickshawFlyer/flyer_worker.py</string>
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>StartInterval</key>
+  <integer>10</integer>
+  <key>StandardOutPath</key>
+  <string>__HOME__/.config/rickshaw-flyer/worker.log</string>
+  <key>StandardErrorPath</key>
+  <string>__HOME__/.config/rickshaw-flyer/worker.log</string>
+</dict>
+</plist>
