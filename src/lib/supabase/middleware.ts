@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { RETURN_PATH_HEADER } from "@/lib/auth/next-path";
 
 /**
  * Refreshes the Supabase auth session cookie on every request. Required
@@ -11,6 +12,9 @@ import { NextResponse, type NextRequest } from "next/server";
  * Called from `proxy.ts` before its host-based rewrite logic runs.
  */
 export async function updateSession(request: NextRequest): Promise<NextResponse> {
+  // Overwrites anything the visitor sent. Server layouts read it to send people back after login.
+  request.headers.set(RETURN_PATH_HEADER, `${request.nextUrl.pathname}${request.nextUrl.search}`);
+
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(

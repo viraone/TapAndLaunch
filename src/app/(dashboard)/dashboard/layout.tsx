@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { ArrowRight, Globe, LayoutGrid, Settings, ShieldCheck } from "lucide-react";
 import { isPlatformAdmin } from "@/lib/platform/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -7,6 +8,7 @@ import { getActiveOrganizationId, getMemberships } from "@/lib/org";
 import { SignOutButton } from "@/components/dashboard/SignOutButton";
 import { OrgSwitcher } from "@/components/dashboard/OrgSwitcher";
 import { bannerFor, billingState } from "@/lib/billing/plans";
+import { loginPath, RETURN_PATH_HEADER } from "@/lib/auth/next-path";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const supabase = await createClient();
@@ -14,7 +16,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  if (!user) redirect(loginPath((await headers()).get(RETURN_PATH_HEADER)));
 
   const memberships = await getMemberships(supabase);
   if (memberships.length === 0) redirect("/onboarding");

@@ -11,3 +11,11 @@ export function safeNextPath(raw: string | null | undefined, fallback: string): 
 export function withNext(path: string, next: string | null): string {
   return next ? `${path}?next=${encodeURIComponent(next)}` : path;
 }
+
+/** Request header the proxy sets so a server layout knows which page was asked for. */
+export const RETURN_PATH_HEADER = "x-return-path";
+
+/** The login address for someone who asked for `returnPath` while signed out. */
+export function loginPath(returnPath: string | null): string {
+  return withNext("/login", safeNextPath(returnPath, "") || null);
+}
