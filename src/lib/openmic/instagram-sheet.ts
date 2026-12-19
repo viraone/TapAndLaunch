@@ -16,7 +16,7 @@ export function parseInstagramHandles(csv: string): Record<string, string> {
   for (const row of rows.slice(1)) {
     const name = (row[nameAt] ?? "").trim();
     const instagram = (row[instagramAt] ?? "").trim();
-    if (!name || !instagram) continue;
+    if (!name || !instagram || /^@*\s*(n\/?a|n\.a\.?|none|no|-+)$/i.test(instagram)) continue;
     handles[instagramNameKey(name)] = instagram;
   }
   return handles;
