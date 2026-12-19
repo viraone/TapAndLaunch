@@ -7,7 +7,8 @@ import { spotlightIndex, useSpotlight, ymd } from "@/lib/openmic/spotlight";
 import { applyComicMinutes } from "@/lib/openmic/set-minutes";
 import { formatCountdown, hostsDefault, timerTone } from "@/lib/openmic/tv-timer";
 import { anchorFresh, showClock } from "@/lib/openmic/show-clock";
-import { useLineup, useOpenMicClient, windowOf } from "./OpenMicSignupRuntime";
+import { instagramNameKey } from "@/lib/openmic/instagram-sheet";
+import { normalizeInstagram, useLineup, useOpenMicClient, windowOf } from "./OpenMicSignupRuntime";
 import { HeaderClock } from "./HeaderClock";
 
 export const FOLLOW_HANDLE = "@therickshawhaha";
@@ -17,7 +18,7 @@ export const FOLLOW_HANDLE = "@therickshawhaha";
  * page where the flyer fills everything left of the timer column, cropped top and bottom when its shape does not fit, and nothing else. The timer box in its own right-hand column reads
  * the same lineup, spotlight and estimates as the comics' phones and the hosts' Home.
  */
-export function OpenMicFlatscreenRuntime({ config }: { config: OpenMicSignupBlockConfig }) {
+export function OpenMicFlatscreenRuntime({ config, instagramHandles }: { config: OpenMicSignupBlockConfig; instagramHandles?: Record<string, string> }) {
   const client = useOpenMicClient(config);
   return (
     <div className="fixed inset-0 z-[100] flex overflow-hidden bg-black text-white">
@@ -32,7 +33,7 @@ export function OpenMicFlatscreenRuntime({ config }: { config: OpenMicSignupBloc
           <p className="text-2xl font-semibold text-white/70">No flyer yet.</p>
         )}
       </div>
-      {client ? <TvTimerBox client={client} config={config} /> : null}
+      {client ? <TvTimerBox client={client} config={config} instagramHandles={instagramHandles} /> : null}
     </div>
   );
 }
@@ -55,7 +56,24 @@ function useSecond(): Date {
   return now;
 }
 
-function TvTimerBox({ client, config }: { client: NonNullable<ReturnType<typeof useOpenMicClient>>; config: OpenMicSignupBlockConfig }) {
+function instagramFor(handles: Record<string, string> | undefined, name?: string | null): string | null {
+  if (!handles || !name) return null;
+  const raw = handles[instagramNameKey(name)];
+  const handle = normalizeInstagram(raw ?? "");
+  return handle || null;
+}
+
+function InstagramIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-9 w-9 shrink-0" role="img" aria-label="Instagram">
+      <rect x="3" y="3" width="18" height="18" rx="5" />
+      <circle cx="12" cy="12" r="4" />
+      <circle cx="17.5" cy="6.5" r="1" fill="currentColor" />
+    </svg>
+  );
+}
+
+function TvTimerBox({ client, config, instagramHandles }: { client: NonNullable<ReturnType<typeof useOpenMicClient>>; config: OpenMicSignupBlockConfig; instagramHandles?: Record<string, string> }) {
   const window_ = windowOf(config);
   const now = useSecond();
   const { feed: sheetFeed } = useLineup(config.lineup_url, client, undefined, true);
@@ -67,14 +85,14 @@ function TvTimerBox({ client, config }: { client: NonNullable<ReturnType<typeof 
   if (spotlightIndex(spotlight, feed.lineup, showDay) === -1 || !anchorFresh(spotlight, now)) {
     const hosts = config.host_row === true ? hostsDefault(feed.lineup) : null;
     if (!hosts) return null;
-    return <TvTimerPanel name={hosts.name} next={hosts.next} ms={hosts.ms} totalMs={hosts.ms} running label="Host" />;
+    return <TvTimerPanel name={hosts.name} next={hosts.next} ms={hosts.ms} totalMs={hosts.ms} running label="Host" nextInstagram={instagramFor(instagramHandles, hosts.next)} />;
   }
   const clock = showClock({ lineup: feed.lineup, spotlight, showDate: showDay, hostRow: config.host_row === true, now });
   if (clock.kind === "running") {
-    return <TvTimerPanel name={feed.lineup[clock.index]!.name} next={feed.lineup[clock.index + 1]?.name} ms={clock.remainingMs} totalMs={clock.totalMs} running />;
+    return <TvTimerPanel name={feed.lineup[clock.index]!.name} next={feed.lineup[clock.index + 1]?.name} ms={clock.remainingMs} totalMs={clock.totalMs} running nextInstagram={instagramFor(instagramHandles, feed.lineup[clock.index + 1]?.name)} />;
   }
   if (clock.nextIndex === -1) return null;
-  return <TvTimerPanel name={feed.lineup[clock.nextIndex]!.name} next={feed.lineup[clock.nextIndex + 1]?.name} ms={clock.nextMs} totalMs={clock.nextMs} running={false} />;
+  return <TvTimerPanel name={feed.lineup[clock.nextIndex]!.name} next={feed.lineup[clock.nextIndex + 1]?.name} ms={clock.nextMs} totalMs={clock.nextMs} running={false} instagram={instagramFor(instagramHandles, feed.lineup[clock.nextIndex]!.name)} />;
 }
 
 const TONE = {
@@ -88,7 +106,7 @@ const TONE = {
  *  length as a pill and who follows. Running: the countdown fills the box; the whole box turns amber for the last 30
  *  seconds (the light) and solid red with white digits, counting up, past the set length. No words on amber or red: the colour says it.
  *  Sized for a comic reading it from the stage, across a bar. */
-export function TvTimerPanel({ name, next, ms, totalMs, running, label = "Performing" }: { name: string; next?: string | null; ms: number; totalMs: number; running: boolean; label?: string }) {
+export function TvTimerPanel({ name, next, ms, totalMs, running, label = "Performing", instagram, nextInstagram }: { name: string; next?: string | null; ms: number; totalMs: number; running: boolean; label?: string; instagram?: string | null; nextInstagram?: string | null }) {
   if (!running) {
     return (
       <div className="relative flex w-[46rem] shrink-0 flex-col items-stretch p-3">
@@ -96,6 +114,12 @@ export function TvTimerPanel({ name, next, ms, totalMs, running, label = "Perfor
         <div className="flex w-full flex-1 flex-col justify-center rounded-[2rem] bg-[#0c0c0e] p-10 ring-1 ring-white/10">
           <p className="text-3xl font-semibold uppercase tracking-[0.3em] text-primary">On deck</p>
           <p className="mt-6 line-clamp-2 break-words text-8xl font-black leading-[1.05]">{name}</p>
+          {instagram ? (
+            <p className="mt-3 flex items-center gap-3 text-4xl font-semibold leading-none text-white/70">
+              <InstagramIcon />
+              <span className="min-w-0 break-words">{instagram}</span>
+            </p>
+          ) : null}
           <div className="mt-8 flex items-center gap-5">
             <span className="shrink-0 rounded-full bg-white px-7 py-2 text-4xl font-bold tabular-nums text-black">{`${Math.round(ms / 60000)} min`}</span>
             {next ? <span className="min-w-0 truncate text-3xl text-white/60">{`then ${next}`}</span> : null}
@@ -136,6 +160,12 @@ export function TvTimerPanel({ name, next, ms, totalMs, running, label = "Perfor
             <div className={`mt-6 rounded-3xl px-7 py-5 ${t.deck}`}>
               <span className={`inline-block rounded-full px-6 py-2 text-3xl font-black uppercase tracking-[0.25em] ${t.tag}`}>On deck</span>
               <p className={`mt-3 line-clamp-2 break-words text-7xl font-black leading-[1.02] ${t.deckName}`}>{next}</p>
+              {nextInstagram ? (
+                <p className="mt-3 flex items-center gap-3 text-4xl font-semibold leading-none text-white/70">
+                  <InstagramIcon />
+                  <span className="min-w-0 break-words">{nextInstagram}</span>
+                </p>
+              ) : null}
             </div>
           ) : null}
         </div>

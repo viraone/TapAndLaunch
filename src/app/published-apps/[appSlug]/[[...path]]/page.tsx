@@ -8,6 +8,8 @@ import { homeRedirectScript, homeRedirectTarget } from "@/lib/pwa/home-redirect"
 import { navFlagCookieName } from "@/lib/pwa/nav-flags";
 import { getActiveProducts, getUpcomingEvents } from "@/lib/pwa/commerce";
 import { getActiveListings } from "@/lib/pwa/listings";
+import { fetchInstagramHandles } from "@/lib/openmic/instagram-sheet";
+import type { OpenMicSignupBlockConfig } from "@/types/database";
 import { BlockRenderer } from "@/components/pwa-runtime/BlockRenderer";
 import { GatedPlaceholder } from "@/components/pwa-runtime/GatedPlaceholder";
 import { recordAnalyticsEvent } from "@/lib/pwa/analytics";
@@ -95,6 +97,8 @@ export default async function PublishedAppPage({ params, searchParams }: { param
     needsEvents ? getUpcomingEvents(published.app.id) : Promise.resolve(undefined),
     needsListings ? getActiveListings(published.app.id) : Promise.resolve(undefined),
   ]);
+  const needsInstagram = blocks.some((b) => b.type === "open_mic_signup" && (b.config as OpenMicSignupBlockConfig).view === "tv");
+  const instagramHandles = needsInstagram ? await fetchInstagramHandles() : undefined;
 
   // Fire-and-forget: a page view should never block or fail the render. The owner trying their app from the builder
   // is not a visitor, so that view is not counted (and does not tick the "someone opened it" step).
@@ -128,6 +132,7 @@ export default async function PublishedAppPage({ params, searchParams }: { param
               products={products}
               events={events}
               listings={listings}
+              instagramHandles={instagramHandles}
               headingLevel={index === mainHeadingAt ? "h1" : undefined}
             />
           ) : (

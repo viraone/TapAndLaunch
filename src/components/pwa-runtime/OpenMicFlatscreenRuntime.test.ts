@@ -126,6 +126,28 @@ describe("TvTimerPanel", () => {
     expect(html).toContain("Host</p>");
     expect(html).not.toContain("Performing");
   });
+
+  it("shows the Instagram icon and handle under the ON DECK name when running", () => {
+    const html = renderToStaticMarkup(createElement(TvTimerPanel, { name: "Karen Young", next: "Evan Hales", ms: 120000, totalMs: 180000, running: true, nextInstagram: "@evanhales" }));
+
+    expect(html).toContain('aria-label="Instagram"');
+    expect(html).toContain("@evanhales");
+    expect(html.indexOf("Evan Hales")).toBeLessThan(html.indexOf("@evanhales"));
+  });
+
+  it("shows no Instagram icon or handle when the handle is empty", () => {
+    const html = renderToStaticMarkup(createElement(TvTimerPanel, { name: "Karen Young", next: "Evan Hales", ms: 120000, totalMs: 180000, running: true, nextInstagram: "" }));
+
+    expect(html).not.toContain('aria-label="Instagram"');
+    expect(html).not.toContain("@evanhales");
+  });
+
+  it("shows the Instagram icon and handle under the ON DECK name when not running", () => {
+    const html = renderToStaticMarkup(createElement(TvTimerPanel, { name: "Evan Hales", next: "Test Jones 1", ms: 180000, totalMs: 180000, running: false, instagram: "@evanhales" }));
+
+    expect(html).toContain('aria-label="Instagram"');
+    expect(html).toContain("@evanhales");
+  });
 });
 
 describe("TvTimerPanel top strip", () => {

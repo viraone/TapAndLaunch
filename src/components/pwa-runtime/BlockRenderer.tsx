@@ -97,6 +97,7 @@ export function BlockRenderer(props: {
   products?: RuntimeProduct[];
   events?: RuntimeEvent[];
   listings?: RuntimeListing[];
+  instagramHandles?: Record<string, string>;
   /** "h1" for the one section whose heading is the page's main heading (lib/pwa/seo.ts picks it); others are h2. */
   headingLevel?: "h1" | "h2";
 }) {
@@ -128,6 +129,7 @@ function BlockBody({
   products,
   events,
   listings,
+  instagramHandles,
 }: {
   block: RenderableBlock;
   pageId?: string;
@@ -140,6 +142,7 @@ function BlockBody({
   events?: RuntimeEvent[];
   /** Same idea as `products`, for `listing_directory` blocks. */
   listings?: RuntimeListing[];
+  instagramHandles?: Record<string, string>;
 }) {
   // The builder never passes `pageId`; the published runtime always does.
   const live = pageId !== undefined;
@@ -185,7 +188,7 @@ function BlockBody({
       }
       if ((block.config as OpenMicSignupBlockConfig).view === "tv") {
         return live ? (
-          <OpenMicFlatscreenRuntime config={block.config as OpenMicSignupBlockConfig} />
+          <OpenMicFlatscreenRuntime config={block.config as OpenMicSignupBlockConfig} instagramHandles={instagramHandles} />
         ) : (
           <p className="px-4 py-3 text-sm text-muted-foreground">The show flyer fills the screen when published.</p>
         );
