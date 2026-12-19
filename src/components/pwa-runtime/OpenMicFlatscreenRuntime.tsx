@@ -116,7 +116,7 @@ export function TvTimerPanel({ name, next, ms, totalMs, running, label = "Perfor
         <div className="relative">
           <div className="flex h-12 items-center justify-between gap-6">
             {tone === "calm" ? (
-              <p className="flex shrink-0 items-center gap-4 text-4xl font-semibold uppercase tracking-[0.2em] text-[color:#22c55e]">
+              <p className={`flex shrink-0 items-center gap-4 ${label === "Host" ? "text-[3.25rem]" : "text-4xl"} font-semibold uppercase tracking-[0.2em] text-[color:#22c55e]`}>
                 <span className="h-6 w-6 shrink-0 animate-pulse rounded-full bg-[#22c55e]" />
                 {label}
               </p>
