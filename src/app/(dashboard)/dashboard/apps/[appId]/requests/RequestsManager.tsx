@@ -16,6 +16,7 @@ import {
 import type { ChatFileView, OwnerChatMessage } from "@/lib/client-requests/chat-types";
 import { keepFileUrls, type FileUrlCache } from "@/lib/client-requests/stable-urls";
 import { CLIENT_REQUEST_TYPE_HINT, resolveClientRequestType } from "@/lib/client-requests/validation";
+import { getLatestOwnerReplyAt, shouldShowSuggestedReply } from "@/lib/client-requests/suggested-reply";
 import { ChangeCard } from "./ChangeCard";
 import { OwnerAlerts } from "./OwnerAlerts";
 
@@ -85,11 +86,14 @@ export function RequestsManager({
   const [changeNotes, setChangeNotes] = useState<Record<string, string>>({});
   const [progress, setProgress] = useState<string | null>(null);
   const [sendingReply, setSendingReply] = useState(false);
+  const [sendingDraftId, setSendingDraftId] = useState<string | null>(null);
+  const sendingDraftRef = useRef<string | null>(null);
   const replyRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   // Only the newest fetch may replace the conversation: an older poll must not overwrite a just-sent reply or a
   // just-changed status.
   const latestRequest = useRef(0);
+  const latestOwnerReplyAt = useMemo(() => getLatestOwnerReplyAt(messages), [messages]);
 
   // The owner's browser needs the same direct-to-Supabase upload the client's form uses.
   const supabase = useMemo(
@@ -190,9 +194,52 @@ export function RequestsManager({
     }
   }
 
-  function fillReply(draft: string) {
-    setReply(draft);
-    replyRef.current?.focus();
+  async function sendSuggestedReply(messageId: string, draft: string) {
+    if (sendingDraftRef.current !== null || sendingReply) return;
+    const trimmed = draft.trim();
+    if (!trimmed) return;
+    if (trimmed.length > CLIENT_REPLY_MAX_BODY) {
+      setActionError(`Keep the reply under ${CLIENT_REPLY_MAX_BODY.toLocaleString("en-US")} characters.`);
+      return;
+    }
+
+    sendingDraftRef.current = messageId;
+    setSendingDraftId(messageId);
+    setActionError(null);
+    try {
+      const res = await fetch(`/api/apps/${appId}/client-requests/replies`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ body: draft, files: [] }),
+      });
+      const result = (await res.json().catch(() => null)) as RepliesResponse | null;
+      if (!res.ok) {
+        setActionError(result?.error ?? "Couldn't send that reply. Try again.");
+        return;
+      }
+      const sent = result?.reply;
+      if (!sent) {
+        setActionError("Couldn't send that reply. Try again.");
+        return;
+      }
+      setMessages((current) => [
+        ...current,
+        {
+          id: sent.id,
+          from: "owner",
+          at: sent.createdAt,
+          body: sent.body,
+          files: [],
+          filesRemoved: false,
+        },
+      ]);
+      void refresh();
+    } catch {
+      setActionError("Couldn't send that reply. Check your connection and try again.");
+    } finally {
+      sendingDraftRef.current = null;
+      setSendingDraftId(null);
+    }
   }
 
   async function createLink(event: React.FormEvent<HTMLFormElement>) {
@@ -561,6 +608,7 @@ export function RequestsManager({
                 }
 
                 const aiDraft = message.aiDraft;
+                const showDraft = shouldShowSuggestedReply(message, latestOwnerReplyAt);
                 const isNew = (message.status ?? "new") === "new";
                 return (
                   <li key={`client-${message.id}`} className="flex flex-col items-start">
@@ -604,7 +652,7 @@ export function RequestsManager({
                       <p className="mt-2 px-1 text-xs text-amber-300">{changeNotes[message.id]}</p>
                     ) : null}
 
-                    {(message.aiSummary || aiDraft) && (
+                    {(message.aiSummary || showDraft) && (
                       <div className="mt-2 w-full max-w-[92%] rounded-2xl bg-violet-500/10 p-3 ring-1 ring-violet-400/25">
                         <p className="flex items-center gap-1.5 text-[11px] font-semibold text-violet-300">
                           <Sparkles className="h-3.5 w-3.5" /> Qwen · only you see this
@@ -614,14 +662,31 @@ export function RequestsManager({
                             {message.aiSummary}
                           </p>
                         )}
-                        {aiDraft && (
-                          <button
-                            type="button"
-                            onClick={() => fillReply(aiDraft)}
-                            className="mt-2 inline-flex h-9 items-center rounded-full bg-violet-500 px-4 text-xs font-semibold text-white transition hover:bg-violet-400"
-                          >
-                            Use this reply
-                          </button>
+                        {message.aiSummary && showDraft && (
+                          <div className="my-2.5 border-t border-violet-400/20" />
+                        )}
+                        {showDraft && aiDraft && (
+                          <div className={message.aiSummary ? "" : "mt-2"}>
+                            <p className="text-[11px] font-semibold text-violet-300">Suggested reply</p>
+                            <div className="mt-1 flex items-end justify-between gap-3">
+                              <p className="min-w-0 flex-1 whitespace-pre-wrap break-words text-[15px] leading-relaxed text-white">
+                                {aiDraft}
+                              </p>
+                              <button
+                                type="button"
+                                onClick={() => void sendSuggestedReply(message.id, aiDraft)}
+                                disabled={sendingDraftId !== null || sendingReply}
+                                aria-label="Send suggested reply"
+                                className="grid h-11 w-11 shrink-0 touch-manipulation place-items-center rounded-full bg-gradient-to-br from-indigo-500 to-pink-500 text-white transition active:scale-95 disabled:opacity-35"
+                              >
+                                {sendingDraftId === message.id ? (
+                                  <Loader2 className="h-5 w-5 animate-spin" />
+                                ) : (
+                                  <ArrowUp className="h-5 w-5" strokeWidth={2.5} />
+                                )}
+                              </button>
+                            </div>
+                          </div>
                         )}
                       </div>
                     )}
