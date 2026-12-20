@@ -69,6 +69,8 @@ export function ChangeCard({
     return <p className="mt-2 px-1 text-xs text-neutral-500">Undone. The old words are back. If your client already got “Done!”, send them a note.</p>;
   }
 
+  if (change.status === "needs_code") return null;
+
   return (
     <div className="mt-2 w-full max-w-[92%] rounded-2xl bg-neutral-900 p-3 ring-1 ring-white/15">
       {change.status === "proposed" && (
@@ -114,24 +116,6 @@ export function ChangeCard({
             </button>
           </div>
           <p className="mt-2 text-xs text-neutral-500">Your client gets “Done!” after the site is checked.</p>
-        </>
-      )}
-
-      {change.status === "needs_code" && (
-        <>
-          <p className="text-[11px] font-semibold text-neutral-400">More than a words change</p>
-          <p className="mt-1 text-sm text-neutral-300">
-            Approve can&apos;t do this one yet, so it&apos;s yours to handle.
-          </p>
-          <button
-            type="button"
-            onClick={() => act("dismiss")}
-            disabled={busy !== null}
-            className="mt-3 inline-flex h-12 items-center justify-center gap-2 rounded-full bg-white/10 px-5 font-semibold text-white disabled:opacity-60"
-          >
-            {busy === "dismiss" && <Loader2 className="h-4 w-4 animate-spin" />}
-            Dismiss
-          </button>
         </>
       )}
 

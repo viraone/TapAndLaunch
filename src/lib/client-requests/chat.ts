@@ -214,6 +214,7 @@ export async function loadOwnerThread(
       }
 
       for (const row of rows ?? []) {
+        if (row.status === "needs_code") continue;
         changeByRequest.set(row.request_id, {
           id: row.id,
           requestId: row.request_id,
