@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
@@ -10,7 +10,10 @@ const state = vi.hoisted(() => ({
   selects: [] as { table: string; columns: string }[],
 }));
 
-import { loadEarlierContext } from "./notes";
+import { loadEarlierContext, parseNoteBody, redactSensitiveSecrets, saveRequestNote } from "./notes";
+
+const originalRequestApps = process.env.CLIENT_REQUEST_APP_IDS;
+const originalChangeApps = process.env.CLIENT_CHANGE_APP_IDS;
 
 function admin() {
   return {
@@ -34,11 +37,41 @@ function admin() {
   } as unknown as Parameters<typeof loadEarlierContext>[0];
 }
 
+function makeSaveAdmin() {
+  const updates: Record<string, unknown>[] = [];
+  const client = {
+    from: (table: string) => {
+      const builder: Record<string, unknown> = {};
+      builder.select = () => builder;
+      builder.eq = () => builder;
+      builder.not = () => builder;
+      builder.maybeSingle = async () => ({
+        data: table === "client_requests" ? { id: "req-1", app_id: "app-1", link_id: "link-1", status: "new" } : null,
+        error: null,
+      });
+      builder.update = (payload: Record<string, unknown>) => {
+        if (table === "client_requests") updates.push(payload);
+        return builder;
+      };
+      builder.then = (resolve: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(resolve);
+      return builder;
+    },
+  } as unknown as Parameters<typeof saveRequestNote>[3];
+  return { client, updates };
+}
+
 beforeEach(() => {
   state.requestRows = [];
   state.replyRows = [];
   state.eqs = [];
   state.selects = [];
+  process.env.CLIENT_REQUEST_APP_IDS = "app-1";
+  process.env.CLIENT_CHANGE_APP_IDS = "";
+});
+
+afterEach(() => {
+  process.env.CLIENT_REQUEST_APP_IDS = originalRequestApps;
+  process.env.CLIENT_CHANGE_APP_IDS = originalChangeApps;
 });
 
 describe("loadEarlierContext", () => {
@@ -72,5 +105,75 @@ describe("loadEarlierContext", () => {
     const serialized = JSON.stringify(context);
     expect(serialized).not.toContain("app-1/reply-1");
     expect(serialized).not.toContain("https://");
+  });
+});
+
+describe("parseNoteBody and redactSensitiveSecrets", () => {
+  it("allows empty summary and draft for kind=chat", () => {
+    expect(parseNoteBody({ kind: "chat", summary: "", draft: "" })).toEqual({
+      kind: "chat",
+      summary: "",
+      draft: "",
+    });
+  });
+
+  it("rejects empty summary for non-chat kinds and rejects invalid kind", () => {
+    expect(parseNoteBody({ kind: "post", summary: "", draft: "" })).toBeNull();
+    expect(parseNoteBody({ kind: "website", summary: "  ", draft: "" })).toBeNull();
+    expect(parseNoteBody({ kind: "question", summary: "", draft: "hi" })).toBeNull();
+    expect(parseNoteBody({ summary: "", draft: "" })).toBeNull();
+    expect(parseNoteBody({ kind: "bogus", summary: "x", draft: "" })).toBeNull();
+  });
+
+  it("strips change for non-website kinds and keeps it for website", () => {
+    expect(parseNoteBody({ kind: "post", summary: "Post it.", draft: "", change: { edits: [] } })).toEqual({
+      kind: "post",
+      summary: "Post it.",
+      draft: "",
+    });
+    expect(
+      parseNoteBody({ kind: "website", summary: "Change it.", draft: "", change: { edits: [] } })
+    ).toMatchObject({ kind: "website", change: { edits: [] } });
+  });
+
+  it("redacts passwords and login/verification codes while preserving normal text", () => {
+    expect(redactSensitiveSecrets("Use password: secret123 and verification code is 482910.")).toBe(
+      "Use password: [redacted] and verification code: [redacted]."
+    );
+    expect(redactSensitiveSecrets("Show is Friday Dec 25 at 7pm.")).toBe("Show is Friday Dec 25 at 7pm.");
+  });
+});
+
+describe("saveRequestNote kinds", () => {
+  it("chat stores null summary and draft and marks ai_noted_at", async () => {
+    const { client, updates } = makeSaveAdmin();
+    const res = await saveRequestNote("req-1", "ignored", "ignored", client, new Date("2026-12-20T00:00:00Z"), undefined, "chat");
+    expect(res).toEqual({ ok: true });
+    expect(updates[0]).toEqual({
+      ai_summary: null,
+      ai_draft: null,
+      ai_noted_at: "2026-12-20T00:00:00.000Z",
+    });
+  });
+
+  it("post and cancel store summary with null draft", async () => {
+    const m1 = makeSaveAdmin();
+    await saveRequestNote("req-1", "Your client wants to post this flyer.", "ignored", m1.client, new Date("2026-12-20T00:00:00Z"), undefined, "post");
+    expect(m1.updates[0].ai_summary).toBe("Your client wants to post this flyer.");
+    expect(m1.updates[0].ai_draft).toBeNull();
+
+    const m2 = makeSaveAdmin();
+    await saveRequestNote("req-1", "Your client cancelled the logo request.", "ignored", m2.client, new Date("2026-12-20T00:00:00Z"), undefined, "cancel");
+    expect(m2.updates[0].ai_summary).toBe("Your client cancelled the logo request.");
+    expect(m2.updates[0].ai_draft).toBeNull();
+  });
+
+  it("question, business, and website keep summary and draft", async () => {
+    for (const kind of ["question", "business", "website"] as const) {
+      const m = makeSaveAdmin();
+      await saveRequestNote("req-1", "Your client asked about pricing.", "Rate is [price].", m.client, new Date("2026-12-20T00:00:00Z"), undefined, kind);
+      expect(m.updates[0].ai_summary).toBe("Your client asked about pricing.");
+      expect(m.updates[0].ai_draft).toBe("Rate is [price].");
+    }
   });
 });

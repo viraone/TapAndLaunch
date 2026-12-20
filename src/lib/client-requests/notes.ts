@@ -2,8 +2,8 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database } from "@/types/database";
-import { clientRequestAppIds, clientRequestsInboxPath, isClientChangesApp, isClientFlyerApp, isClientRequestsApp } from "./config";
-import { isReplacementFlyerFollowUp, type CaptionCandidateMessage } from "./flyer-caption";
+import { CLIENT_REQUEST_BUCKET, clientRequestAppIds, clientRequestsInboxPath, isClientChangesApp, isClientFlyerApp, isClientRequestsApp } from "./config";
+import { isFlyerImageFile, isReplacementFlyerFollowUp, type CaptionCandidateMessage } from "./flyer-caption";
 import { parseClientRequestFiles } from "./paths";
 import { loadAppSite, saveSuggestion } from "./changes";
 import { notifyOwnerPhones } from "./owner-push";
@@ -19,10 +19,23 @@ const NOTES_SCAN_LIMIT = 100;
 
 export const NOTE_SUMMARY_MAX = 2000;
 export const NOTE_DRAFT_MAX = 4000;
+export const NOTE_KINDS = ["post", "website", "question", "business", "cancel", "chat"] as const;
+export type NoteKind = (typeof NOTE_KINDS)[number];
+const NOTES_SIGNED_URL_SECONDS = 300;
+const NOTES_MAX_IMAGES = 3;
+
+const SECRET_VALUE_RE =
+  /\b(pass(?:word|code|phrase)|(?:login|verification|2fa|one[- ]time|auth|access|security)\s+code|pin)\s*(?:is|=|:)\s*([^\s,;.!?]{3,})/gi;
+
+/** Defense-in-depth: never copy obvious passwords or login/verification codes into saved notes. */
+export function redactSensitiveSecrets(text: string): string {
+  return text.replace(SECRET_VALUE_RE, "$1: [redacted]");
+}
 
 export interface NoteFileView {
   name: string;
   type: string;
+  url?: string | null;
 }
 
 export interface NoteContextView {
@@ -120,7 +133,7 @@ export async function listRequestsForNotes(
 
   const { data: rows, error } = await admin
     .from("client_requests")
-    .select("id, app_id, link_id, message, files, submitted_at")
+    .select("id, app_id, link_id, message, files, files_removed_at, submitted_at")
     .in("app_id", appIds)
     .in("status", ["new", "done"])
     .is("ai_noted_at", null)
@@ -168,16 +181,53 @@ export async function listRequestsForNotes(
     }
   }
 
+  // Sign short-lived image URLs for the CURRENT request's images only (never earlier context messages).
+  const pathsToSign: string[] = [];
+  for (const row of pending) {
+    if (row.files_removed_at) continue;
+    let count = 0;
+    for (const file of parseClientRequestFiles(row.files)) {
+      if (count >= NOTES_MAX_IMAGES) break;
+      if (!file.path || !isFlyerImageFile(file)) continue;
+      pathsToSign.push(file.path);
+      count += 1;
+    }
+  }
+  const urlByPath = new Map<string, string>();
+  if (pathsToSign.length > 0) {
+    try {
+      const uniquePaths = [...new Set(pathsToSign)];
+      const { data: signed, error: signError } = await admin.storage
+        .from(CLIENT_REQUEST_BUCKET)
+        .createSignedUrls(uniquePaths, NOTES_SIGNED_URL_SECONDS);
+      if (signError) throw new Error(signError.message);
+      for (const item of signed ?? []) {
+        if (item.path && item.signedUrl) urlByPath.set(item.path, item.signedUrl);
+      }
+    } catch (error) {
+      console.error("notes image signing failed:", error instanceof Error ? error.message : error);
+    }
+  }
+
   const requests: NoteRequestView[] = [];
   for (const row of pending) {
     const submittedAt = row.submitted_at ?? "";
+    let signedCount = 0;
+    const files: NoteFileView[] = parseClientRequestFiles(row.files).map((file) => {
+      if (!row.files_removed_at && signedCount < NOTES_MAX_IMAGES && file.path && isFlyerImageFile(file)) {
+        signedCount += 1;
+        const url = urlByPath.get(file.path);
+        return url ? { name: file.name, type: file.type, url } : { name: file.name, type: file.type };
+      }
+      return { name: file.name, type: file.type };
+    });
     requests.push({
       id: row.id,
       appName: appNameById.get(row.app_id) ?? "your app",
       clientName: clientNameById.get(row.link_id) ?? "your client",
       submittedAt,
       message: row.message ?? "",
-      files: filesOf(row.files),
+      files,
       context: await loadEarlierContext(admin, row.link_id, submittedAt),
       fields: fieldsByAppId.get(row.app_id) ?? [],
     });
@@ -188,24 +238,48 @@ export async function listRequestsForNotes(
 export interface NoteBody {
   summary: string;
   draft: string;
+  kind?: NoteKind;
   change?: unknown;
 }
 
-/** `{ summary, draft }` from the Studio, or null when either is the wrong type or outside its limit. */
+/** `{ summary, draft, kind?, change? }` from the Studio, or null when invalid. */
 export function parseNoteBody(input: unknown): NoteBody | null {
   if (!input || typeof input !== "object" || Array.isArray(input)) return null;
-  const { summary: rawSummary, draft: rawDraft } = input as { summary?: unknown; draft?: unknown };
-  if (typeof rawSummary !== "string") return null;
+  const {
+    summary: rawSummary,
+    draft: rawDraft,
+    kind: rawKind,
+  } = input as { summary?: unknown; draft?: unknown; kind?: unknown };
+  if (rawSummary !== undefined && rawSummary !== null && typeof rawSummary !== "string") return null;
   if (rawDraft !== undefined && rawDraft !== null && typeof rawDraft !== "string") return null;
 
+  let kind: NoteKind | undefined;
+  if (rawKind !== undefined && rawKind !== null) {
+    if (typeof rawKind !== "string" || !(NOTE_KINDS as readonly string[]).includes(rawKind)) {
+      return null;
+    }
+    kind = rawKind as NoteKind;
+  }
+
+  if (kind === "chat") {
+    return { summary: "", draft: "", kind: "chat" };
+  }
+
+  if (typeof rawSummary !== "string") return null;
   const summary = rawSummary.trim();
   const draft = (typeof rawDraft === "string" ? rawDraft : "").trim();
   if (!summary || summary.length > NOTE_SUMMARY_MAX) return null;
   if (draft.length > NOTE_DRAFT_MAX) return null;
   if (summary.includes("\u0000") || draft.includes("\u0000")) return null;
   const result: NoteBody = { summary, draft };
+  if (kind !== undefined) result.kind = kind;
   const rawChange = (input as { change?: unknown }).change;
-  if (rawChange && typeof rawChange === "object" && !Array.isArray(rawChange)) {
+  if (
+    (kind === undefined || kind === "website") &&
+    rawChange &&
+    typeof rawChange === "object" &&
+    !Array.isArray(rawChange)
+  ) {
     result.change = rawChange;
   }
   return result;
@@ -225,7 +299,8 @@ export async function saveRequestNote(
   draft: string,
   admin: SupabaseClient<Database> = createAdminClient(),
   now: Date = new Date(),
-  change?: unknown
+  change?: unknown,
+  kind?: NoteKind
 ): Promise<NoteOutcome> {
   const { data: row, error } = await admin
     .from("client_requests")
@@ -236,6 +311,21 @@ export async function saveRequestNote(
   if (!row || !isClientRequestsApp(row.app_id)) return { ok: false, status: 404, error: "Not found" };
   if (row.status !== "new" && row.status !== "done") {
     return { ok: false, status: 404, error: "Not found" };
+  }
+
+  // "chat" ("Ty", "Yo"): mark noted so Qwen won't re-read it, but show NO note and NO suggested reply.
+  if (kind === "chat") {
+    const { error: chatErr } = await admin
+      .from("client_requests")
+      .update({
+        ai_summary: null,
+        ai_draft: null,
+        ai_noted_at: now.toISOString(),
+      })
+      .eq("id", requestId)
+      .eq("app_id", row.app_id);
+    if (chatErr) return { ok: false, status: 500, error: "Couldn't save the note." };
+    return { ok: true };
   }
 
   let isReplacementFollowUp = false;
@@ -284,18 +374,31 @@ export async function saveRequestNote(
       ? "Your client wants you to use the replacement flyer they just sent for the Instagram post (not a website change)."
       : summary;
 
+  const safeSummary = redactSensitiveSecrets(finalSummary);
+  const safeDraft =
+    kind === "post" || kind === "cancel"
+      ? null
+      : draft
+        ? redactSensitiveSecrets(draft)
+        : null;
+
   const { error: updateError } = await admin
     .from("client_requests")
     .update({
-      ai_summary: finalSummary,
-      ai_draft: draft || null,
+      ai_summary: safeSummary,
+      ai_draft: safeDraft,
       ai_noted_at: now.toISOString(),
     })
     .eq("id", requestId)
     .eq("app_id", row.app_id);
   if (updateError) return { ok: false, status: 500, error: "Couldn't save the note." };
 
-  if (!isReplacementFollowUp && change !== undefined && isClientChangesApp(row.app_id)) {
+  if (
+    !isReplacementFollowUp &&
+    (kind === undefined || kind === "website") &&
+    change !== undefined &&
+    isClientChangesApp(row.app_id)
+  ) {
     try {
       const saved = await saveSuggestion(admin, row.app_id, requestId, change);
       if (saved?.status === "proposed") {

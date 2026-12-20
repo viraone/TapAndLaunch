@@ -23,15 +23,20 @@ export function isImageWaitingForScan(job: Pick<FlyerJobView, "status" | "scanne
 }
 
 /**
- * Whether to render a flyer image row. When the client message is marked done,
- * hides failed jobs (no error chip, no Retry button, no empty gap).
- * Re-opening the message brings them back.
+ * Whether to render a flyer image row.
+ * - When the client message is marked done, hides failed jobs (no error chip, no Retry button, no empty gap).
+ * - When pre-scan finished without an error and determined the image is NOT a flyer (isFlyer === false),
+ *   renders nothing (no Ok button, no caption question, no empty gap).
+ * - Keeps showing while still being read, when the scan failed (Ok with note), and for queued/running/ready/open failed jobs.
  */
 export function shouldShowFlyerJobRow(
-  job: Pick<FlyerJobView, "status"> | undefined,
+  job: Pick<FlyerJobView, "status" | "scannedAt" | "scanError" | "isFlyer"> | undefined,
   messageDone: boolean
 ): boolean {
   if (messageDone && job?.status === "failed") return false;
+  if (job?.status === "scanned" && Boolean(job.scannedAt) && !job.scanError && job.isFlyer === false) {
+    return false;
+  }
   return true;
 }
 

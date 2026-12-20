@@ -29,7 +29,15 @@ export async function POST(request: Request, context: { params: Params }) {
   }
 
   try {
-    const outcome = await saveRequestNote(requestId, parsed.summary, parsed.draft, undefined, undefined, parsed.change);
+    const outcome = await saveRequestNote(
+      requestId,
+      parsed.summary,
+      parsed.draft,
+      undefined,
+      undefined,
+      parsed.change,
+      parsed.kind
+    );
     if (!outcome.ok) return Response.json({ error: outcome.error }, { status: outcome.status });
     return Response.json({ ok: true });
   } catch (error) {
