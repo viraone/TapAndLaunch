@@ -2,7 +2,8 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database } from "@/types/database";
-import { clientRequestAppIds, clientRequestsInboxPath, isClientChangesApp, isClientRequestsApp } from "./config";
+import { clientRequestAppIds, clientRequestsInboxPath, isClientChangesApp, isClientFlyerApp, isClientRequestsApp } from "./config";
+import { isReplacementFlyerFollowUp, type CaptionCandidateMessage } from "./flyer-caption";
 import { parseClientRequestFiles } from "./paths";
 import { loadAppSite, saveSuggestion } from "./changes";
 import { notifyOwnerPhones } from "./owner-push";
@@ -228,7 +229,7 @@ export async function saveRequestNote(
 ): Promise<NoteOutcome> {
   const { data: row, error } = await admin
     .from("client_requests")
-    .select("id, app_id, status")
+    .select("id, app_id, link_id, status")
     .eq("id", requestId)
     .maybeSingle();
   if (error) return { ok: false, status: 500, error: "Couldn't read that request." };
@@ -237,10 +238,56 @@ export async function saveRequestNote(
     return { ok: false, status: 404, error: "Not found" };
   }
 
+  let isReplacementFollowUp = false;
+  if (isClientFlyerApp(row.app_id)) {
+    try {
+      const [{ data: reqRows }, { data: repRows }] = await Promise.all([
+        admin
+          .from("client_requests")
+          .select("id, message, files, created_at, submitted_at")
+          .eq("link_id", row.link_id)
+          .not("submitted_at", "is", null),
+        admin
+          .from("client_replies")
+          .select("id, body, files, created_at")
+          .eq("link_id", row.link_id),
+      ]);
+      const thread: CaptionCandidateMessage[] = [
+        ...(reqRows ?? []).map((r) => ({
+          id: r.id,
+          from: "client" as const,
+          at: r.submitted_at ?? r.created_at,
+          body: r.message ?? "",
+          files: parseClientRequestFiles(r.files),
+        })),
+        ...(repRows ?? []).map((r) => ({
+          id: r.id,
+          from: "owner" as const,
+          at: r.created_at,
+          body: r.body ?? "",
+          files: parseClientRequestFiles(r.files),
+        })),
+      ];
+      thread.sort(
+        (a, b) =>
+          Date.parse(a.at) - Date.parse(b.at) ||
+          (a.from === b.from ? a.id.localeCompare(b.id) : a.from === "client" ? -1 : 1)
+      );
+      isReplacementFollowUp = isReplacementFlyerFollowUp(thread, requestId);
+    } catch {
+      isReplacementFollowUp = false;
+    }
+  }
+
+  const finalSummary =
+    isReplacementFollowUp && /\b(?:website|web\s*site|site|page)\b/i.test(summary)
+      ? "Your client wants you to use the replacement flyer they just sent for the Instagram post (not a website change)."
+      : summary;
+
   const { error: updateError } = await admin
     .from("client_requests")
     .update({
-      ai_summary: summary,
+      ai_summary: finalSummary,
       ai_draft: draft || null,
       ai_noted_at: now.toISOString(),
     })
@@ -248,7 +295,7 @@ export async function saveRequestNote(
     .eq("app_id", row.app_id);
   if (updateError) return { ok: false, status: 500, error: "Couldn't save the note." };
 
-  if (change !== undefined && isClientChangesApp(row.app_id)) {
+  if (!isReplacementFollowUp && change !== undefined && isClientChangesApp(row.app_id)) {
     try {
       const saved = await saveSuggestion(admin, row.app_id, requestId, change);
       if (saved?.status === "proposed") {

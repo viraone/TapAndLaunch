@@ -1,13 +1,19 @@
-import { describe, it, expect } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
+  addNamesToCaption,
   cleanCaptionForAndroid,
+  findEarlierGoodFlyerJob,
   formatBlankLineCaption,
-  isValidShowDate,
+  formatNameList,
   isFlyerImageFile,
+  isReplacementFlyerFollowUp,
+  isValidShowDate,
   looksLikeCaption,
   selectNearbyClientCaption,
   type CaptionCandidateMessage,
 } from "./flyer-caption";
+
+// --- Restored verbatim from HEAD (27 tests) ---
 
 describe("cleanCaptionForAndroid", () => {
   it("strips emojis and counts removedCount", () => {
@@ -208,5 +214,131 @@ describe("selectNearbyClientCaption", () => {
       makeMsg("3", "client", 1, "Here's the flyer!"),
     ];
     expect(selectNearbyClientCaption(messages, "2")).toBe(null);
+  });
+});
+
+// --- Replacement flyer & C1-C3 tests ---
+
+describe("isReplacementFlyerFollowUp", () => {
+  it("matches short follow-ups right after a flyer image without website mentions", () => {
+    const messages = [
+      { id: "m1", from: "client" as const, at: "2026-12-19T12:35:00Z", body: "", files: [{ type: "image/png", name: "new-flyer.png" }] },
+      { id: "m2", from: "client" as const, at: "2026-12-19T12:36:00Z", body: "Just use this image instead when you post", files: [] },
+    ];
+    expect(isReplacementFlyerFollowUp(messages, "m2")).toBe(true);
+  });
+
+  it("returns false when mentioning website, owner replied in between, outside window, or with no preceding image", () => {
+    const siteMessages = [
+      { id: "m1", from: "client" as const, at: "2026-12-19T12:35:00Z", body: "", files: [{ type: "image/png", name: "hero.png" }] },
+      { id: "m2", from: "client" as const, at: "2026-12-19T12:36:00Z", body: "Use this image on the website instead", files: [] },
+    ];
+    expect(isReplacementFlyerFollowUp(siteMessages, "m2")).toBe(false);
+
+    const ownerBetween = [
+      { id: "m1", from: "client" as const, at: "2026-12-19T12:35:00Z", body: "", files: [{ type: "image/png", name: "flyer.png" }] },
+      { id: "m2", from: "owner" as const, at: "2026-12-19T12:35:30Z", body: "Got it", files: [] },
+      { id: "m3", from: "client" as const, at: "2026-12-19T12:36:00Z", body: "Just use this image instead when you post", files: [] },
+    ];
+    expect(isReplacementFlyerFollowUp(ownerBetween, "m3")).toBe(false);
+
+    expect(
+      isReplacementFlyerFollowUp(
+        [{ id: "m2", from: "client", at: "2026-12-19T12:36:00Z", body: "Just use this image instead when you post", files: [] }],
+        "m2"
+      )
+    ).toBe(false);
+  });
+});
+
+describe("formatNameList and addNamesToCaption", () => {
+  it("formats 1, 2, and 3+ names cleanly", () => {
+    expect(formatNameList([])).toBe("");
+    expect(formatNameList(["Ahmed Guyo"])).toBe("Ahmed Guyo");
+    expect(formatNameList(["Ahmed Guyo", "Masih Ahmad"])).toBe("Ahmed Guyo and Masih Ahmad");
+    expect(formatNameList(["A", "B", "C"])).toBe("A, B and C");
+  });
+
+  it("inserts new headliner and feature names without duplicating existing ones", () => {
+    const earlier =
+      "Christmas Day Comedy Open Mic & Food Drive\n\n" +
+      "Sign up to perform at stagetimepnw.tapandlaunch.com\n\n" +
+      "Friday, December 25 | 7-9 PM";
+    const merged = addNamesToCaption(earlier, ["Ahmed Guyo"], ["Masih Ahmad"]);
+    expect(merged.addedNames).toEqual(["Ahmed Guyo", "Masih Ahmad"]);
+    expect(merged.caption).toBe(
+      "Christmas Day Comedy Open Mic & Food Drive\n\n" +
+        "Sign up to perform at stagetimepnw.tapandlaunch.com\n\n" +
+        "Ahmed Guyo headlines, Masih Ahmad features.\n\n" +
+        "Friday, December 25 | 7-9 PM"
+    );
+    const second = addNamesToCaption(merged.caption, ["Ahmed Guyo"], ["Masih Ahmad"]);
+    expect(second.addedNames).toEqual([]);
+    expect(second.caption).toBe(merged.caption);
+  });
+});
+
+describe("findEarlierGoodFlyerJob", () => {
+  const jobs = [
+    {
+      id: "failed-dec25",
+      status: "failed",
+      showDate: "12-25-2026",
+      captionFile: "caption.txt",
+      captionText: "Christmas Day Comedy Open Mic & Food Drive",
+      updatedAt: "2026-12-19T16:47:00Z",
+    },
+    {
+      id: "caption2-dec25",
+      status: "ready_for_audio",
+      showDate: "12-25-2026",
+      captionFile: "caption-2.txt",
+      captionText: "Updated Dec 25 caption",
+      updatedAt: "2026-12-20T01:00:00Z",
+    },
+    {
+      id: "other-date",
+      status: "ready_for_audio",
+      showDate: "01-01-2027",
+      captionFile: "caption.txt",
+      captionText: "New Year Show",
+      updatedAt: "2026-12-25T00:00:00Z",
+    },
+    {
+      id: "queued-dec25",
+      status: "queued",
+      showDate: "12-25-2026",
+      captionFile: "caption.txt",
+      captionText: "In flight",
+      updatedAt: "2026-12-22T00:00:00Z",
+    },
+    {
+      id: "scanned-dec25",
+      status: "scanned",
+      showDate: "12-25-2026",
+      captionFile: null,
+      captionText: "Should never match",
+      updatedAt: "2026-12-22T01:00:00Z",
+    },
+  ];
+
+  it("returns null when showDate is missing, invalid, or matches no earlier job (C2)", () => {
+    expect(findEarlierGoodFlyerJob(jobs, null)).toBeNull();
+    expect(findEarlierGoodFlyerJob(jobs, undefined)).toBeNull();
+    expect(findEarlierGoodFlyerJob(jobs, "13-40-2026")).toBeNull();
+    expect(findEarlierGoodFlyerJob(jobs, "01-08-2027")).toBeNull();
+  });
+
+  it("accepts caption-2.txt when stored for the same show date (C3)", () => {
+    expect(findEarlierGoodFlyerJob(jobs, "12-25-2026")?.id).toBe("caption2-dec25");
+  });
+
+  it("accepts failed jobs with saved captionText for the same show date (C1)", () => {
+    expect(findEarlierGoodFlyerJob([jobs[0]], "12-25-2026")?.id).toBe("failed-dec25");
+  });
+
+  it("ignores queued, running, and scanned jobs and respects excludeJobId", () => {
+    expect(findEarlierGoodFlyerJob(jobs, "12-25-2026", "caption2-dec25")?.id).toBe("failed-dec25");
+    expect(findEarlierGoodFlyerJob([jobs[3], jobs[4]], "12-25-2026")).toBeNull();
   });
 });

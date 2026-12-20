@@ -11,6 +11,9 @@ const UpdateSchema = z.object({
   flyerFile: z.string().max(260).nullable().optional(),
   captionFile: z.string().max(260).nullable().optional(),
   captionSource: z.enum(["client", "flyer"]).nullable().optional(),
+  captionText: z.string().max(4000).nullable().optional(),
+  addedNames: z.array(z.string().max(120)).max(20).nullable().optional(),
+  suggestedCaption: z.string().max(4000).nullable().optional(),
   error: z.string().max(500).nullable().optional(),
 });
 

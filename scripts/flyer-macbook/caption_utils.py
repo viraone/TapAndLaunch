@@ -280,3 +280,68 @@ def safe_flyer_filename(show_date: str, original_name: str) -> str:
     if ext not in {".png", ".jpg", ".jpeg", ".webp", ".heic", ".heif", ".gif"}:
         ext = ".png"
     return f"rickshaw-{show_date}-flyer{ext}"
+
+
+def format_name_list(names: list[str]) -> str:
+    clean = [n.strip() for n in names if n and n.strip()]
+    if not clean:
+        return ""
+    if len(clean) == 1:
+        return clean[0]
+    if len(clean) == 2:
+        return f"{clean[0]} and {clean[1]}"
+    return f"{', '.join(clean[:-1])} and {clean[-1]}"
+
+
+def add_names_to_caption(
+    earlier_caption: str,
+    headliners: list[str],
+    features: list[str],
+) -> tuple[str, list[str]]:
+    """Insert newly read headliner/feature names into an earlier good caption.
+
+    Skips names already present (case-insensitive) and preserves blank-line paragraphs.
+    Returns (updated_caption, added_names).
+    """
+    base, _pct, _rem = clean_caption_for_android(earlier_caption)
+    base = format_caption_layout(base)
+    lower = base.lower()
+
+    def dedupe(items: list[str]) -> list[str]:
+        seen: set[str] = set()
+        out: list[str] = []
+        for raw in items:
+            name = (raw or "").strip()
+            if not name:
+                continue
+            key = name.lower()
+            if key in seen or key in lower:
+                continue
+            seen.add(key)
+            out.append(name)
+        return out
+
+    new_headliners = dedupe(headliners)
+    new_features = dedupe(features)
+    added = new_headliners + new_features
+    if not added:
+        return base, []
+
+    parts: list[str] = []
+    if new_headliners:
+        verb = "headlines" if len(new_headliners) == 1 else "headline"
+        parts.append(f"{format_name_list(new_headliners)} {verb}")
+    if new_features:
+        verb = "features" if len(new_features) == 1 else "feature"
+        parts.append(f"{format_name_list(new_features)} {verb}")
+    lineup_line = ", ".join(parts) + "."
+
+    if not base:
+        return lineup_line, added
+
+    blocks = [b.strip() for b in base.split("\n\n") if b.strip()]
+    insert_at = 1
+    if len(blocks) >= 2 and re.search(r"sign\s*up", blocks[1], re.IGNORECASE):
+        insert_at = 2
+    blocks.insert(min(insert_at, len(blocks)), lineup_line)
+    return "\n\n".join(blocks), added

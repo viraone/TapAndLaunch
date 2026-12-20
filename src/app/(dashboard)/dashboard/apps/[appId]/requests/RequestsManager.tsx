@@ -18,7 +18,8 @@ import { keepFileUrls, type FileUrlCache } from "@/lib/client-requests/stable-ur
 import { CLIENT_REQUEST_TYPE_HINT, resolveClientRequestType } from "@/lib/client-requests/validation";
 import { getLatestOwnerReplyAt, shouldShowSuggestedReply } from "@/lib/client-requests/suggested-reply";
 import { ChangeCard } from "./ChangeCard";
-import { FlyerButton } from "./FlyerButton";
+import { isFlyerImageFile } from "@/lib/client-requests/flyer-caption";
+import { FlyerButton, isImageWaitingForScan } from "./FlyerButton";
 import { OwnerAlerts } from "./OwnerAlerts";
 
 export interface ClientRequestLinkView {
@@ -30,6 +31,7 @@ export interface ClientRequestLinkView {
 }
 
 const POLL_MS = 20_000;
+const SCAN_POLL_MS = 5_000;
 
 interface UploadSlot {
   path: string;
@@ -135,12 +137,24 @@ export function RequestsManager({
     keepFileUrls(fileUrls.current, renderedMessages);
   }, [renderedMessages]);
 
+  const hasPendingFlyerScan = useMemo(() => {
+    if (!flyerOn) return false;
+    return messages.some((message) => {
+      if (message.from !== "client" || message.filesRemoved) return false;
+      const jobsByIndex = new Map((message.flyerJobs ?? []).map((job) => [job.fileIndex, job]));
+      return message.files.some(
+        (file, index) => isFlyerImageFile(file) && isImageWaitingForScan(jobsByIndex.get(index))
+      );
+    });
+  }, [flyerOn, messages]);
+
   useEffect(() => {
     // Deferred so the first load is not a state update synchronously inside the effect.
     const first = setTimeout(() => void refresh(), 0);
+    const intervalMs = hasPendingFlyerScan ? SCAN_POLL_MS : POLL_MS;
     const timer = setInterval(() => {
       if (document.visibilityState === "visible") void refresh();
-    }, POLL_MS);
+    }, intervalMs);
     // Coming back to the tab catches anything received while it was hidden.
     const onVisible = () => {
       if (document.visibilityState === "visible") void refresh();
@@ -151,7 +165,7 @@ export function RequestsManager({
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [refresh]);
+  }, [refresh, hasPendingFlyerScan]);
 
   const newCount = messages.filter((message) => message.from === "client" && message.status === "new").length;
 
@@ -659,9 +673,11 @@ export function RequestsManager({
                       <FlyerButton
                         appId={appId}
                         requestId={message.id}
+                        messageAt={message.at}
                         files={message.files}
                         jobs={message.flyerJobs ?? []}
                         onQueued={() => void refresh()}
+                        earlierCaption={message.earlierFlyerCaption ?? null}
                       />
                     )}
 

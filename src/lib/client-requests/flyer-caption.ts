@@ -170,3 +170,148 @@ export function selectNearbyClientCaption(
 
   return null;
 }
+
+const REPLACEMENT_POST_RE =
+  /\b(?:use|post|swap(?:\s+in)?|replace(?:\s+with)?)\s+(?:this|the\s+new)\s+(?:image|flyer|photo|pic(?:ture)?|one)(?:\s+instead)?\b|\bwhen\s+you\s+post\b|\binstead\s+of\s+(?:the\s+)?(?:old|last|other|earlier)\s+(?:image|flyer|photo|pic(?:ture)?|one)\b/i;
+
+const WEBSITE_MENTION_RE =
+  /\b(?:website|web\s*site|site|homepage|home\s+page|page|banner|header|footer|app|link\s+in\s+bio)\b/i;
+
+/**
+ * Whether a short client follow-up message (e.g. "Just use this image instead when you post")
+ * sent right after a flyer image means "use this replacement flyer for the Instagram post"
+ * rather than "change an image on the website".
+ */
+export function isReplacementFlyerFollowUp(
+  messages: ReadonlyArray<CaptionCandidateMessage>,
+  targetId: string,
+  windowMinutes = 15
+): boolean {
+  const idx = messages.findIndex((m) => m.id === targetId);
+  if (idx < 0) return false;
+  const target = messages[idx];
+  if (target.from !== "client") return false;
+  if (target.files.some((f) => isFlyerImageFile(f))) return false;
+  const text = target.body.trim();
+  if (!text || text.length > 140) return false;
+  if (WEBSITE_MENTION_RE.test(text)) return false;
+  if (!REPLACEMENT_POST_RE.test(text)) return false;
+
+  const targetMs = Date.parse(target.at);
+  if (!Number.isFinite(targetMs)) return false;
+  const maxDeltaMs = windowMinutes * 60 * 1000;
+
+  for (let i = idx - 1; i >= 0; i--) {
+    const m = messages[i];
+    if (m.from !== "client") break;
+    const ms = Date.parse(m.at);
+    if (!Number.isFinite(ms) || targetMs - ms > maxDeltaMs) break;
+    if (m.files.some((f) => isFlyerImageFile(f))) return true;
+  }
+  return false;
+}
+
+/** Format a list of comic names cleanly: "A", "A and B", "A, B and C". */
+export function formatNameList(names: ReadonlyArray<string>): string {
+  const clean = names.map((n) => n.trim()).filter(Boolean);
+  if (clean.length === 0) return "";
+  if (clean.length === 1) return clean[0];
+  if (clean.length === 2) return `${clean[0]} and ${clean[1]}`;
+  return `${clean.slice(0, -1).join(", ")} and ${clean[clean.length - 1]}`;
+}
+
+export interface AddedNamesResult {
+  caption: string;
+  addedNames: string[];
+}
+
+/**
+ * Add newly read headliner/feature names from a replacement flyer into an earlier good caption,
+ * skipping any name already present (case-insensitive) and preserving the blank-line layout.
+ */
+export function addNamesToCaption(
+  earlierCaption: string,
+  headliners: ReadonlyArray<string>,
+  features: ReadonlyArray<string>
+): AddedNamesResult {
+  const base = cleanCaptionForAndroid(earlierCaption).text;
+  const lower = base.toLowerCase();
+  const dedupe = (list: ReadonlyArray<string>): string[] => {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const raw of list) {
+      const name = raw.trim();
+      if (!name) continue;
+      const key = name.toLowerCase();
+      if (seen.has(key) || lower.includes(key)) continue;
+      seen.add(key);
+      out.push(name);
+    }
+    return out;
+  };
+
+  const newHeadliners = dedupe(headliners);
+  const newFeatures = dedupe(features);
+  const addedNames = [...newHeadliners, ...newFeatures];
+  if (addedNames.length === 0) {
+    return { caption: base, addedNames: [] };
+  }
+
+  const parts: string[] = [];
+  if (newHeadliners.length > 0) {
+    const verb = newHeadliners.length === 1 ? "headlines" : "headline";
+    parts.push(`${formatNameList(newHeadliners)} ${verb}`);
+  }
+  if (newFeatures.length > 0) {
+    const verb = newFeatures.length === 1 ? "features" : "feature";
+    parts.push(`${formatNameList(newFeatures)} ${verb}`);
+  }
+  const lineupLine = `${parts.join(", ")}.`;
+
+  if (!base) {
+    return { caption: lineupLine, addedNames };
+  }
+
+  const blocks = base.split("\n\n").map((b) => b.trim()).filter(Boolean);
+  let insertAt = 1;
+  if (blocks.length >= 2 && /sign\s*up/i.test(blocks[1])) {
+    insertAt = 2;
+  }
+  blocks.splice(Math.min(insertAt, blocks.length), 0, lineupLine);
+  return { caption: formatBlankLineCaption(blocks), addedNames };
+}
+
+export interface EarlierJobCandidate {
+  id: string;
+  status: string;
+  showDate: string | null;
+  captionFile: string | null;
+  captionText: string | null;
+  updatedAt: string;
+}
+
+const FINAL_FLYER_JOB_STATUSES = new Set(["ready_for_audio", "failed"]);
+
+/**
+ * Pick the newest earlier job with a saved caption for the EXACT same show date.
+ * - Accepts any final status ("ready_for_audio" or "failed") so a caption saved before
+ *   a later staging failure is still reused.
+ * - Requires a valid showDate: never returns a caption for a missing or different date.
+ * - Does NOT block caption-2.txt (it is a normal name for a show's second caption).
+ */
+export function findEarlierGoodFlyerJob<T extends EarlierJobCandidate>(
+  jobs: ReadonlyArray<T>,
+  showDate: string | null | undefined,
+  excludeJobId?: string | null
+): T | null {
+  if (!showDate || !isValidShowDate(showDate)) return null;
+  const candidates = jobs.filter((job) => {
+    if (excludeJobId && job.id === excludeJobId) return false;
+    if (!FINAL_FLYER_JOB_STATUSES.has(job.status)) return false;
+    if (job.showDate !== showDate) return false;
+    if (!job.captionText || !job.captionText.trim()) return false;
+    return true;
+  });
+  if (candidates.length === 0) return null;
+  return [...candidates].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))[0];
+}

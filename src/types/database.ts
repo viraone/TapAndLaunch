@@ -11,7 +11,7 @@
 // (it emits `Json`, so the narrower types here stay as app-level casts).
 
 import type { ChangeEdit, ClientChangeStatus } from "@/lib/client-requests/changes-types";
-import type { ClientFlyerCaptionSource, ClientFlyerJobStatus } from "@/lib/client-requests/flyer-types";
+import type { ClientFlyerCaptionChoice, ClientFlyerCaptionSource, ClientFlyerJobStatus } from "@/lib/client-requests/flyer-types";
 
 /** Why someone reported a published app. */
 export type AppReportReason = "phishing" | "malware" | "scam" | "illegal" | "other";
@@ -1824,8 +1824,19 @@ export interface Database {
           flyer_file: string | null;
           caption_file: string | null;
           caption_source: ClientFlyerCaptionSource | null;
+          caption_text: string | null;
+          replaces_job_id: string | null;
+          caption_choice: ClientFlyerCaptionChoice | null;
+          added_names: string[] | null;
+          suggested_caption: string | null;
           error: string | null;
           attempts: number;
+          is_flyer: boolean | null;
+          scanned_at: string | null;
+          scan_attempts: number;
+          scan_error: string | null;
+          headliners: string[] | null;
+          features: string[] | null;
           created_at: string;
           updated_at: string;
         };

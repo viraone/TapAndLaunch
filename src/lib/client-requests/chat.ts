@@ -4,7 +4,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import type { ClientRequestFile, ClientRequestStatus, Database } from "@/types/database";
 import type { ChatFileView, ClientChatMessage, OwnerChatMessage } from "./chat-types";
 import type { ChangeView } from "./changes-types";
-import type { FlyerJobView } from "./flyer-types";
+import type { EarlierFlyerCaptionView, FlyerJobView } from "./flyer-types";
+import { addNamesToCaption, findEarlierGoodFlyerJob, isFlyerImageFile } from "./flyer-caption";
 import { CLIENT_REPLY_EMAIL_WINDOW_MS, CLIENT_REQUEST_BUCKET } from "./config";
 import { parseClientRequestFiles } from "./paths";
 
@@ -229,11 +230,21 @@ export async function loadOwnerThread(
   }
 
   const flyerJobsByRequest = new Map<string, FlyerJobView[]>();
+  const earlierJobsForApp: Array<{
+    id: string;
+    status: string;
+    showDate: string | null;
+    captionFile: string | null;
+    captionText: string | null;
+    updatedAt: string;
+  }> = [];
   if (clientIds.length > 0) {
     try {
       const { data: jobRows, error: jobError } = await admin
         .from("client_flyer_jobs")
-        .select("id, request_id, file_index, status, show_date, folder_path, flyer_file, caption_file, caption_source, error, updated_at")
+        .select(
+          "id, request_id, file_index, status, show_date, folder_path, flyer_file, caption_file, caption_source, caption_text, replaces_job_id, caption_choice, added_names, suggested_caption, is_flyer, scanned_at, scan_attempts, scan_error, headliners, features, error, updated_at"
+        )
         .in("request_id", clientIds)
         .order("file_index", { ascending: true });
       if (jobError) throw new Error(jobError.message);
@@ -249,10 +260,48 @@ export async function loadOwnerThread(
           flyerFile: row.flyer_file ?? null,
           captionFile: row.caption_file ?? null,
           captionSource: row.caption_source ?? null,
+          captionText: row.caption_text ?? null,
+          replacesJobId: row.replaces_job_id ?? null,
+          captionChoice: row.caption_choice ?? null,
+          addedNames: row.added_names ?? [],
+          suggestedCaption: row.suggested_caption ?? null,
+          isFlyer: row.is_flyer ?? null,
+          scannedAt: row.scanned_at ?? null,
+          scanAttempts: row.scan_attempts ?? 0,
+          scanError: row.scan_error ?? null,
+          headliners: row.headliners ?? [],
+          features: row.features ?? [],
           error: row.error ?? null,
           updatedAt: row.updated_at,
         });
         flyerJobsByRequest.set(row.request_id, list);
+      }
+
+      const { data: linkRow } = await admin
+        .from("client_request_links")
+        .select("app_id")
+        .eq("id", linkId)
+        .maybeSingle();
+      const appIdForLookup = linkRow?.app_id ?? null;
+
+      if (appIdForLookup) {
+        const { data: earlierRows } = await admin
+          .from("client_flyer_jobs")
+          .select("id, status, show_date, caption_file, caption_text, updated_at")
+          .eq("app_id", appIdForLookup)
+          .in("status", ["ready_for_audio", "failed"])
+          .order("updated_at", { ascending: false })
+          .limit(30);
+        for (const row of earlierRows ?? []) {
+          earlierJobsForApp.push({
+            id: row.id,
+            status: row.status,
+            showDate: row.show_date ?? null,
+            captionFile: row.caption_file ?? null,
+            captionText: row.caption_text ?? null,
+            updatedAt: row.updated_at,
+          });
+        }
       }
     } catch (error) {
       // The chat must never fail because of the flyer job lookup: on any error, show no jobs.
@@ -260,24 +309,52 @@ export async function loadOwnerThread(
     }
   }
 
-  return messages.map((message) => ({
-    id: message.id,
-    from: message.from,
-    at: message.at,
-    body: message.body,
-    files: message.files,
-    filesRemoved: message.filesRemoved,
-    ...(message.from === "client"
-      ? {
-          status: message.status ?? "new",
-          archivedAt: message.archivedAt ?? null,
-          aiSummary: message.aiSummary ?? null,
-          aiDraft: message.aiDraft ?? null,
-          change: changeByRequest.get(message.id) ?? null,
-          flyerJobs: flyerJobsByRequest.get(message.id) ?? [],
+  return messages.map((message) => {
+    const flyerJobs = flyerJobsByRequest.get(message.id) ?? [];
+    let earlierFlyerCaption: EarlierFlyerCaptionView | null = null;
+    if (message.from === "client" && message.files.some((f) => isFlyerImageFile(f))) {
+      // C2 & C4: ONLY offer an earlier caption when THIS image was scanned as a flyer
+      // AND has a showDate matching a final job (ready_for_audio or failed) with caption_text.
+      const scanRow = flyerJobs.find((j) => j.isFlyer === true && Boolean(j.showDate));
+      if (scanRow && scanRow.showDate) {
+        const best = findEarlierGoodFlyerJob(earlierJobsForApp, scanRow.showDate, scanRow.id);
+        if (best && best.showDate && best.captionText) {
+          const merged = addNamesToCaption(
+            best.captionText,
+            scanRow.headliners ?? [],
+            scanRow.features ?? []
+          );
+          earlierFlyerCaption = {
+            jobId: best.id,
+            showDate: best.showDate,
+            captionText: best.captionText,
+            addedNames: merged.addedNames,
+            suggestedCaption: merged.addedNames.length > 0 ? merged.caption : null,
+          };
         }
-      : {}),
-  }));
+      }
+    }
+
+    return {
+      id: message.id,
+      from: message.from,
+      at: message.at,
+      body: message.body,
+      files: message.files,
+      filesRemoved: message.filesRemoved,
+      ...(message.from === "client"
+        ? {
+            status: message.status ?? "new",
+            archivedAt: message.archivedAt ?? null,
+            aiSummary: message.aiSummary ?? null,
+            aiDraft: message.aiDraft ?? null,
+            change: changeByRequest.get(message.id) ?? null,
+            flyerJobs,
+            earlierFlyerCaption,
+          }
+        : {}),
+    };
+  });
 }
 
 /**
