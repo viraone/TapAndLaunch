@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
-import { Loader2, Lock, Send } from "lucide-react";
+import { BookOpen, Loader2, Lock, Send, X } from "lucide-react";
 import type { OpenMicSignupBlockConfig } from "@/types/database";
 import { syncChatTabs } from "@/lib/openmic/host-chat";
 import { broadcastLineupRefresh } from "@/lib/openmic/lineup-refresh";
@@ -16,6 +16,7 @@ import { unskipComic } from "@/lib/openmic/show-clock-actions";
 import { showStatusLine } from "@/lib/openmic/show-status";
 import { isRemovalCommand, isSpotlightCommand, planSpotlight, spotlightReply, type LineupCommand } from "@/lib/openmic/ai-commands";
 import { PINNED_PAGE, PINNED_SCROLL, useLineup, useNow, useOpenMicClient, windowOf } from "./OpenMicSignupRuntime";
+import { AiCheatSheet } from "./AiCheatSheet";
 
 /**
  * StageTime's AI tab (block view "ai"), for the show's hosts only: a chat about the lineup that previews lineup
@@ -54,7 +55,12 @@ export function OpenMicAiRuntime({ config }: { config: OpenMicSignupBlockConfig 
 /** Local only: a made-up transcript, a working text box, and a send button that does nothing. */
 function AiPreview() {
   const [input, setInput] = useState("");
-  return <ChatScreen messages={SAMPLE} pending={false} input={input} onInput={setInput} onSend={() => undefined} preview />;
+  const empty = useSyncExternalStore(
+    noopSubscribe,
+    () => PREVIEW_ENABLED && new URLSearchParams(window.location.search).get("preview") === "empty",
+    () => false,
+  );
+  return <ChatScreen messages={empty ? [] : SAMPLE} pending={false} input={input} onInput={setInput} onSend={() => undefined} preview />;
 }
 
 /** The same host check the Votes tab makes. */
@@ -242,6 +248,14 @@ function ChatScreen({
   onSend: () => void;
   preview?: boolean;
 }) {
+  const [showGuide, setShowGuide] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const guideOpen = messages.length === 0 || showGuide;
+  const pickExample = (prompt: string) => {
+    onInput(prompt);
+    setShowGuide(false);
+    inputRef.current?.focus();
+  };
   return (
     <div className={PINNED_PAGE}>
       {preview && (
@@ -251,27 +265,48 @@ function ChatScreen({
         </div>
       )}
       <header className="shrink-0">
-        <h1 className="text-3xl font-black tracking-tight">Lineup helper</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Ask about the lineup, or tell me to add, move or remove a comic.</p>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h1 className="text-3xl font-black tracking-tight">Lineup helper</h1>
+            <p className="mt-1 text-sm text-muted-foreground">Ask about the lineup, or tell me to add, move or remove a comic.</p>
+          </div>
+          {messages.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowGuide((open) => !open)}
+              aria-pressed={showGuide}
+              className="mt-0.5 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-foreground/15 bg-muted/80 px-3 text-[12px] font-semibold text-foreground transition hover:bg-muted active:scale-[0.97]"
+            >
+              {showGuide ? <X className="h-3.5 w-3.5" aria-hidden="true" /> : <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />}
+              {showGuide ? "Close" : "Guide"}
+            </button>
+          )}
+        </div>
       </header>
 
       <div className={`${PINNED_SCROLL} flex flex-col gap-2.5`} aria-live="polite">
-        {messages.map((message, index) => (
-          <div
-            key={index}
-            className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-[15px] leading-snug ${
-              message.role === "user" ? "ml-auto rounded-br-sm bg-primary/15" : "mr-auto rounded-bl-sm bg-muted"
-            }`}
-          >
-            {message.content}
-          </div>
-        ))}
+        {guideOpen ? (
+          <AiCheatSheet onPick={pickExample} />
+        ) : (
+          <>
+            {messages.map((message, index) => (
+              <div
+                key={index}
+                className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-[15px] leading-snug ${
+                  message.role === "user" ? "ml-auto rounded-br-sm bg-primary/15" : "mr-auto rounded-bl-sm bg-muted"
+                }`}
+              >
+                {message.content}
+              </div>
+            ))}
 
-        {pending && (
-          <div className="mr-auto flex items-center gap-2 rounded-2xl rounded-bl-sm bg-muted px-3.5 py-2.5 text-[15px] text-muted-foreground" role="status">
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            Thinking
-          </div>
+            {pending && (
+              <div className="mr-auto flex items-center gap-2 rounded-2xl rounded-bl-sm bg-muted px-3.5 py-2.5 text-[15px] text-muted-foreground" role="status">
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                Thinking
+              </div>
+            )}
+          </>
         )}
       </div>
 
@@ -284,6 +319,7 @@ function ChatScreen({
       >
         <div className="flex items-center gap-2">
           <input
+            ref={inputRef}
             value={input}
             onChange={(event) => onInput(event.target.value)}
             placeholder="Ask about the lineup…"
