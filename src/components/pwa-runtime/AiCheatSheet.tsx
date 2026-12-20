@@ -8,7 +8,7 @@ export interface CheatSheetSection {
   tag: string;
   note: string;
   examples: readonly string[];
-  tone: "emerald" | "sky" | "zinc" | "primary" | "violet";
+  tone: "emerald" | "sky" | "pink" | "rose" | "violet";
 }
 
 export const CHEAT_SHEET_SECTIONS: readonly CheatSheetSection[] = [
@@ -30,14 +30,14 @@ export const CHEAT_SHEET_SECTIONS: readonly CheatSheetSection[] = [
     title: "Hide or restore",
     tag: "App only",
     note: "Hides them in the app. Stays on the Google Sheet.",
-    tone: "zinc",
+    tone: "pink",
     examples: ["remove Sam", "Sam is a no show", "Sam is back"],
   },
   {
     title: "Clock & alerts",
     tag: "Buzzes phones",
     note: "Typing just a name puts them on deck and buzzes them.",
-    tone: "primary",
+    tone: "rose",
     examples: ["Sam on deck", "Sam is performing"],
   },
   {
@@ -49,55 +49,94 @@ export const CHEAT_SHEET_SECTIONS: readonly CheatSheetSection[] = [
   },
 ];
 
+const TONE_STYLES: Record<CheatSheetSection["tone"], { card: string; iconBox: string; title: string; tag: string; chip: string }> = {
+  emerald: {
+    card: "border-emerald-400/35 bg-emerald-500/[0.08]",
+    iconBox: "border-emerald-400/35 bg-emerald-500/15",
+    title: "text-emerald-100",
+    tag: "border-emerald-400/35 bg-emerald-500/15 text-emerald-200",
+    chip: "border-emerald-400/30 bg-emerald-950/70 text-emerald-50",
+  },
+  sky: {
+    card: "border-sky-400/35 bg-sky-500/[0.08]",
+    iconBox: "border-sky-400/35 bg-sky-500/15",
+    title: "text-sky-100",
+    tag: "border-sky-400/35 bg-sky-500/15 text-sky-200",
+    chip: "border-sky-400/30 bg-sky-950/70 text-sky-50",
+  },
+  pink: {
+    card: "border-pink-400/35 bg-pink-500/[0.08]",
+    iconBox: "border-pink-400/35 bg-pink-500/15",
+    title: "text-pink-100",
+    tag: "border-pink-400/35 bg-pink-500/15 text-pink-200",
+    chip: "border-pink-400/30 bg-pink-950/70 text-pink-50",
+  },
+  rose: {
+    card: "border-rose-400/40 bg-zinc-950/80",
+    iconBox: "border-rose-400/40 bg-zinc-900",
+    title: "text-rose-100",
+    tag: "border-rose-400/40 bg-zinc-900 text-rose-200",
+    chip: "border-rose-400/35 bg-zinc-950 text-foreground",
+  },
+  violet: {
+    card: "border-violet-400/35 bg-violet-500/[0.08]",
+    iconBox: "border-violet-400/35 bg-violet-500/15",
+    title: "text-violet-100",
+    tag: "border-violet-400/35 bg-violet-500/15 text-violet-200",
+    chip: "border-violet-400/30 bg-violet-950/70 text-violet-50",
+  },
+};
+
 function renderIcon(tone: CheatSheetSection["tone"]): ReactElement {
   switch (tone) {
     case "emerald":
       return <UserPlus className="h-3.5 w-3.5 text-emerald-300" />;
     case "sky":
       return <ArrowUpDown className="h-3.5 w-3.5 text-sky-300" />;
-    case "zinc":
-      return <EyeOff className="h-3.5 w-3.5 text-zinc-300" />;
-    case "primary":
-      return <Bell className="h-3.5 w-3.5 text-primary" />;
+    case "pink":
+      return <EyeOff className="h-3.5 w-3.5 text-pink-300" />;
+    case "rose":
+      return <Bell className="h-3.5 w-3.5 text-rose-300" />;
     case "violet":
       return <MessageSquare className="h-3.5 w-3.5 text-violet-300" />;
   }
 }
 
-export function AiCheatSheet({ onPick }: { onPick: (prompt: string) => void }): ReactElement {
+export function AiCheatSheet(): ReactElement {
   return (
     <div className="flex flex-col gap-2.5 pb-2">
-      <p className="rounded-2xl border border-foreground/10 bg-foreground/[0.04] px-3.5 py-2.5 text-[12px] leading-snug text-muted-foreground">
-        <span className="font-semibold text-foreground">Runs right away · no undo.</span> Tap an example to fill it in — edit names, then send.
+      <p className="rounded-2xl border border-rose-400/35 bg-zinc-950/80 px-3.5 py-2.5 text-[12px] leading-snug text-muted-foreground">
+        <span className="font-semibold text-foreground">Runs right away · no undo.</span> Examples only — type the command below with the real name.
       </p>
-      {CHEAT_SHEET_SECTIONS.map((section) => (
-        <section key={section.title} className="rounded-2xl border border-foreground/10 bg-muted/60 p-3">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-foreground/10 bg-background/70" aria-hidden="true">
-                {renderIcon(section.tone)}
+      {CHEAT_SHEET_SECTIONS.map((section) => {
+        const style = TONE_STYLES[section.tone];
+        return (
+          <section key={section.title} className={`rounded-2xl border p-3 ${style.card}`}>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border ${style.iconBox}`} aria-hidden="true">
+                  {renderIcon(section.tone)}
+                </span>
+                <h2 className={`truncate text-[14px] font-bold tracking-tight ${style.title}`}>{section.title}</h2>
+              </div>
+              <span className={`shrink-0 whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-semibold ${style.tag}`}>
+                {section.tag}
               </span>
-              <h2 className="truncate text-[14px] font-bold tracking-tight text-foreground">{section.title}</h2>
             </div>
-            <span className="shrink-0 whitespace-nowrap rounded-full border border-foreground/10 bg-background/60 px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
-              {section.tag}
-            </span>
-          </div>
-          <p className="mt-1.5 text-[12px] leading-snug text-muted-foreground">{section.note}</p>
-          <div className="mt-2.5 flex flex-wrap gap-1.5">
-            {section.examples.map((example) => (
-              <button
-                key={example}
-                type="button"
-                onClick={() => onPick(example)}
-                className="rounded-xl border border-foreground/15 bg-background/80 px-2.5 py-1.5 text-left text-[13px] font-medium leading-tight text-foreground transition hover:border-foreground/25 hover:bg-background active:scale-[0.97]"
-              >
-                {example}
-              </button>
-            ))}
-          </div>
-        </section>
-      ))}
+            <p className="mt-1.5 text-[12px] leading-snug text-muted-foreground">{section.note}</p>
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
+              {section.examples.map((example) => (
+                <span
+                  key={example}
+                  className={`select-text rounded-xl border px-2.5 py-1.5 text-left text-[13px] font-medium leading-tight ${style.chip}`}
+                >
+                  {example}
+                </span>
+              ))}
+            </div>
+          </section>
+        );
+      })}
       <p className="px-1 pt-0.5 text-center text-[11px] leading-snug text-muted-foreground">
         One change per message. Made a mistake? Send the reverse move.
       </p>

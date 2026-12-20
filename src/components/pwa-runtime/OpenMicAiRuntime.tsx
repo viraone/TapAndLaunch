@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { BookOpen, Loader2, Lock, Send, X } from "lucide-react";
@@ -249,13 +249,7 @@ function ChatScreen({
   preview?: boolean;
 }) {
   const [showGuide, setShowGuide] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
   const guideOpen = messages.length === 0 || showGuide;
-  const pickExample = (prompt: string) => {
-    onInput(prompt);
-    setShowGuide(false);
-    inputRef.current?.focus();
-  };
   return (
     <div className={PINNED_PAGE}>
       {preview && (
@@ -286,7 +280,7 @@ function ChatScreen({
 
       <div className={`${PINNED_SCROLL} flex flex-col gap-2.5`} aria-live="polite">
         {guideOpen ? (
-          <AiCheatSheet onPick={pickExample} />
+          <AiCheatSheet />
         ) : (
           <>
             {messages.map((message, index) => (
@@ -319,7 +313,6 @@ function ChatScreen({
       >
         <div className="flex items-center gap-2">
           <input
-            ref={inputRef}
             value={input}
             onChange={(event) => onInput(event.target.value)}
             placeholder="Ask about the lineup…"

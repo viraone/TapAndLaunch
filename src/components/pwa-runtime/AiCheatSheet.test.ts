@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { AiCheatSheet, CHEAT_SHEET_SECTIONS } from "./AiCheatSheet";
 
 describe("AiCheatSheet", () => {
-  const html = renderToStaticMarkup(createElement(AiCheatSheet, { onPick: () => undefined }));
+  const html = renderToStaticMarkup(createElement(AiCheatSheet));
 
   it("renders all 5 section titles", () => {
     expect(html).toContain("Add a late drop-in");
@@ -18,6 +18,7 @@ describe("AiCheatSheet", () => {
   it("renders the safety notice", () => {
     expect(html).toContain("Runs right away");
     expect(html).toContain("no undo");
+    expect(html).toContain("Examples only");
   });
 
   it("renders key example button texts", () => {
@@ -33,12 +34,17 @@ describe("AiCheatSheet", () => {
     expect(html).toContain("Who was skipped?");
   });
 
-  it("renders every example button with type=\"button\"", () => {
-    const buttonMatches = html.match(/<button[^>]*>/g) ?? [];
-    expect(buttonMatches.length).toBeGreaterThan(0);
-    for (const button of buttonMatches) {
-      expect(button).toContain('type="button"');
-    }
+  it("renders no clickable elements", () => {
+    expect(html).not.toContain("<button");
+    expect(html).not.toContain("role=\"button\"");
+  });
+
+  it("uses a distinct color class per section", () => {
+    expect(html).toContain("emerald-");
+    expect(html).toContain("sky-");
+    expect(html).toContain("pink-");
+    expect(html).toContain("rose-");
+    expect(html).toContain("violet-");
   });
 
   it("CHEAT_SHEET_SECTIONS has 5 sections and every section has at least 2 non-empty examples", () => {
