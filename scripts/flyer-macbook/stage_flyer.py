@@ -62,6 +62,11 @@ DEFAULT_SAFE_BOTTOM_Y = 1950
 # Maximum pixel drift allowed between locating a node and re-reading it right before tap.
 MAX_DRIFT_PX = 40
 
+AUTOFILL_DISMISS_POINT = (800, 1900)
+LOCATION_QUERY = "Rickshaw"
+LOCATION_VENUE_NAME = "Rickshaw Restaurant and Lounge"
+AUTOFILL_WINDOW_OWNERS = {"android", "com.google.android.gms"}
+
 Rect = tuple[int, int, int, int]
 
 
@@ -347,9 +352,185 @@ def verify_location_search_text(nodes: list[UiNode], expected: str = "Rickshaw")
     actual = box.text.strip()
     if actual != expected:
         raise StageError(
-            f"Location search box held {actual!r} instead of {expected!r} (possible autofill) — stopping safely."
+            f"Location search box did not hold {expected!r} (possible autofill) — stopping safely."
         )
     return box
+
+
+def _read_window_metadata() -> str:
+    """Read-only window metadata dump. NEVER reads, logs, or returns saved address text."""
+    try:
+        proc = _adb("shell", "dumpsys", "window", "windows", check=False, capture=True)
+        raw = proc.stdout.decode("utf-8", "replace")
+        keep_prefixes = (
+            "Window #",
+            "mAttrs=",
+            "mHasSurface=",
+            "isOnScreen=",
+            "Frames:",
+            "frame=",
+            "mOwnerPackage=",
+            "mFrame=",
+        )
+        lines = []
+        for line in raw.splitlines():
+            stripped = line.strip()
+            if any(stripped.startswith(p) for p in keep_prefixes):
+                lines.append(stripped)
+        return "\n".join(lines)
+    except Exception:
+        return ""
+
+
+def _parse_window_blocks(window_dump: str) -> list[tuple[str, bool, Rect | None, str]]:
+    """Split window dump into blocks keyed by 'Window #' headers."""
+    blocks: list[tuple[str, bool, Rect | None, str]] = []
+    if not window_dump:
+        return blocks
+    current_header: str | None = None
+    current_lines: list[str] = []
+    for line in window_dump.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("Window #"):
+            if current_header is not None:
+                blocks.append(_build_window_block(current_header, current_lines))
+            current_header = stripped
+            current_lines = []
+        elif current_header is not None:
+            current_lines.append(stripped)
+    if current_header is not None:
+        blocks.append(_build_window_block(current_header, current_lines))
+    return blocks
+
+
+def _build_window_block(header: str, lines: list[str]) -> tuple[str, bool, Rect | None, str]:
+    block_text = "\n".join([header] + lines)
+    is_on_screen = False
+    if "isOnScreen=true" in block_text:
+        is_on_screen = True
+    elif "isOnScreen=" not in block_text and "mHasSurface=true" in block_text:
+        is_on_screen = True
+    frame_rect: Rect | None = None
+    owner = ""
+    for line in lines:
+        m = re.search(r"frame=\[(\d+),(\d+)\]\[(\d+),(\d+)\]", line)
+        if m:
+            frame_rect = (int(m.group(1)), int(m.group(2)), int(m.group(3)), int(m.group(4)))
+        if not owner:
+            m_owner = re.search(r"mOwnerPackage=([^\s]+)", line)
+            if m_owner:
+                owner = m_owner.group(1)
+    return (header, is_on_screen, frame_rect, owner)
+
+
+def _is_autofill_window_block(header: str, owner: str) -> bool:
+    """True only for windows clearly tied to Android autofill by title or owner."""
+    header_lower = header.lower()
+    owner_lower = owner.strip().lower()
+    if "autofill" in header_lower or "autofill" in owner_lower:
+        return True
+    if "popupwindow:" in header_lower and owner_lower in AUTOFILL_WINDOW_OWNERS:
+        return True
+    return False
+
+
+def is_location_screen_open(nodes: list[UiNode]) -> bool:
+    """True only when positive proof of the location screen is found."""
+    if find_node(nodes, resource_id="row_search_edit_text") is not None:
+        return True
+    if find_node(nodes, resource_id="location_search_edit_text") is not None:
+        return True
+    if find_node(nodes, resource_id="ls_upsell_close_button") is not None:
+        return True
+    if find_node(nodes, text="Select a location") is not None:
+        return True
+    if find_node(nodes, desc="Select a location") is not None:
+        return True
+    if find_node(nodes, text_contains="Select a location") is not None:
+        return True
+    if find_node(nodes, text="Find a location") is not None:
+        return True
+    if find_node(nodes, text="Locations", resource_id="action_bar_title") is not None:
+        return True
+    return False
+
+
+def is_autofill_popup_visible(nodes: list[UiNode], window_dump: str = "") -> bool:
+    """True when Android autofill pop-up is visible via nodes or window metadata."""
+    for node in nodes:
+        if node.bounds == (0, 0, 0, 0):
+            continue
+        rid_lower = node.resource_id.lower()
+        cls_lower = node.cls.lower()
+        desc_lower = node.desc.strip().lower()
+        if "autofill" in rid_lower or "autofill" in cls_lower or desc_lower.startswith("autofill"):
+            return True
+    for header, is_on_screen, _frame, owner in _parse_window_blocks(window_dump):
+        if not is_on_screen:
+            continue
+        if _is_autofill_window_block(header, owner):
+            return True
+    return False
+
+
+def get_autofill_rects(nodes: list[UiNode], window_dump: str = "") -> list[Rect]:
+    """Return padded rects for every matching autofill node and onscreen autofill window block."""
+    rects: list[Rect] = []
+    for node in nodes:
+        if node.bounds == (0, 0, 0, 0):
+            continue
+        rid_lower = node.resource_id.lower()
+        cls_lower = node.cls.lower()
+        desc_lower = node.desc.strip().lower()
+        if "autofill" in rid_lower or "autofill" in cls_lower or desc_lower.startswith("autofill"):
+            rects.append(_pad_rect(node.bounds, PROTECTED_PAD_PX))
+    for header, is_on_screen, frame, owner in _parse_window_blocks(window_dump):
+        if not is_on_screen:
+            continue
+        if _is_autofill_window_block(header, owner):
+            if frame is not None and frame != (0, 0, 0, 0):
+                rects.append(_pad_rect(frame, PROTECTED_PAD_PX))
+    return rects
+
+
+def assert_not_in_autofill(nodes: list[UiNode], x: int, y: int, label: str, window_dump: str = "") -> None:
+    """Refuse any tap coordinate inside an Android autofill pop-up rect."""
+    for rect in get_autofill_rects(nodes, window_dump):
+        if point_in_rect(x, y, rect):
+            raise StageError(
+                f"Refusing to tap {label!r} at ({x}, {y}): inside Android autofill pop-up."
+            )
+
+
+def choose_autofill_dismiss_point(
+    nodes: list[UiNode],
+    window_dump: str = "",
+    candidate: tuple[int, int] = AUTOFILL_DISMISS_POINT,
+) -> tuple[int, int]:
+    """Choose a safe dismiss point for the autofill pop-up, with full positive-proof checks."""
+    if not (is_location_screen_open(nodes) or is_autofill_popup_visible(nodes, window_dump)):
+        raise StageError("No positive proof of the location screen or autofill pop-up — refusing to tap.")
+    x, y = candidate
+    assert_safe_point(nodes, x, y, "Dismiss autofill pop-up")
+    assert_not_in_autofill(nodes, x, y, "Dismiss autofill pop-up", window_dump)
+    safe_bottom = get_safe_bottom_y(nodes)
+    if not (SAFE_TOP_Y <= y <= safe_bottom):
+        raise StageError(
+            f"Dismiss point ({x}, {y}) is outside safe band [{SAFE_TOP_Y}, {safe_bottom}]."
+        )
+    for node in nodes:
+        if node.bounds == (0, 0, 0, 0):
+            continue
+        cls = node.cls
+        has_text_or_desc = bool(node.text.strip() or node.desc.strip())
+        is_interactive = cls in {"Button", "EditText", "Switch"}
+        is_textview_with_content = cls == "TextView" and has_text_or_desc
+        if is_interactive or is_textview_with_content:
+            if point_in_rect(x, y, node.bounds):
+                raise StageError(
+                    f"Dismiss point ({x}, {y}) is inside interactive element {cls!r}."
+                )
+    return candidate
 
 
 def _adb(*args: str, check: bool = True, capture: bool = False) -> subprocess.CompletedProcess:
@@ -377,12 +558,15 @@ def _tap_safe(
     wait_s: float = 1.4,
     dump_fn: Callable[[], list[UiNode]] = _dump_nodes,
     send_tap_fn: Callable[[int, int], None] | None = None,
+    window_dump_fn: Callable[[], str] | None = None,
 ) -> list[UiNode]:
     """ONLY allowed tap path: re-dumps the screen, checks Share/bottom-bar bounds, verifies stability."""
     fresh = dump_fn()
     if require_share_visible:
         require_share_button(fresh)
     assert_safe_point(fresh, x, y, label)
+    win_meta = window_dump_fn() if window_dump_fn is not None else ""
+    assert_not_in_autofill(fresh, x, y, label, win_meta)
 
     tap_x, tap_y = x, y
     if matcher is not None:
@@ -399,6 +583,7 @@ def _tap_safe(
             )
         tap_x, tap_y = node.center
         assert_safe_point(fresh, tap_x, tap_y, label)
+        assert_not_in_autofill(fresh, tap_x, tap_y, label, win_meta)
 
     if send_tap_fn is not None:
         send_tap_fn(tap_x, tap_y)
@@ -472,6 +657,81 @@ def scroll_row_into_safe_zone(
                 nodes = do_swipe(540, swipe_low, 540, swipe_high)
 
     raise StageError(f"Stopped safely: couldn't bring {label!r} fully clear of the Share button.")
+
+
+def select_location_on_sheet(
+    nodes: list[UiNode],
+    *,
+    query: str = LOCATION_QUERY,
+    venue_name: str = LOCATION_VENUE_NAME,
+    dump_fn: Callable[[], list[UiNode]] = _dump_nodes,
+    window_dump_fn: Callable[[], str] = _read_window_metadata,
+    tap_safe_fn: Callable[..., list[UiNode]] | None = None,
+    type_text_fn: Callable[[str], None] | None = None,
+    sleep_fn: Callable[[float], None] = time.sleep,
+) -> list[UiNode]:
+    """Search for and pick the venue on Instagram's location sheet, surviving Android autofill safely."""
+    if not query or any(ch.isspace() for ch in query):
+        raise StageError("Refusing to type a location query with spaces or newlines.")
+    do_tap = tap_safe_fn or (
+        lambda x, y, label, **kw: _tap_safe(
+            x, y, label, dump_fn=dump_fn, window_dump_fn=window_dump_fn, **kw
+        )
+    )
+    do_type = type_text_fn or (lambda q: _adb("shell", "input text " + shlex.quote(q)))
+    search_matcher = lambda ns: find_node(ns, resource_id="row_search_edit_text")
+
+    def _dismiss_autofill(cur_nodes: list[UiNode]) -> list[UiNode]:
+        win_meta = window_dump_fn()
+        if not (is_autofill_popup_visible(cur_nodes, win_meta) or is_location_screen_open(cur_nodes)):
+            raise StageError("Couldn't find the location search box.")
+        dx, dy = choose_autofill_dismiss_point(cur_nodes, win_meta)
+        cur_nodes = do_tap(dx, dy, "Dismiss autofill pop-up", wait_s=0.8)
+        after_meta = window_dump_fn()
+        if is_autofill_popup_visible(cur_nodes, after_meta):
+            raise StageError("Android autofill pop-up stayed open on the location screen — stopping safely.")
+        return cur_nodes
+
+    search_box = search_matcher(nodes)
+    if search_box is None or is_autofill_popup_visible(nodes, window_dump_fn()):
+        nodes = _dismiss_autofill(nodes)
+        search_box = search_matcher(nodes)
+        if search_box is None:
+            raise StageError("Couldn't find the location search box.")
+
+    nodes = do_tap(*search_box.center, "Location search", matcher=search_matcher, wait_s=1.0)
+
+    # Close Instagram's Location Services upsell if shown (separate from Android's autofill pop-up).
+    upsell_close = find_node(nodes, resource_id="ls_upsell_close_button")
+    if upsell_close:
+        nodes = do_tap(*upsell_close.center, "Close location services upsell", wait_s=0.6)
+        search_box = search_matcher(nodes)
+        if not search_box:
+            raise StageError("Location search box disappeared after closing upsell.")
+        nodes = do_tap(*search_box.center, "Location search", matcher=search_matcher, wait_s=0.6)
+
+    # If Android's autofill pop-up opened when the search box gained focus, dismiss it without re-tapping the box.
+    if is_autofill_popup_visible(nodes, window_dump_fn()):
+        nodes = _dismiss_autofill(nodes)
+        if search_matcher(nodes) is None:
+            raise StageError("Couldn't find the location search box.")
+
+    if is_autofill_popup_visible(nodes, window_dump_fn()):
+        raise StageError("Android autofill pop-up stayed open on the location screen — stopping safely.")
+
+    do_type(query)
+    sleep_fn(1.5)
+    nodes = dump_fn()
+    verify_location_search_text(nodes, query)
+
+    venue_matcher = lambda ns: (
+        find_node(ns, text=venue_name, resource_id="row_venue_title")
+        or find_node(ns, desc=venue_name)
+    )
+    venue = venue_matcher(nodes)
+    if not venue:
+        raise StageError(f"Couldn't find {venue_name} in location search.")
+    return do_tap(*venue.center, venue_name, matcher=venue_matcher, wait_s=1.5)
 
 
 def _keyboard_shown() -> bool:
@@ -755,32 +1015,7 @@ def stage_flyer_post(flyer_path: Path, caption_path: Path) -> None:
         wait_s=1.5,
     )
 
-    search_matcher = lambda ns: find_node(ns, resource_id="row_search_edit_text")
-    search_box = search_matcher(nodes)
-    if not search_box:
-        raise StageError("Couldn't find the location search box.")
-    # S3: Dismiss any Android autofill pop-up safely without tapping a suggestion,
-    # type "Rickshaw" (no spaces), and verify the box holds EXACTLY "Rickshaw".
-    nodes = _tap_safe(*search_box.center, "Location search", matcher=search_matcher, wait_s=1.0)
-    upsell_close = find_node(nodes, resource_id="ls_upsell_close_button")
-    if upsell_close:
-        nodes = _tap_safe(*upsell_close.center, "Close location window", wait_s=0.6)
-        search_box = search_matcher(nodes)
-        if not search_box:
-            raise StageError("Location search box disappeared after closing upsell.")
-        _tap_safe(*search_box.center, "Location search", matcher=search_matcher, wait_s=0.6)
-    _adb("shell", "input text " + shlex.quote("Rickshaw"))
-    time.sleep(1.5)
-    nodes = _dump_nodes()
-    verify_location_search_text(nodes, "Rickshaw")
-    venue_matcher = lambda ns: (
-        find_node(ns, text="Rickshaw Restaurant and Lounge", resource_id="row_venue_title")
-        or find_node(ns, desc="Rickshaw Restaurant and Lounge")
-    )
-    venue = venue_matcher(nodes)
-    if not venue:
-        raise StageError("Couldn't find Rickshaw Restaurant and Lounge in location search.")
-    nodes = _tap_safe(*venue.center, "Rickshaw Restaurant and Lounge", matcher=venue_matcher, wait_s=1.5)
+    nodes = select_location_on_sheet(nodes)
 
     done_btn = find_node(nodes, resource_id="caption_done_button")
     if done_btn:

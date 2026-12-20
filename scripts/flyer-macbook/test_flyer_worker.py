@@ -32,8 +32,15 @@ from flyer_worker import (
     scan_unscanned_images,
 )
 from stage_flyer import (
+    AUTOFILL_DISMISS_POINT,
     EMULATOR_SERIAL,
     StageError,
+    assert_not_in_autofill,
+    choose_autofill_dismiss_point,
+    get_autofill_rects,
+    is_autofill_popup_visible,
+    is_location_screen_open,
+    select_location_on_sheet,
     _friendly_subprocess_error,
     _swipe_safe,
     _tap_safe,
@@ -822,6 +829,418 @@ class ReplacementFlyerTests(unittest.TestCase):
         self.assertEqual(len(posted), 1)
         self.assertTrue(posted[0]["scanFailed"])
         self.assertEqual(posted[0]["requestId"], "req-1")
+
+
+class LocationAutofillTests(unittest.TestCase):
+    @staticmethod
+    def _location_sheet_xml(
+        *,
+        include_search: bool = True,
+        search_text: str = "",
+        include_autofill: bool = False,
+        autofill_bounds: str = "[40,680][1040,1040]",
+        include_upsell: bool = False,
+        include_venue: bool = False,
+        include_share_at: str | None = None,
+    ) -> bytes:
+        parts = [
+            b"<hierarchy>",
+            b'<node text="Select a location" content-desc="" resource-id="com.instagram.android:id/action_bar_title" '
+            b'class="android.widget.TextView" checked="false" bounds="[140,170][900,260]" />',
+        ]
+        if include_search:
+            parts.append(
+                (
+                    f'<node text="{search_text}" content-desc="Search" '
+                    'resource-id="com.instagram.android:id/row_search_edit_text" '
+                    'class="android.widget.EditText" checked="false" bounds="[40,580][1040,670]" />'
+                ).encode("utf-8")
+            )
+        if include_autofill:
+            parts.append(
+                (
+                    f'<node text="" content-desc="" resource-id="android:id/autofill_dataset_list" '
+                    f'class="android.widget.ListView" checked="false" bounds="{autofill_bounds}">'
+                    '<node text="999 Fake Home St, Test City" content-desc="" resource-id="" '
+                    'class="android.widget.TextView" checked="false" bounds="[60,700][1020,820]" />'
+                    "</node>"
+                ).encode("utf-8")
+            )
+        if include_upsell:
+            parts.append(
+                b'<node text="" content-desc="Close" resource-id="com.instagram.android:id/ls_upsell_close_button" '
+                b'class="android.widget.ImageView" checked="false" bounds="[900,400][1020,520]" />'
+            )
+        if include_venue:
+            parts.append(
+                b'<node text="Rickshaw Restaurant and Lounge" content-desc="" '
+                b'resource-id="com.instagram.android:id/row_venue_title" '
+                b'class="android.widget.TextView" checked="false" bounds="[40,780][1040,900]" />'
+            )
+        if include_share_at:
+            parts.append(
+                (
+                    f'<node text="" content-desc="Share" resource-id="com.instagram.android:id/share_footer_button" '
+                    f'class="android.widget.Button" checked="false" bounds="{include_share_at}" />'
+                ).encode("utf-8")
+            )
+        parts.append(b"</hierarchy>")
+        return b"".join(parts)
+
+    def _run_fake_location(self, state: dict) -> tuple[list[tuple[int, int]], list[str]]:
+        taps: list[tuple[int, int]] = []
+        typed: list[str] = []
+
+        def fake_dump():
+            return parse_ui_nodes(state["xml"])
+
+        def fake_window_dump() -> str:
+            return state["win"]
+
+        def fake_tap_safe(x: int, y: int, label: str, **kw):
+            def send_tap(tx: int, ty: int) -> None:
+                taps.append((tx, ty))
+                state["on_tap"](tx, ty, label)
+
+            return _tap_safe(
+                x,
+                y,
+                label,
+                matcher=kw.get("matcher"),
+                require_clear_zone=kw.get("require_clear_zone", False),
+                require_share_visible=kw.get("require_share_visible", False),
+                wait_s=0,
+                dump_fn=fake_dump,
+                send_tap_fn=send_tap,
+                window_dump_fn=fake_window_dump,
+            )
+
+        def fake_type(q: str) -> None:
+            typed.append(q)
+            state["on_type"](q)
+
+        select_location_on_sheet(
+            fake_dump(),
+            dump_fn=fake_dump,
+            window_dump_fn=fake_window_dump,
+            tap_safe_fn=fake_tap_safe,
+            type_text_fn=fake_type,
+            sleep_fn=lambda _s: None,
+        )
+        return taps, typed
+
+    def test_autofill_popup_present_on_entry_and_dismissed(self) -> None:
+        entry_xml = self._location_sheet_xml(include_search=False, include_autofill=True)
+        entry_nodes = parse_ui_nodes(entry_xml)
+        self.assertTrue(is_location_screen_open(entry_nodes))
+        self.assertTrue(is_autofill_popup_visible(entry_nodes))
+        self.assertEqual(len(get_autofill_rects(entry_nodes)), 1)
+
+        state: dict = {"xml": entry_xml, "win": ""}
+
+        def on_tap(tx: int, ty: int, label: str) -> None:
+            if (tx, ty) == AUTOFILL_DISMISS_POINT:
+                state["xml"] = self._location_sheet_xml(include_search=True)
+            elif label == "Location search":
+                state["xml"] = self._location_sheet_xml(include_search=True)
+            elif label == "Rickshaw Restaurant and Lounge":
+                state["xml"] = self._location_sheet_xml(include_search=True, search_text="Rickshaw")
+
+        def on_type(q: str) -> None:
+            state["xml"] = self._location_sheet_xml(include_search=True, search_text=q, include_venue=True)
+
+        state["on_tap"] = on_tap
+        state["on_type"] = on_type
+
+        taps, typed = self._run_fake_location(state)
+        self.assertEqual(taps, [AUTOFILL_DISMISS_POINT, (540, 625), (540, 840)])
+        self.assertEqual(typed, ["Rickshaw"])
+        self.assertFalse(any(ch.isspace() for ch in typed[0]))
+        # The tap made while the autofill pop-up was visible must not land inside it.
+        dismiss_x, dismiss_y = taps[0]
+        self.assertFalse(40 <= dismiss_x <= 1040 and 680 <= dismiss_y <= 1040)
+        for _tx, ty in taps:
+            self.assertLess(ty, 1950)
+
+    def test_autofill_popup_after_search_focus_dismissed_without_retapping_box(self) -> None:
+        popup_win = (
+            "Window #0 Window{1 u0 PopupWindow:abcd}:\n"
+            "    mOwnerPackage=com.google.android.gms\n"
+            "    mHasSurface=true\n"
+            "    isOnScreen=true\n"
+            "    Frames: frame=[40,680][1040,1040]"
+        )
+        state: dict = {"xml": self._location_sheet_xml(include_search=True), "win": ""}
+
+        def on_tap(tx: int, ty: int, label: str) -> None:
+            if label == "Location search":
+                # Android shows autofill pop-up when search box receives focus.
+                state["win"] = popup_win
+            elif (tx, ty) == AUTOFILL_DISMISS_POINT:
+                state["win"] = ""
+
+        def on_type(q: str) -> None:
+            state["xml"] = self._location_sheet_xml(include_search=True, search_text=q, include_venue=True)
+
+        state["on_tap"] = on_tap
+        state["on_type"] = on_type
+
+        taps, typed = self._run_fake_location(state)
+        self.assertEqual(taps.count((540, 625)), 1)
+        self.assertEqual(taps.count(AUTOFILL_DISMISS_POINT), 1)
+        self.assertEqual(taps[-1], (540, 840))
+        self.assertEqual(typed, ["Rickshaw"])
+
+    def test_unrelated_popup_window_does_not_stop_run(self) -> None:
+        sheet_xml = self._location_sheet_xml(include_search=True)
+        sheet_nodes = parse_ui_nodes(sheet_xml)
+        self.assertTrue(is_location_screen_open(sheet_nodes))
+
+        unrelated_windows = [
+            (
+                "Instagram tooltip",
+                "Window #0 Window{1 u0 PopupWindow:ig_tip}:\n"
+                "    mOwnerPackage=com.instagram.android\n"
+                "    mHasSurface=true\n"
+                "    isOnScreen=true\n"
+                "    Frames: frame=[40,680][1040,900]",
+            ),
+            (
+                "Keyboard toolbar",
+                "Window #0 Window{2 u0 PopupWindow:ime_bar}:\n"
+                "    mOwnerPackage=com.google.android.inputmethod.latin\n"
+                "    mHasSurface=true\n"
+                "    isOnScreen=true\n"
+                "    Frames: frame=[0,1400][1080,1560]",
+            ),
+            (
+                "Unowned PopupWindow",
+                "Window #0 Window{3 u0 PopupWindow:abcd}:\n"
+                "    mHasSurface=true\n"
+                "    isOnScreen=true\n"
+                "    Frames: frame=[40,680][1040,1040]",
+            ),
+        ]
+        for label, win_dump in unrelated_windows:
+            with self.subTest(label=label):
+                self.assertFalse(is_autofill_popup_visible(sheet_nodes, win_dump))
+                self.assertEqual(get_autofill_rects(sheet_nodes, win_dump), [])
+                state: dict = {"xml": sheet_xml, "win": win_dump}
+                state["on_tap"] = lambda _x, _y, _l: None
+                state["on_type"] = lambda q, s=state: s.__setitem__(
+                    "xml", self._location_sheet_xml(include_search=True, search_text=q, include_venue=True)
+                )
+                taps, typed = self._run_fake_location(state)
+                self.assertNotIn(AUTOFILL_DISMISS_POINT, taps)
+                self.assertEqual(taps, [(540, 625), (540, 840)])
+                self.assertEqual(typed, ["Rickshaw"])
+
+        # Real autofill windows (by title or system owner) still count.
+        by_title = (
+            "Window #0 Window{4 u0 AutofillPopupWindow}:\n"
+            "    mOwnerPackage=com.instagram.android\n"
+            "    mHasSurface=true\n"
+            "    isOnScreen=true\n"
+            "    Frames: frame=[40,680][1040,1040]"
+        )
+        self.assertTrue(is_autofill_popup_visible(sheet_nodes, by_title))
+        self.assertEqual(len(get_autofill_rects(sheet_nodes, by_title)), 1)
+
+        by_owner = (
+            "Window #0 Window{5 u0 PopupWindow:fill}:\n"
+            "    mOwnerPackage=android\n"
+            "    mHasSurface=true\n"
+            "    isOnScreen=true\n"
+            "    Frames: frame=[40,680][1040,1040]"
+        )
+        self.assertTrue(is_autofill_popup_visible(sheet_nodes, by_owner))
+        self.assertEqual(len(get_autofill_rects(sheet_nodes, by_owner)), 1)
+
+    def test_autofill_popup_present_and_not_dismissable_stops_without_typing(self) -> None:
+        stuck_xml = self._location_sheet_xml(include_search=False, include_autofill=True)
+        state: dict = {
+            "xml": stuck_xml,
+            "win": "",
+            "on_tap": lambda _x, _y, _l: None,
+            "on_type": lambda _q: self.fail("must not type while autofill is open"),
+        }
+        taps: list[tuple[int, int]] = []
+
+        def fake_dump():
+            return parse_ui_nodes(state["xml"])
+
+        def fake_tap_safe(x: int, y: int, label: str, **kw):
+            return _tap_safe(
+                x,
+                y,
+                label,
+                matcher=kw.get("matcher"),
+                wait_s=0,
+                dump_fn=fake_dump,
+                send_tap_fn=lambda tx, ty: taps.append((tx, ty)),
+                window_dump_fn=lambda: "",
+            )
+
+        with self.assertRaises(StageError) as ctx:
+            select_location_on_sheet(
+                fake_dump(),
+                dump_fn=fake_dump,
+                window_dump_fn=lambda: "",
+                tap_safe_fn=fake_tap_safe,
+                type_text_fn=lambda _q: self.fail("must not type while autofill is open"),
+                sleep_fn=lambda _s: None,
+            )
+        self.assertNotIn("999 Fake Home St", str(ctx.exception))
+        self.assertEqual(taps, [AUTOFILL_DISMISS_POINT])
+        for tx, ty in taps:
+            self.assertFalse(40 <= tx <= 1040 and 680 <= ty <= 1040)
+            self.assertLess(ty, 1950)
+
+    def test_no_autofill_popup_unchanged_behavior_and_upsell_close(self) -> None:
+        # (a) Clean location sheet: never taps AUTOFILL_DISMISS_POINT.
+        state_a: dict = {"xml": self._location_sheet_xml(include_search=True), "win": ""}
+        state_a["on_tap"] = lambda _x, _y, _l: None
+        state_a["on_type"] = lambda q: state_a.__setitem__(
+            "xml", self._location_sheet_xml(include_search=True, search_text=q, include_venue=True)
+        )
+        taps_a, typed_a = self._run_fake_location(state_a)
+        self.assertNotIn(AUTOFILL_DISMISS_POINT, taps_a)
+        self.assertEqual(taps_a, [(540, 625), (540, 840)])
+        self.assertEqual(typed_a, ["Rickshaw"])
+
+        # (b) Instagram's Location Services upsell closes and re-focuses search box.
+        state_b: dict = {"xml": self._location_sheet_xml(include_search=True), "win": ""}
+
+        def on_tap_b(_x: int, _y: int, label: str) -> None:
+            if label == "Location search" and "upsell_closed" not in state_b:
+                state_b["xml"] = self._location_sheet_xml(include_search=True, include_upsell=True)
+            elif label == "Close location services upsell":
+                state_b["upsell_closed"] = True
+                state_b["xml"] = self._location_sheet_xml(include_search=True)
+
+        state_b["on_tap"] = on_tap_b
+        state_b["on_type"] = lambda q: state_b.__setitem__(
+            "xml", self._location_sheet_xml(include_search=True, search_text=q, include_venue=True)
+        )
+        taps_b, typed_b = self._run_fake_location(state_b)
+        self.assertNotIn(AUTOFILL_DISMISS_POINT, taps_b)
+        self.assertEqual(taps_b, [(540, 625), (960, 460), (540, 625), (540, 840)])
+        self.assertEqual(typed_b, ["Rickshaw"])
+
+    def test_refuses_blind_tap_when_no_location_or_autofill_proof(self) -> None:
+        unrelated = parse_ui_nodes(
+            b"<hierarchy>"
+            b'<node text="Some other screen" content-desc="" resource-id="" '
+            b'class="android.widget.TextView" checked="false" bounds="[100,200][800,300]" />'
+            b"</hierarchy>"
+        )
+        self.assertFalse(is_location_screen_open(unrelated))
+        self.assertFalse(is_autofill_popup_visible(unrelated, ""))
+        with self.assertRaises(StageError):
+            choose_autofill_dismiss_point(unrelated, "")
+
+        taps: list[tuple[int, int]] = []
+        typed: list[str] = []
+        with self.assertRaises(StageError) as ctx:
+            select_location_on_sheet(
+                unrelated,
+                dump_fn=lambda: unrelated,
+                window_dump_fn=lambda: "",
+                tap_safe_fn=lambda x, y, _l, **_kw: taps.append((x, y)) or unrelated,
+                type_text_fn=lambda q: typed.append(q),
+                sleep_fn=lambda _s: None,
+            )
+        self.assertIn("Couldn't find the location search box", str(ctx.exception))
+        self.assertEqual(taps, [])
+        self.assertEqual(typed, [])
+
+    def test_never_taps_suggestion_or_share(self) -> None:
+        # (a) Autofill pop-up covers (800, 1900) -> refuse with zero taps.
+        huge_autofill = parse_ui_nodes(
+            self._location_sheet_xml(
+                include_search=False,
+                include_autofill=True,
+                autofill_bounds="[40,680][1040,2000]",
+            )
+        )
+        taps_a: list[tuple[int, int]] = []
+        typed_a: list[str] = []
+        with self.assertRaises(StageError):
+            select_location_on_sheet(
+                huge_autofill,
+                dump_fn=lambda: huge_autofill,
+                window_dump_fn=lambda: "",
+                tap_safe_fn=lambda x, y, _l, **_kw: taps_a.append((x, y)) or huge_autofill,
+                type_text_fn=lambda q: typed_a.append(q),
+                sleep_fn=lambda _s: None,
+            )
+        self.assertEqual(taps_a, [])
+        self.assertEqual(typed_a, [])
+
+        # (b) Share button covers (800, 1900) -> refuse with zero taps.
+        share_blocking = parse_ui_nodes(
+            self._location_sheet_xml(
+                include_search=False,
+                include_autofill=True,
+                include_share_at="[42,1880][1038,2016]",
+            )
+        )
+        taps_b: list[tuple[int, int]] = []
+        typed_b: list[str] = []
+        with self.assertRaises(StageError):
+            select_location_on_sheet(
+                share_blocking,
+                dump_fn=lambda: share_blocking,
+                window_dump_fn=lambda: "",
+                tap_safe_fn=lambda x, y, _l, **_kw: taps_b.append((x, y)) or share_blocking,
+                type_text_fn=lambda q: typed_b.append(q),
+                sleep_fn=lambda _s: None,
+            )
+        self.assertEqual(taps_b, [])
+        self.assertEqual(typed_b, [])
+
+        # (c) Direct _tap_safe on a child suggestion inside autofill_dataset_list -> refused.
+        popup_nodes = parse_ui_nodes(self._location_sheet_xml(include_search=False, include_autofill=True))
+        with self.assertRaises(StageError):
+            assert_not_in_autofill(popup_nodes, 540, 760, "suggestion")
+        taps_c: list[tuple[int, int]] = []
+        with self.assertRaises(StageError):
+            _tap_safe(
+                540,
+                760,
+                "suggestion",
+                wait_s=0,
+                dump_fn=lambda: popup_nodes,
+                send_tap_fn=lambda tx, ty: taps_c.append((tx, ty)),
+                window_dump_fn=lambda: "",
+            )
+        self.assertEqual(taps_c, [])
+
+    def test_verify_location_search_text_does_not_leak_autofill_value(self) -> None:
+        leaked = parse_ui_nodes(
+            self._location_sheet_xml(include_search=True, search_text="999 Fake Home St, Test City")
+        )
+        with self.assertRaises(StageError) as ctx:
+            verify_location_search_text(leaked, "Rickshaw")
+        self.assertNotIn("999 Fake Home St", str(ctx.exception))
+
+    def test_select_location_rejects_query_with_whitespace(self) -> None:
+        clean = parse_ui_nodes(self._location_sheet_xml(include_search=True))
+        for bad_query in ("Rickshaw ", "Rickshaw\n", ""):
+            taps: list[tuple[int, int]] = []
+            typed: list[str] = []
+            with self.assertRaises(StageError):
+                select_location_on_sheet(
+                    clean,
+                    query=bad_query,
+                    dump_fn=lambda: clean,
+                    window_dump_fn=lambda: "",
+                    tap_safe_fn=lambda x, y, _l, **_kw: taps.append((x, y)) or clean,
+                    type_text_fn=lambda q: typed.append(q),
+                    sleep_fn=lambda _s: None,
+                )
+            self.assertEqual(taps, [])
+            self.assertEqual(typed, [])
 
 
 if __name__ == "__main__":
