@@ -23,6 +23,19 @@ export function isImageWaitingForScan(job: Pick<FlyerJobView, "status" | "scanne
 }
 
 /**
+ * Whether to render a flyer image row. When the client message is marked done,
+ * hides failed jobs (no error chip, no Retry button, no empty gap).
+ * Re-opening the message brings them back.
+ */
+export function shouldShowFlyerJobRow(
+  job: Pick<FlyerJobView, "status"> | undefined,
+  messageDone: boolean
+): boolean {
+  if (messageDone && job?.status === "failed") return false;
+  return true;
+}
+
+/**
  * One compact row per still image on a client message:
  * - While waiting for the MacBook pre-scan (T1), keeps Ok unavailable and shows "Reading the flyer..."
  *   (or a warning if the MacBook worker looks off after 2 minutes).
@@ -38,6 +51,7 @@ export function FlyerButton({
   jobs,
   onQueued,
   earlierCaption,
+  messageDone = false,
 }: {
   appId: string;
   requestId: string;
@@ -46,6 +60,7 @@ export function FlyerButton({
   jobs: FlyerJobView[];
   onQueued: () => void;
   earlierCaption?: EarlierFlyerCaptionView | null;
+  messageDone?: boolean;
 }) {
   const [busyIndex, setBusyIndex] = useState<number | null>(null);
   const busyRef = useRef<number | null>(null);
@@ -58,7 +73,10 @@ export function FlyerButton({
     .filter(({ file }) => isFlyerImageFile(file));
 
   const jobByIndex = new Map(jobs.map((job) => [job.fileIndex, job]));
-  const anyWaiting = imageIndexes.some(({ index }) => isImageWaitingForScan(jobByIndex.get(index)));
+  const visibleImageIndexes = imageIndexes.filter(({ index }) =>
+    shouldShowFlyerJobRow(jobByIndex.get(index), messageDone)
+  );
+  const anyWaiting = visibleImageIndexes.some(({ index }) => isImageWaitingForScan(jobByIndex.get(index)));
 
   useEffect(() => {
     if (!anyWaiting) return;
@@ -66,7 +84,7 @@ export function FlyerButton({
     return () => window.clearInterval(id);
   }, [anyWaiting]);
 
-  if (imageIndexes.length === 0) return null;
+  if (visibleImageIndexes.length === 0) return null;
 
   const sentMs = messageAt ? Date.parse(messageAt) : NaN;
   const workerLooksOff = anyWaiting && Number.isFinite(sentMs) && nowMs - sentMs >= SCAN_STALE_MS;
@@ -124,7 +142,7 @@ export function FlyerButton({
 
   return (
     <div className="mt-2 flex flex-col gap-1.5">
-      {imageIndexes.map(({ file, index }) => {
+      {visibleImageIndexes.map(({ file, index }) => {
         const job = jobByIndex.get(index);
         const busy = busyIndex === index;
         const localError = errors[index];

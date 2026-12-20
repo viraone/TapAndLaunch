@@ -678,6 +678,7 @@ export function RequestsManager({
                         jobs={message.flyerJobs ?? []}
                         onQueued={() => void refresh()}
                         earlierCaption={message.earlierFlyerCaption ?? null}
+                        messageDone={!isNew}
                       />
                     )}
 
