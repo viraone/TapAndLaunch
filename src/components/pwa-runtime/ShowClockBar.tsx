@@ -58,7 +58,7 @@ export function ShowClockBar({ clock, started, controls, skipName, defaultConfir
               NO
             </button>
             <button type="button" className={`${button} ${litStart}`} onClick={() => { setConfirming(false); controls!.onSkip(); }}>
-              SKIP
+              YES
             </button>
           </>
         ) : (
