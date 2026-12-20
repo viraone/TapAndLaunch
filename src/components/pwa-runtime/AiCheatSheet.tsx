@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactElement } from "react";
-import { ArrowUpDown, Bell, EyeOff, MessageSquare, UserPlus } from "lucide-react";
+import { AlertTriangle, ArrowUpDown, Bell, EyeOff, MessageSquare, UserPlus } from "lucide-react";
 
 export interface CheatSheetSection {
   title: string;
@@ -105,9 +105,13 @@ function renderIcon(tone: CheatSheetSection["tone"]): ReactElement {
 export function AiCheatSheet(): ReactElement {
   return (
     <div className="flex flex-col gap-2.5 pb-2">
-      <p className="rounded-2xl border border-rose-400/35 bg-zinc-950/80 px-3.5 py-2.5 text-[12px] leading-snug text-muted-foreground">
-        <span className="font-semibold text-foreground">Runs right away · no undo.</span> Examples only — type the command below with the real name.
-      </p>
+      <div className="flex items-start gap-3 rounded-2xl border-2 border-rose-400/80 bg-zinc-950 px-4 py-3.5">
+        <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-400" aria-hidden="true" />
+        <div className="min-w-0">
+          <p className="text-[16px] font-extrabold leading-tight tracking-tight text-white">Runs right away · no undo.</p>
+          <p className="mt-1 text-[14px] font-medium leading-snug text-zinc-100">Examples only — type the command below with the real name.</p>
+        </div>
+      </div>
       {CHEAT_SHEET_SECTIONS.map((section) => {
         const style = TONE_STYLES[section.tone];
         return (
