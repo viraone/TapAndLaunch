@@ -1,9 +1,15 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import { getRequestLinkContext } from "@/lib/client-requests/data";
 import { ClientChat } from "./RequestForm";
 
 export const dynamic = "force-dynamic";
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
 
 // A private link: never indexed, and the browser sends no referrer on to anything this page opens.
 export const metadata: Metadata = {

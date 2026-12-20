@@ -15,6 +15,7 @@ import {
 } from "@/lib/client-requests/config";
 import type { ChatFileView, OwnerChatMessage } from "@/lib/client-requests/chat-types";
 import { keepFileUrls, type FileUrlCache } from "@/lib/client-requests/stable-urls";
+import { displayFileName } from "@/lib/client-requests/file-label";
 import { CLIENT_REQUEST_TYPE_HINT, resolveClientRequestType } from "@/lib/client-requests/validation";
 import { getLatestOwnerReplyAt, shouldShowSuggestedReply } from "@/lib/client-requests/suggested-reply";
 import { ChangeCard } from "./ChangeCard";
@@ -501,13 +502,13 @@ export function RequestsManager({
 
   // Full screen on purpose: this is the page the owner keeps on their phone's home screen.
   return (
-    <main className="fixed inset-0 z-50 flex flex-col bg-neutral-950 text-neutral-100">
-      <header className="shrink-0 border-b border-white/10 bg-neutral-950/90 px-3 pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)]">
+    <main data-client-chat-dark className="fixed inset-0 z-50 flex flex-col bg-neutral-950 text-neutral-100">
+      <header className="shrink-0 border-b border-white/[0.08] bg-neutral-950/85 px-3 pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] backdrop-blur-xl">
         <div className="mx-auto flex w-full max-w-2xl items-center gap-3">
           <Link
             href={`/dashboard/apps/${appId}`}
             aria-label="Back to app"
-            className="grid h-11 w-9 shrink-0 place-items-center rounded-full text-neutral-300 transition hover:bg-white/10"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-neutral-300 transition hover:bg-white/10"
           >
             <ChevronLeft className="h-6 w-6" />
           </Link>
@@ -528,7 +529,7 @@ export function RequestsManager({
               type="button"
               onClick={() => setShowLink(true)}
               aria-label="Client link"
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/5 text-neutral-200 ring-1 ring-white/10 transition hover:bg-white/10"
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/[0.06] text-neutral-200 ring-1 ring-white/10 transition hover:bg-white/12"
             >
               <Link2 className="h-5 w-5" />
             </button>
@@ -606,18 +607,18 @@ export function RequestsManager({
               </p>
             </div>
           ) : (
-            <ol className="space-y-4">
+            <ol className="space-y-5">
               {messages.map((message) => {
                 if (message.from === "owner") {
                   return (
                     <li key={`owner-${message.id}`} className="flex flex-col items-end">
-                      <div className="max-w-[82%] rounded-[22px] rounded-br-md bg-gradient-to-br from-indigo-500 to-fuchsia-600 px-4 py-2.5 text-white">
+                      <div className="max-w-[85%] rounded-[22px] rounded-br-md bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 px-4 py-2.5 text-white shadow-sm shadow-fuchsia-950/40">
                         {message.body && (
                           <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{message.body}</p>
                         )}
                         <MessageFiles files={message.files} removed={message.filesRemoved} from="owner" />
                       </div>
-                      <p className="mt-1 px-1 text-[11px] text-neutral-500">
+                      <p className="mt-1.5 px-1 text-[11px] text-neutral-500/75 tabular-nums">
                         <LocalTime iso={message.at} />
                       </p>
                     </li>
@@ -629,13 +630,13 @@ export function RequestsManager({
                 const isNew = (message.status ?? "new") === "new";
                 return (
                   <li key={`client-${message.id}`} className="flex flex-col items-start">
-                    <div className="max-w-[82%] rounded-[22px] rounded-bl-md bg-neutral-800 px-4 py-2.5">
+                    <div className={`${message.files.length > 0 && !message.filesRemoved ? "max-w-[92%]" : "max-w-[85%]"} rounded-[22px] rounded-bl-md bg-neutral-800/90 px-3.5 py-2.5 ring-1 ring-white/[0.06]`}>
                       {message.body && (
                         <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{message.body}</p>
                       )}
                       <MessageFiles files={message.files} removed={message.filesRemoved} from="client" />
                     </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-x-2 px-1 text-[11px] text-neutral-500">
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-[11px] text-neutral-500/75 tabular-nums">
                       <LocalTime iso={message.at} />
                       {message.archivedAt && !message.filesRemoved && message.files.length > 0 && (
                         <span>· On the Mac Studio</span>
@@ -644,8 +645,8 @@ export function RequestsManager({
                         type="button"
                         onClick={() => setStatus(message)}
                         disabled={updatingId !== null}
-                        className={`inline-flex h-7 items-center gap-1 rounded-full px-2.5 font-semibold transition disabled:opacity-60 ${
-                          isNew ? "bg-sky-500/15 text-sky-300" : "text-neutral-500 hover:bg-white/5"
+                        className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 font-semibold transition disabled:opacity-60 ${
+                          isNew ? "bg-sky-500/15 text-sky-300 ring-1 ring-sky-400/20" : "bg-white/[0.04] text-neutral-400 hover:bg-white/[0.08]"
                         }`}
                       >
                         {updatingId === message.id ? (
@@ -683,21 +684,21 @@ export function RequestsManager({
                     )}
 
                     {(message.aiSummary || showDraft) && (
-                      <div className="mt-2 w-full max-w-[92%] rounded-2xl bg-violet-500/10 p-3 ring-1 ring-violet-400/25">
-                        <p className="flex items-center gap-1.5 text-[11px] font-semibold text-violet-300">
+                      <div className="mt-2.5 w-full max-w-[92%] rounded-2xl bg-gradient-to-br from-violet-500/[0.12] via-violet-500/[0.06] to-fuchsia-500/[0.08] p-3.5 ring-1 ring-violet-400/20 backdrop-blur-sm">
+                        <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-violet-300/90">
                           <Sparkles className="h-3.5 w-3.5" /> Qwen · only you see this
                         </p>
                         {message.aiSummary && (
-                          <p className="mt-1 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-violet-100/90">
+                          <p className="mt-1.5 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-violet-100/90">
                             {message.aiSummary}
                           </p>
                         )}
                         {message.aiSummary && showDraft && (
-                          <div className="my-2.5 border-t border-violet-400/20" />
+                          <div className="my-3 border-t border-white/[0.08]" />
                         )}
                         {showDraft && aiDraft && (
                           <div className={message.aiSummary ? "" : "mt-2"}>
-                            <p className="text-[11px] font-semibold text-violet-300">Suggested reply</p>
+                            <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-violet-300/90">Suggested reply</p>
                             <div className="mt-1 flex items-end justify-between gap-3">
                               <p className="min-w-0 flex-1 whitespace-pre-wrap break-words text-[15px] leading-relaxed text-white">
                                 {aiDraft}
@@ -707,7 +708,7 @@ export function RequestsManager({
                                 onClick={() => void sendSuggestedReply(message.id, aiDraft)}
                                 disabled={sendingDraftId !== null || sendingReply}
                                 aria-label="Send suggested reply"
-                                className="grid h-11 w-11 shrink-0 touch-manipulation place-items-center rounded-full bg-gradient-to-br from-indigo-500 to-pink-500 text-white transition active:scale-95 disabled:opacity-35"
+                                className="grid h-11 w-11 shrink-0 touch-manipulation place-items-center rounded-full bg-gradient-to-br from-indigo-500 to-pink-500 text-white shadow-lg shadow-fuchsia-500/20 transition active:scale-95 disabled:opacity-35"
                               >
                                 {sendingDraftId === message.id ? (
                                   <Loader2 className="h-5 w-5 animate-spin" />
@@ -731,7 +732,7 @@ export function RequestsManager({
       {link && (
         <form
           onSubmit={sendReply}
-          className="shrink-0 border-t border-white/10 bg-neutral-950 px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3"
+          className="shrink-0 border-t border-white/[0.08] bg-neutral-950/90 px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3 backdrop-blur-xl"
         >
           <div className="mx-auto w-full max-w-2xl">
             {files.length > 0 && (
@@ -741,13 +742,13 @@ export function RequestsManager({
                     key={`${file.name}-${file.size}-${index}`}
                     className="flex min-w-0 max-w-full items-center gap-1.5 rounded-full bg-white/10 py-1 pl-3 pr-1.5 text-xs font-medium text-neutral-300"
                   >
-                    <span className="truncate">{file.name}</span>
+                    <span className="truncate">{displayFileName(file.name, file.type)}</span>
                     <button
                       type="button"
                       onClick={() => removeFile(index)}
                       disabled={sendingReply}
                       aria-label={`Remove ${file.name}`}
-                      className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-neutral-400 transition hover:bg-white/10 hover:text-white disabled:opacity-50"
+                      className="grid h-11 w-11 -my-2 -mr-1.5 shrink-0 place-items-center rounded-full text-neutral-400 transition hover:bg-white/10 hover:text-white disabled:opacity-50"
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>
@@ -767,7 +768,7 @@ export function RequestsManager({
               </p>
             )}
 
-            <div className="flex items-end gap-2">
+            <div className="flex items-end gap-1.5 rounded-[28px] bg-white/[0.06] p-1.5 ring-1 ring-white/10 focus-within:ring-purple-400/50">
               <input
                 ref={fileInputRef}
                 id="owner-chat-files"
@@ -781,7 +782,7 @@ export function RequestsManager({
               />
               <label
                 htmlFor="owner-chat-files"
-                className={`grid h-12 w-12 shrink-0 cursor-pointer place-items-center rounded-full bg-white/5 text-neutral-300 ring-1 ring-white/10 transition hover:bg-white/10 ${
+                className={`grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full text-neutral-300 transition hover:bg-white/10 hover:text-white ${
                   sendingReply ? "pointer-events-none opacity-40" : ""
                 }`}
               >
@@ -795,13 +796,13 @@ export function RequestsManager({
                 rows={1}
                 aria-label={`Reply to ${link.clientName}`}
                 placeholder={`Message ${link.clientName.split(" ")[0]}…`}
-                className="min-h-12 min-w-0 flex-1 resize-none rounded-3xl bg-white/5 px-4 py-3 text-base leading-6 text-neutral-100 outline-none ring-1 ring-white/10 placeholder:text-neutral-500 focus:ring-indigo-400"
+                className="min-h-11 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 text-base leading-6 text-neutral-100 outline-none placeholder:text-neutral-500"
               />
               <button
                 type="submit"
                 disabled={sendingReply || (!reply.trim() && files.length === 0)}
                 aria-label="Send reply"
-                className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-gradient-to-br from-indigo-500 to-pink-500 text-white transition disabled:opacity-35"
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 text-white shadow-md shadow-fuchsia-500/25 transition hover:brightness-110 active:scale-95 disabled:opacity-35 disabled:shadow-none"
               >
                 {sendingReply ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowUp className="h-5 w-5" strokeWidth={2.5} />}
               </button>
@@ -824,7 +825,7 @@ export function RequestsManager({
                 type="button"
                 onClick={() => setShowLink(false)}
                 aria-label="Close"
-                className="grid h-10 w-10 place-items-center rounded-full bg-white/5 hover:bg-white/10"
+                className="grid h-11 w-11 place-items-center rounded-full bg-white/5 hover:bg-white/10"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -877,7 +878,7 @@ function MessageFiles({
       <ul className="mt-2 space-y-1.5">
         {files.map((file, index) => (
           <li key={`${file.name}-${index}`} className="rounded-xl bg-white/5 px-3 py-2 text-xs text-neutral-300">
-            {file.name}{" "}
+            {displayFileName(file.name, file.type)}{" "}
             <span className="text-neutral-500">
               · {from === "owner" ? "File no longer available" : "Saved on the Mac Studio"}
             </span>
@@ -890,21 +891,21 @@ function MessageFiles({
   return (
     <div className="mt-2 space-y-2">
       {files.map((file, index) => (
-        <div key={`${file.name}-${index}`} className="w-60 max-w-full overflow-hidden rounded-2xl bg-black/30">
+        <div key={`${file.name}-${index}`} className="w-[min(300px,78vw)] max-w-full overflow-hidden rounded-2xl bg-black/40 ring-1 ring-white/10">
           {!file.url ? (
             <p className="p-4 text-xs text-neutral-400">This file is no longer available.</p>
           ) : file.type.startsWith("image/") ? (
             // eslint-disable-next-line @next/next/no-img-element -- short-lived signed storage URL
-            <img src={file.url} alt={file.name} className="max-h-72 w-full object-cover" />
+            <img src={file.url} alt={file.name} className="max-h-[420px] w-full bg-black/40 object-contain" />
           ) : file.type.startsWith("video/") ? (
-            <video src={file.url} controls playsInline preload="metadata" className="max-h-72 w-full bg-black" />
+            <video src={file.url} controls playsInline preload="metadata" className="max-h-[420px] w-full bg-black" />
           ) : null}
-          <div className="flex items-center justify-between gap-3 px-3 py-2 text-xs">
+          <div className="flex items-center justify-between gap-3 px-3 py-1.5 text-xs">
             <span className="min-w-0 truncate text-neutral-400">
-              {file.name} · {formatSize(file.size)}
+              {displayFileName(file.name, file.type)} · {formatSize(file.size)}
             </span>
             {file.url && (
-              <a href={file.url} target="_blank" rel="noreferrer" className="shrink-0 font-semibold text-neutral-100">
+              <a href={file.url} target="_blank" rel="noreferrer" className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full bg-white/10 px-4 text-xs font-semibold text-white transition hover:bg-white/15 active:scale-95">
                 Save
               </a>
             )}

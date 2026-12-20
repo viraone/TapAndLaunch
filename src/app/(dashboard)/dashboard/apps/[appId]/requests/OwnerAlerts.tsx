@@ -128,7 +128,7 @@ export function OwnerAlerts({ appId }: { appId: string }) {
             type="button"
             onClick={enable}
             disabled={status === "working"}
-            className="h-9 rounded-full bg-sky-500 px-4 font-semibold text-neutral-950"
+            className="min-h-11 rounded-full bg-sky-500 px-4 font-semibold text-neutral-950"
           >
             Turn on notifications
           </button>

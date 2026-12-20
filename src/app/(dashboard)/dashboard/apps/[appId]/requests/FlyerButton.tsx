@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertCircle, Check, ImageUp, Loader2, RotateCcw } from "lucide-react";
 import { formatNameList, isFlyerImageFile } from "@/lib/client-requests/flyer-caption";
+import { displayFileName } from "@/lib/client-requests/file-label";
 import type { ClientFlyerCaptionChoice, EarlierFlyerCaptionView, FlyerJobView } from "@/lib/client-requests/flyer-types";
 
 interface FlyerButtonFile {
@@ -146,13 +147,13 @@ export function FlyerButton({
   }
 
   return (
-    <div className="mt-2 flex flex-col gap-1.5">
+    <div className="mt-2.5 flex w-full max-w-[92%] flex-col gap-2">
       {visibleImageIndexes.map(({ file, index }) => {
         const job = jobByIndex.get(index);
         const busy = busyIndex === index;
         const localError = errors[index];
         const multi = imageIndexes.length > 1;
-        const shortName = multi ? ` · ${file.name}` : "";
+        const shortName = multi ? ` · ${displayFileName(file.name, file.type)}` : "";
         const choice = choices[index];
         const waitingForScan = isImageWaitingForScan(job);
         const isUnqueued = !job || job.status === "scanned";
@@ -167,10 +168,10 @@ export function FlyerButton({
           : "";
 
         return (
-          <div key={index} className="flex flex-wrap items-center gap-2">
+          <div key={index} className="flex w-full flex-col gap-2">
             {waitingForScan && (
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white/5 px-3 text-xs text-neutral-300 ring-1 ring-white/10">
+                <span className="inline-flex min-h-10 items-center gap-1.5 rounded-2xl bg-white/5 px-3.5 text-[13px] text-neutral-300 ring-1 ring-white/10 backdrop-blur-sm">
                   {workerLooksOff ? (
                     <AlertCircle className="h-3.5 w-3.5 text-amber-300" />
                   ) : (
@@ -186,12 +187,12 @@ export function FlyerButton({
               </div>
             )}
             {!waitingForScan && isUnqueued && job?.scanError && (
-              <span className="w-full rounded-xl bg-amber-500/10 px-3 py-1.5 text-xs text-amber-200 ring-1 ring-amber-400/25">
+              <span className="w-full rounded-2xl bg-amber-500/10 px-3.5 py-2.5 text-[13px] leading-snug text-amber-200 ring-1 ring-amber-400/25">
                 Couldn&apos;t check for an earlier caption ({job.scanError}). You can still tap Ok.
               </span>
             )}
             {!waitingForScan && isUnqueued && activeEarlier && (
-              <div className="w-full rounded-2xl bg-white/5 p-3 ring-1 ring-white/10">
+              <div className="w-full rounded-2xl bg-neutral-900/90 p-3.5 ring-1 ring-white/10 backdrop-blur-sm">
                 <p className="flex items-center gap-2 text-xs font-semibold text-neutral-200">
                   Use the earlier caption?
                   {activeEarlier.showDate && (
@@ -200,7 +201,7 @@ export function FlyerButton({
                     </span>
                   )}
                 </p>
-                <div className="mt-2 whitespace-pre-wrap break-words text-xs leading-relaxed text-neutral-200 max-h-40 overflow-y-auto rounded-xl bg-black/20 p-2">
+                <div className="mt-2 whitespace-pre-wrap break-words text-xs leading-relaxed text-neutral-200 max-h-40 overflow-y-auto rounded-xl bg-black/30 p-3 ring-1 ring-white/[0.06]">
                   {activeEarlier.captionText}
                 </div>
                 {choice === "add_names" && activeEarlier.suggestedCaption && (
@@ -208,7 +209,7 @@ export function FlyerButton({
                     <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-300">
                       Caption that will be used:
                     </p>
-                    <div className="mt-1 whitespace-pre-wrap break-words text-xs leading-relaxed text-emerald-100 max-h-40 overflow-y-auto rounded-xl bg-emerald-500/10 p-2 ring-1 ring-emerald-400/20">
+                    <div className="mt-1 whitespace-pre-wrap break-words text-xs leading-relaxed text-emerald-100 max-h-40 overflow-y-auto rounded-xl bg-emerald-500/10 p-3 ring-1 ring-emerald-400/20">
                       {activeEarlier.suggestedCaption}
                     </div>
                   </div>
@@ -222,10 +223,10 @@ export function FlyerButton({
                   <button
                     type="button"
                     onClick={() => setChoices((prev) => ({ ...prev, [index]: "reuse" }))}
-                    className={`inline-flex h-8 items-center rounded-full px-3 text-xs font-semibold transition ${
+                    className={`inline-flex min-h-11 items-center rounded-full px-4 text-[13px] font-semibold transition ${
                       choice === "reuse"
-                        ? "bg-indigo-500/30 text-indigo-100 ring-1 ring-indigo-400/40"
-                        : "bg-white/5 text-neutral-300 ring-1 ring-white/10 hover:bg-white/10"
+                        ? "bg-gradient-to-r from-indigo-500/35 to-fuchsia-500/30 text-white ring-1 ring-purple-400/50"
+                        : "bg-white/[0.06] text-neutral-200 ring-1 ring-white/10 hover:bg-white/10"
                     }`}
                   >
                     Use it
@@ -234,10 +235,10 @@ export function FlyerButton({
                     type="button"
                     disabled={!hasNewNames}
                     onClick={() => setChoices((prev) => ({ ...prev, [index]: "add_names" }))}
-                    className={`inline-flex h-8 items-center rounded-full px-3 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                    className={`inline-flex min-h-11 items-center rounded-full px-4 text-[13px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${
                       choice === "add_names"
-                        ? "bg-indigo-500/30 text-indigo-100 ring-1 ring-indigo-400/40"
-                        : "bg-white/5 text-neutral-300 ring-1 ring-white/10 hover:bg-white/10"
+                        ? "bg-gradient-to-r from-indigo-500/35 to-fuchsia-500/30 text-white ring-1 ring-purple-400/50"
+                        : "bg-white/[0.06] text-neutral-200 ring-1 ring-white/10 hover:bg-white/10"
                     }`}
                   >
                     {addedLabel}
@@ -245,10 +246,10 @@ export function FlyerButton({
                   <button
                     type="button"
                     onClick={() => setChoices((prev) => ({ ...prev, [index]: "new" }))}
-                    className={`inline-flex h-8 items-center rounded-full px-3 text-xs font-semibold transition ${
+                    className={`inline-flex min-h-11 items-center rounded-full px-4 text-[13px] font-semibold transition ${
                       choice === "new"
-                        ? "bg-indigo-500/30 text-indigo-100 ring-1 ring-indigo-400/40"
-                        : "bg-white/5 text-neutral-300 ring-1 ring-white/10 hover:bg-white/10"
+                        ? "bg-gradient-to-r from-indigo-500/35 to-fuchsia-500/30 text-white ring-1 ring-purple-400/50"
+                        : "bg-white/[0.06] text-neutral-200 ring-1 ring-white/10 hover:bg-white/10"
                     }`}
                   >
                     Write a new one
@@ -261,30 +262,30 @@ export function FlyerButton({
                 type="button"
                 onClick={() => void queue(index)}
                 disabled={busyIndex !== null || (Boolean(activeEarlier) && !choices[index])}
-                className="inline-flex h-9 touch-manipulation items-center gap-1.5 rounded-full bg-indigo-500/20 px-4 text-xs font-semibold text-indigo-200 ring-1 ring-indigo-400/35 transition hover:bg-indigo-500/30 active:scale-95 disabled:opacity-50"
+                className="inline-flex w-full min-h-[52px] touch-manipulation items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 px-4 text-[15px] font-semibold tracking-tight text-white shadow-lg shadow-fuchsia-500/25 transition hover:brightness-110 active:scale-[0.98] disabled:opacity-45 disabled:shadow-none"
               >
                 {busy ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <Loader2 className="h-5 w-5 animate-spin" />
                 ) : (
-                  <ImageUp className="h-3.5 w-3.5" />
+                  <ImageUp className="h-5 w-5" />
                 )}
                 Ok{shortName}
               </button>
             )}
             {job?.status === "queued" && (
-              <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-indigo-500/10 px-3 text-xs text-indigo-200 ring-1 ring-indigo-400/25">
+              <span className="inline-flex min-h-10 items-center gap-1.5 rounded-2xl bg-indigo-500/10 px-3.5 text-[13px] text-indigo-200 ring-1 ring-indigo-400/25 backdrop-blur-sm">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 Queued for MacBook{shortName}
               </span>
             )}
             {job?.status === "running" && (
-              <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-indigo-500/15 px-3 text-xs text-indigo-100 ring-1 ring-indigo-400/30">
+              <span className="inline-flex min-h-10 items-center gap-1.5 rounded-2xl bg-indigo-500/15 px-3.5 text-[13px] text-indigo-100 ring-1 ring-indigo-400/30 backdrop-blur-sm">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 Opening on MacBook{shortName}
               </span>
             )}
             {job?.status === "ready_for_audio" && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1.5 text-xs font-medium text-emerald-200 ring-1 ring-emerald-400/30">
+              <span className="inline-flex min-h-10 items-center gap-1.5 rounded-2xl bg-emerald-500/15 px-3.5 py-2 text-[13px] font-medium text-emerald-200 ring-1 ring-emerald-400/30 backdrop-blur-sm">
                 <Check className="h-3.5 w-3.5 shrink-0" />
                 Ready — pick song &amp; Share
                 {job.showDate ? ` · ${job.showDate}` : ""}
@@ -303,20 +304,20 @@ export function FlyerButton({
               </span>
             )}
             {job?.status === "failed" && (
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-full bg-amber-500/10 px-3 py-1 text-xs text-amber-200 ring-1 ring-amber-400/25">
+              <div className="flex w-full flex-col gap-2">
+                <span className="w-full rounded-2xl bg-amber-500/10 px-3.5 py-2.5 text-[13px] leading-snug text-amber-200 ring-1 ring-amber-400/25">
                   {job.error || "Couldn't open on MacBook."}
                 </span>
                 <button
                   type="button"
                   onClick={() => void queue(index)}
                   disabled={busyIndex !== null}
-                  className="inline-flex h-8 touch-manipulation items-center gap-1 rounded-full bg-white/10 px-3 text-xs font-semibold text-white transition hover:bg-white/15 active:scale-95 disabled:opacity-50"
+                  className="inline-flex min-h-11 w-full touch-manipulation items-center justify-center gap-1 rounded-full bg-white/10 px-5 text-[13px] font-semibold text-white ring-1 ring-white/15 transition hover:bg-white/15 active:scale-[0.98] disabled:opacity-50 sm:w-auto"
                 >
                   {busy ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <Loader2 className="h-4 w-4 animate-spin" />
                   ) : (
-                    <RotateCcw className="h-3.5 w-3.5" />
+                    <RotateCcw className="h-4 w-4" />
                   )}
                   Retry{shortName}
                 </button>

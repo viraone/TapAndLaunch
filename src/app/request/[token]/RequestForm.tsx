@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@supabase/supabase-js";
-import { Loader2, Paperclip, Send, X } from "lucide-react";
+import { ArrowUp, Loader2, Paperclip, X } from "lucide-react";
+import { displayFileName } from "@/lib/client-requests/file-label";
 import {
   CLIENT_REQUEST_ACCEPT,
   CLIENT_REQUEST_BUCKET,
@@ -66,6 +67,7 @@ export function ClientChat({ token, appName }: { token: string; appName: string 
   const [sending, setSending] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const messageRef = useRef<HTMLTextAreaElement>(null);
   // Only the newest fetch may update the thread: a poll that started before a send must not overwrite its result.
   const latestRequest = useRef(0);
   const fileUrls = useRef<FileUrlCache>(new Map());
@@ -138,6 +140,14 @@ export function ClientChat({ token, appName }: { token: string; appName: string 
     atBottom.current = true;
     bottomRef.current?.scrollIntoView({ block: "end" });
   }, [messageCount]);
+
+  // The message box grows with what is typed, up to about six lines, and shrinks back after sending.
+  useEffect(() => {
+    const box = messageRef.current;
+    if (!box) return;
+    box.style.height = "auto";
+    box.style.height = `${Math.min(box.scrollHeight, 160)}px`;
+  }, [message]);
 
   function pickFiles(event: React.ChangeEvent<HTMLInputElement>) {
     setFiles(Array.from(event.target.files ?? []));
@@ -247,12 +257,27 @@ export function ClientChat({ token, appName }: { token: string; appName: string 
     }
   }
 
+  const initials = appName
+    .split(/\s+/)
+    .map((w) => w[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+
   return (
-    <main className="flex h-dvh flex-col bg-neutral-100">
-      <header className="shrink-0 border-b border-black/5 bg-white px-4 py-3">
-        <div className="mx-auto w-full max-w-lg">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-neutral-500">{appName}</p>
-          <h1 className="text-xl font-semibold tracking-tight text-neutral-950">Chat</h1>
+    <main className="fixed inset-0 flex h-dvh flex-col bg-neutral-100 text-neutral-950">
+      <header className="shrink-0 border-b border-black/[0.06] bg-white/90 px-4 pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] backdrop-blur-xl">
+        <div className="mx-auto flex w-full max-w-2xl items-center gap-3">
+          <span
+            aria-hidden
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-indigo-500 to-pink-500 text-sm font-bold text-white"
+          >
+            {initials}
+          </span>
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-[17px] font-semibold leading-tight tracking-tight text-neutral-950">{appName}</h1>
+            <p className="truncate text-xs text-neutral-500">Private chat</p>
+          </div>
         </div>
       </header>
 
@@ -265,7 +290,7 @@ export function ClientChat({ token, appName }: { token: string; appName: string 
         onLoadCapture={keepAtBottom}
         onLoadedMetadataCapture={keepAtBottom}
       >
-        <div className="mx-auto flex w-full max-w-lg flex-col gap-2">
+        <div className="mx-auto flex min-h-full w-full max-w-2xl flex-col justify-end gap-4">
           {loading ? (
             <div className="flex justify-center py-16">
               <Loader2 className="h-6 w-6 animate-spin text-neutral-500" />
@@ -279,7 +304,7 @@ export function ClientChat({ token, appName }: { token: string; appName: string 
                   setLoading(true);
                   void refresh();
                 }}
-                className="mt-4 inline-flex min-h-11 items-center justify-center rounded-full bg-neutral-950 px-5 text-sm font-semibold text-white transition hover:bg-neutral-800"
+                className="mt-4 inline-flex min-h-11 items-center justify-center rounded-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 px-6 text-sm font-semibold text-white transition hover:brightness-110"
               >
                 Try again
               </button>
@@ -295,24 +320,21 @@ export function ClientChat({ token, appName }: { token: string; appName: string 
         </div>
       </div>
 
-      <div
-        className="shrink-0 border-t border-black/5 bg-white px-4 pt-3"
-        style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
-      >
-        <form onSubmit={send} className="mx-auto w-full max-w-lg">
+      <div className="shrink-0 border-t border-black/[0.06] bg-white/90 px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3 backdrop-blur-xl">
+        <form onSubmit={send} className="mx-auto w-full max-w-2xl">
           {files.length > 0 && (
             <ul className="mb-2 flex flex-wrap gap-2">
               {files.map((file, index) => (
                 <li
                   key={`${file.name}-${file.size}-${index}`}
-                  className="flex min-w-0 max-w-full items-center gap-1.5 rounded-full bg-neutral-100 py-1 pl-3 pr-1.5 text-xs font-medium text-neutral-700"
+                  className="flex min-w-0 max-w-full items-center gap-1.5 rounded-full bg-neutral-100 py-1 pl-3 pr-1.5 text-xs font-medium text-neutral-700 ring-1 ring-black/5"
                 >
-                  <span className="truncate">{file.name}</span>
+                  <span className="truncate">{displayFileName(file.name, file.type)}</span>
                   <button
                     type="button"
                     onClick={() => removeFile(index)}
                     aria-label={`Remove ${file.name}`}
-                    className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-neutral-500 transition hover:bg-neutral-200 hover:text-neutral-900"
+                    className="-my-2 -mr-1.5 grid h-11 w-11 shrink-0 place-items-center rounded-full text-neutral-500 transition hover:bg-neutral-200 hover:text-neutral-900"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -321,28 +343,18 @@ export function ClientChat({ token, appName }: { token: string; appName: string 
             </ul>
           )}
 
-          <textarea
-            value={message}
-            onChange={(event) => setMessage(event.target.value)}
-            maxLength={CLIENT_REQUEST_MAX_MESSAGE}
-            rows={2}
-            placeholder="Write a message…"
-            aria-label="Message"
-            className="w-full resize-none rounded-2xl border border-neutral-200 bg-white px-4 py-2.5 text-base text-neutral-950 outline-none transition placeholder:text-neutral-400 focus:border-neutral-400 focus:ring-4 focus:ring-neutral-950/5"
-          />
-
           {error && (
-            <p role="alert" className="mt-2 rounded-xl bg-red-50 px-3 py-2 text-sm font-medium text-red-700 ring-1 ring-red-100">
+            <p role="alert" className="mb-2 rounded-xl bg-red-50 px-3 py-2 text-sm font-medium text-red-700 ring-1 ring-red-100">
               {error}
             </p>
           )}
           {progress && !error && (
-            <p role="status" className="mt-2 flex items-center gap-2 text-sm text-neutral-600">
+            <p role="status" className="mb-2 flex items-center gap-2 text-sm text-neutral-600">
               <Loader2 className="h-4 w-4 animate-spin" /> {progress}
             </p>
           )}
 
-          <div className="mt-2 flex items-center justify-between gap-3">
+          <div className="flex items-end gap-1.5 rounded-[28px] bg-neutral-100 p-1.5 ring-1 ring-black/[0.08] focus-within:bg-white focus-within:ring-purple-400/60">
             <input
               ref={inputRef}
               id="chat-files"
@@ -355,22 +367,33 @@ export function ClientChat({ token, appName }: { token: string; appName: string 
             />
             <label
               htmlFor="chat-files"
-              className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full px-4 text-sm font-semibold text-neutral-700 transition hover:bg-neutral-100 ${
+              aria-label="Attach photos or videos"
+              className={`grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full text-neutral-600 transition hover:bg-black/5 hover:text-neutral-950 ${
                 sending ? "pointer-events-none opacity-50" : ""
               }`}
             >
-              <Paperclip className="h-5 w-5" /> Attach
+              <Paperclip className="h-5 w-5" />
             </label>
+            <textarea
+              ref={messageRef}
+              value={message}
+              onChange={(event) => setMessage(event.target.value)}
+              maxLength={CLIENT_REQUEST_MAX_MESSAGE}
+              rows={1}
+              placeholder="Write a message…"
+              aria-label="Message"
+              className="min-h-11 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 text-base leading-6 text-neutral-950 outline-none placeholder:text-neutral-400"
+            />
             <button
               type="submit"
+              aria-label="Send message"
               disabled={sending}
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-neutral-950 px-5 text-sm font-semibold text-white transition hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-60"
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 text-white shadow-md shadow-fuchsia-500/25 transition hover:brightness-110 active:scale-95 disabled:opacity-35 disabled:shadow-none"
             >
-              {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-              {sending ? "Sending…" : "Send"}
+              {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUp className="h-5 w-5" strokeWidth={2.5} />}
             </button>
           </div>
-          <p className="mt-1.5 text-center text-[11px] text-neutral-400">
+          <p className="mt-2 text-center text-[11px] text-neutral-400">
             Photos or videos: up to {CLIENT_REQUEST_MAX_FILES} files, 50 MB each. Only you and {CLIENT_CHAT_OWNER_NAME} can see this chat.
           </p>
         </form>
@@ -383,18 +406,22 @@ function ChatMessage({ message }: { message: ClientChatMessage }) {
   const mine = message.from === "client";
   return (
     <div className={`flex ${mine ? "justify-end" : "justify-start"}`}>
-      <div className={`flex max-w-[85%] flex-col ${mine ? "items-end" : "items-start"}`}>
+      <div
+        className={`flex flex-col ${mine ? "items-end" : "items-start"} ${
+          message.files.length > 0 && !message.filesRemoved ? "max-w-[92%]" : "max-w-[85%]"
+        }`}
+      >
         <div
           className={`max-w-full rounded-2xl px-4 py-2.5 ${
             mine
-              ? "rounded-br-md bg-neutral-950 text-white"
-              : "rounded-bl-md bg-white text-neutral-900 ring-1 ring-black/5"
+              ? "rounded-[22px] rounded-br-md bg-neutral-950 text-white shadow-sm"
+              : "rounded-[22px] rounded-bl-md bg-white text-neutral-900 ring-1 ring-black/[0.06] shadow-sm"
           }`}
         >
           {message.body && <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{message.body}</p>}
           <ChatFiles files={message.files} removed={message.filesRemoved} from={message.from} />
         </div>
-        <p className="mt-1 px-1 text-[11px] text-neutral-500">
+        <p className="mt-1.5 px-1 text-[11px] tabular-nums text-neutral-500/80">
           {mine ? "You" : CLIENT_CHAT_OWNER_NAME} · {formatWhen(message.at)}
         </p>
       </div>
@@ -418,7 +445,7 @@ function ChatFiles({ files, removed, from }: { files: ChatFileView[]; removed: b
               onDark ? "bg-white/10 text-neutral-300" : "bg-neutral-100 text-neutral-600"
             }`}
           >
-            {file.name} · {onDark ? "File saved" : "File no longer available"}
+            {displayFileName(file.name, file.type)} · {onDark ? "File saved" : "File no longer available"}
           </li>
         ))}
       </ul>
@@ -430,17 +457,17 @@ function ChatFiles({ files, removed, from }: { files: ChatFileView[]; removed: b
       {files.map((file, index) => (
         <div
           key={`${file.name}-${index}`}
-          className={`overflow-hidden rounded-xl ${onDark ? "bg-white/10" : "bg-neutral-100"}`}
+          className={`w-[min(300px,78vw)] max-w-full overflow-hidden rounded-2xl ${onDark ? "bg-white/10 ring-1 ring-white/10" : "bg-neutral-100 ring-1 ring-black/5"}`}
         >
           {file.url && file.type.startsWith("image/") ? (
             // eslint-disable-next-line @next/next/no-img-element -- short-lived signed storage URL
-            <img src={file.url} alt={file.name} className="max-h-64 w-full object-cover" />
+            <img src={file.url} alt={file.name} className={`max-h-[420px] w-full object-contain ${onDark ? "bg-black/30" : "bg-neutral-200/60"}`} />
           ) : file.url && file.type.startsWith("video/") ? (
-            <video src={file.url} controls playsInline preload="metadata" className="max-h-64 w-full bg-black" />
+            <video src={file.url} controls playsInline preload="metadata" className="max-h-[420px] w-full bg-black" />
           ) : null}
           <div className="flex items-center justify-between gap-3 px-3 py-1.5 text-xs">
             <span className={`min-w-0 truncate ${onDark ? "text-neutral-300" : "text-neutral-600"}`}>
-              {file.name}
+              {displayFileName(file.name, file.type)}
               {!file.url && <span className={onDark ? "text-neutral-400" : "text-neutral-500"}> · not available right now</span>}
             </span>
             {!onDark && file.url && (
@@ -448,7 +475,7 @@ function ChatFiles({ files, removed, from }: { files: ChatFileView[]; removed: b
                 href={file.url}
                 target="_blank"
                 rel="noreferrer"
-                className="shrink-0 font-semibold text-neutral-950"
+                className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full bg-neutral-950/5 px-4 text-xs font-semibold text-neutral-950 transition hover:bg-neutral-950/10 active:scale-95"
               >
                 Save
               </a>

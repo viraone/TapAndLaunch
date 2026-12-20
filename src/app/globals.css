@@ -317,3 +317,10 @@ html[data-reveal-ready] [data-reveal]:not([data-in]) {
     display: none;
   }
 }
+
+/* Keep the iPhone home-indicator and bounce area dark behind the full-screen client chat. */
+html:has([data-client-chat-dark]),
+body:has([data-client-chat-dark]) {
+  background-color: #0a0a0a;
+  color-scheme: dark;
+}
