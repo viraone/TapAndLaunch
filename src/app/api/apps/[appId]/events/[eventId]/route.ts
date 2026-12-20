@@ -10,6 +10,8 @@ const UpdateEventSchema = z.object({
   capacity: z.number().int().min(1).nullable().optional(),
   // Only a web address (http or https): it opens in a new tab on the visitor's phone.
   ticket_url: z.string().trim().url().max(500).regex(/^https?:\/\//, "The ticket link must start with http:// or https://").nullable().optional(),
+  // Only a web address (http or https): displayed as the event's flyer image.
+  image_url: z.string().trim().url().max(500).regex(/^https?:\/\//, "The flyer link must start with http:// or https://").nullable().optional(),
 });
 
 export async function PATCH(request: Request, context: { params: Promise<{ appId: string; eventId: string }> }) {

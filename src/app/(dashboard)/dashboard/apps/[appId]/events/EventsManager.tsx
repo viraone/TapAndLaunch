@@ -30,6 +30,7 @@ function NewEventForm({ appId, onCreated }: { appId: string; onCreated: (event: 
   const [endsAt, setEndsAt] = useState("");
   const [capacity, setCapacity] = useState("");
   const [ticketUrl, setTicketUrl] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
   const [saving, setSaving] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
@@ -47,6 +48,7 @@ function NewEventForm({ appId, onCreated }: { appId: string; onCreated: (event: 
           ends_at: endsAt ? new Date(endsAt).toISOString() : undefined,
           capacity: capacity ? Number(capacity) : undefined,
           ticket_url: ticketUrl.trim() || undefined,
+          image_url: imageUrl.trim() || undefined,
         }),
       });
       const body = await res.json();
@@ -62,6 +64,7 @@ function NewEventForm({ appId, onCreated }: { appId: string; onCreated: (event: 
       setEndsAt("");
       setCapacity("");
       setTicketUrl("");
+      setImageUrl("");
       toast.success("Event added");
     } finally {
       setSaving(false);
@@ -104,6 +107,10 @@ function NewEventForm({ appId, onCreated }: { appId: string; onCreated: (event: 
         <Input id="new-event-ticket" type="url" placeholder="https://www.eventbrite.com/e/…" value={ticketUrl} onChange={(e) => setTicketUrl(e.target.value)} />
         <p className="text-xs text-muted-foreground">With a link, the event shows a Tickets button that opens it. Without one, people book a spot in the app.</p>
       </div>
+      <div className="space-y-1">
+        <Label htmlFor="new-event-image">Flyer image link (optional)</Label>
+        <Input id="new-event-image" type="url" placeholder="https://…" value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} />
+      </div>
       <Button type="submit" disabled={saving}>
         {saving ? "Adding…" : "Add event"}
       </Button>
@@ -125,6 +132,7 @@ function EventRowEditor({
   const [title, setTitle] = useState(event.title);
   const [startsAt, setStartsAt] = useState(toDatetimeLocal(event.starts_at));
   const [ticketUrl, setTicketUrl] = useState(event.ticket_url ?? "");
+  const [imageUrl, setImageUrl] = useState(event.image_url ?? "");
   const [saving, setSaving] = useState(false);
 
   async function handleSave() {
@@ -133,7 +141,7 @@ function EventRowEditor({
       const res = await fetch(`/api/apps/${appId}/events/${event.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, starts_at: new Date(startsAt).toISOString(), ticket_url: ticketUrl.trim() || null }),
+        body: JSON.stringify({ title, starts_at: new Date(startsAt).toISOString(), ticket_url: ticketUrl.trim() || null, image_url: imageUrl.trim() || null }),
       });
       const body = await res.json();
       if (!res.ok) {
@@ -169,6 +177,7 @@ function EventRowEditor({
         <Input type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} />
       </div>
       <Input type="url" aria-label="Ticket link" placeholder="Ticket link (optional), https://…" value={ticketUrl} onChange={(e) => setTicketUrl(e.target.value)} />
+      <Input type="url" aria-label="Flyer image link" placeholder="Flyer image link (optional), https://…" value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} />
       {event.location && <p className="text-xs text-muted-foreground">{event.location}</p>}
       <div className="flex items-center justify-between">
         <p className="text-xs text-muted-foreground">
