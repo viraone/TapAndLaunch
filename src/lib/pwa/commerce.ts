@@ -73,5 +73,37 @@ export async function getUpcomingEvents(appId: string): Promise<RuntimeEvent[]> 
     countByEventId.set(booking.event_id, (countByEventId.get(booking.event_id) ?? 0) + 1);
   }
 
-  return events.map((event) => ({ ...event, bookedCount: countByEventId.get(event.id) ?? 0 }));
+  const performersByEventId = new Map<string, NonNullable<RuntimeEvent["performers"]>>();
+  try {
+    const { data: perfRows, error: perfError } = await admin
+      .from("event_performers")
+      .select("id, event_id, name, role, bio, instagram, photo_url, position")
+      .in(
+        "event_id",
+        events.map((e) => e.id)
+      )
+      .order("position", { ascending: true });
+    if (!perfError && perfRows) {
+      for (const row of perfRows) {
+        const list = performersByEventId.get(row.event_id) ?? [];
+        list.push({
+          id: row.id,
+          name: row.name,
+          role: row.role,
+          bio: row.bio,
+          instagram: row.instagram,
+          photo_url: row.photo_url,
+        });
+        performersByEventId.set(row.event_id, list);
+      }
+    }
+  } catch {
+    // Graceful fallback if event_performers migration is not yet applied.
+  }
+
+  return events.map((event) => ({
+    ...event,
+    bookedCount: countByEventId.get(event.id) ?? 0,
+    performers: performersByEventId.get(event.id) ?? [],
+  }));
 }

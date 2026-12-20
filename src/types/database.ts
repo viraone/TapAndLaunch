@@ -1285,6 +1285,44 @@ export interface Database {
         Update: Partial<Database["public"]["Tables"]["events"]["Row"]>;
         Relationships: [];
       };
+      event_managers: {
+        Row: {
+          id: string;
+          app_id: string;
+          email: string;
+          user_id: string | null;
+          created_by: string | null;
+          created_at: string;
+        };
+        Insert: Partial<Database["public"]["Tables"]["event_managers"]["Row"]> & {
+          app_id: string;
+          email: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["event_managers"]["Row"]>;
+        Relationships: [];
+      };
+      event_performers: {
+        Row: {
+          id: string;
+          event_id: string;
+          app_id: string;
+          name: string;
+          role: string | null;
+          bio: string | null;
+          instagram: string | null;
+          photo_url: string | null;
+          position: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: Partial<Database["public"]["Tables"]["event_performers"]["Row"]> & {
+          event_id: string;
+          app_id: string;
+          name: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["event_performers"]["Row"]>;
+        Relationships: [];
+      };
       bookings: {
         Row: {
           id: string;

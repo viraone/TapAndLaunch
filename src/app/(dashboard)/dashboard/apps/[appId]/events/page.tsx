@@ -1,7 +1,13 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { EventsManager } from "./EventsManager";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { isAppEditor } from "@/lib/org";
+import { listShowsForApp } from "@/lib/shows/auth";
+import type { EventManagerView } from "@/lib/shows/types";
+import { siteOrigin } from "@/lib/site";
+import { ShowsManager } from "@/components/shows/ShowsManager";
+import EventManagersCard from "./EventManagersCard";
 
 type Params = Promise<{ appId: string }>;
 
@@ -12,11 +18,29 @@ export default async function EventsPage({ params }: { params: Params }) {
   const { data: app } = await supabase.from("apps").select("id, name").eq("id", appId).maybeSingle();
   if (!app) notFound();
 
-  const { data: events } = await supabase
-    .from("events")
-    .select("*")
-    .eq("app_id", appId)
-    .order("starts_at", { ascending: true });
+  const shows = await listShowsForApp(appId).catch(() => []);
+  const editor = await isAppEditor(supabase, appId);
+
+  let managers: EventManagerView[] = [];
+  if (editor) {
+    try {
+      const { data } = await createAdminClient()
+        .from("event_managers")
+        .select("id, email, user_id, created_at")
+        .eq("app_id", appId)
+        .order("created_at", { ascending: true });
+      managers = (data ?? []).map((row) => ({
+        id: row.id,
+        email: row.email,
+        userId: row.user_id,
+        createdAt: row.created_at,
+      }));
+    } catch {
+      managers = [];
+    }
+  }
+
+  const signInUrl = `${siteOrigin()}/shows/${appId}`;
 
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 p-6">
@@ -31,7 +55,10 @@ export default async function EventsPage({ params }: { params: Params }) {
           </Link>
         </div>
       </div>
-      <EventsManager appId={appId} initialEvents={events ?? []} />
+      <div className="space-y-6">
+        {editor && <EventManagersCard appId={appId} initialManagers={managers} signInUrl={signInUrl} />}
+        <ShowsManager appId={appId} initialShows={shows} />
+      </div>
     </main>
   );
 }

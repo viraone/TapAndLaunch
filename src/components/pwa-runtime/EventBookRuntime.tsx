@@ -2,6 +2,16 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { formatDayTimeRange } from "@/lib/format-date";
+import { instagramProfileUrl, isSafeHttpUrl } from "@/lib/shows/validation";
+
+export interface RuntimeEventPerformer {
+  id: string;
+  name: string;
+  role: string | null;
+  bio: string | null;
+  instagram: string | null;
+  photo_url: string | null;
+}
 
 export interface RuntimeEvent {
   id: string;
@@ -16,6 +26,7 @@ export interface RuntimeEvent {
   /** Optional flyer / poster image web address shown inside the card. */
   image_url?: string | null;
   bookedCount: number;
+  performers?: RuntimeEventPerformer[];
 }
 
 /** The page is drawn on the server first, which has no idea where the visitor is, so it uses US Pacific time (where
@@ -87,7 +98,7 @@ export function EventBookRuntime({ event, hideBooking }: { event: RuntimeEvent; 
             <img
               src={flyerUrl}
               alt={`${event.title} flyer`}
-              className="block h-auto w-full object-cover sm:h-44 sm:w-44"
+              className="block h-auto max-h-96 w-full bg-foreground/[0.04] object-contain sm:w-48"
             />
           </a>
         )}
@@ -98,6 +109,54 @@ export function EventBookRuntime({ event, hideBooking }: { event: RuntimeEvent; 
           </p>
           {event.location && <p className="text-sm text-muted-foreground">{event.location}</p>}
           {event.description && <p className="text-sm">{event.description}</p>}
+
+          {event.performers && event.performers.length > 0 && (
+            <div className="space-y-2.5 pt-2">
+              <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Lineup</h4>
+              <ul className="space-y-3">
+                {event.performers.map((p) => {
+                  const igUrl = instagramProfileUrl(p.instagram);
+                  return (
+                    <li key={p.id} className="flex items-start gap-3">
+                      {p.photo_url && isSafeHttpUrl(p.photo_url) ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={p.photo_url}
+                          alt={p.name}
+                          className="h-11 w-11 shrink-0 rounded-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-medium">
+                          {p.name.charAt(0).toUpperCase()}
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-medium">{p.name}</span>
+                          {p.role && (
+                            <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+                              {p.role}
+                            </span>
+                          )}
+                        </div>
+                        {p.bio && <p className="text-xs text-muted-foreground">{p.bio}</p>}
+                        {igUrl && (
+                          <a
+                            href={igUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-block text-xs text-primary hover:underline"
+                          >
+                            @{p.instagram}
+                          </a>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
 
           {!hideBooking &&
             (event.ticket_url ? (
