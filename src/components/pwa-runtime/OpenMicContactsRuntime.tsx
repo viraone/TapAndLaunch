@@ -219,7 +219,6 @@ export function OpenMicContactsRuntime({ config }: { config: OpenMicSignupBlockC
           {listError ?? (form ? null : error)}
         </p>
       )}
-      <p className="mt-3 shrink-0 text-base font-semibold text-sky-400">Hold a card, then drag it up or down to change the order.</p>
       <div className="mt-3 min-h-0 flex-1 space-y-3 overflow-y-auto">
         {rows.length === 0 && !form && <p className="text-sm text-muted-foreground">The sheet has no rows.</p>}
         <DndContext id="contacts-rows" sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>

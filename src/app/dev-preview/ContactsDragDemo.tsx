@@ -43,7 +43,6 @@ export function ContactsDragDemo() {
   };
   return (
     <div data-testid="contacts-drag-demo">
-      <p className="mt-2 shrink-0 text-xs text-sky-400">Hold a card, then drag it up or down to change the order.</p>
       <div className="mt-3 h-[28rem] space-y-2 overflow-y-auto">
         <DndContext id="contacts-drag-demo" sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
           <SortableContext items={rows.map((r) => r.row)} strategy={verticalListSortingStrategy}>
