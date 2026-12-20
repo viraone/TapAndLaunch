@@ -1,7 +1,7 @@
 "use client";
 
 import { createClient } from "@/lib/supabase/client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { MagicLinkBody } from "@/lib/shows/validation";
 
 export function ShowsSignOutButton() {
@@ -24,14 +24,19 @@ export default function ShowsSignIn({
   appName,
   mode,
   signedInEmail,
+  linkExpired,
 }: {
   appId: string;
   appName: string;
   mode: "signin" | "no-access";
   signedInEmail?: string | null;
+  linkExpired?: boolean;
 }) {
   const [email, setEmail] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const submittingRef = useRef(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   if (mode === "no-access") {
     return (
@@ -61,42 +66,82 @@ export default function ShowsSignIn({
         </h1>
         {submitted ? (
           <p className="mt-4 text-sm text-neutral-600">
-            If that email has access, we sent a sign-in link. Open it on this
+            If that email has access, we sent a sign-in link. Open it on any
             phone or browser to manage shows.
           </p>
         ) : (
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              try {
-                const payload: MagicLinkBody = { email };
-                await fetch(`/api/shows/${appId}/magic-link`, {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify(payload),
-                });
-              } catch {
-                // ignore
-              }
-              setSubmitted(true);
-            }}
-            className="mt-4 space-y-4"
-          >
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
-              className="w-full min-h-11 rounded-md border border-neutral-300 px-3 py-2 text-base focus:border-neutral-500 focus:outline-none"
-            />
-            <button
-              type="submit"
-              className="inline-flex min-h-11 w-full items-center justify-center rounded-md bg-neutral-900 px-4 text-sm font-medium text-white hover:bg-neutral-800"
+          <>
+            {linkExpired ? (
+              <p
+                role="alert"
+                className="mt-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+              >
+                That sign-in link expired or was already used. Enter your email
+                to get a new one.
+              </p>
+            ) : null}
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (submittingRef.current) {
+                  return;
+                }
+                submittingRef.current = true;
+                setSubmitting(true);
+                setErrorMessage(null);
+                try {
+                  const payload: MagicLinkBody = { email };
+                  const res = await fetch(`/api/shows/${appId}/magic-link`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload),
+                  });
+                  if (!res.ok) {
+                    const body = (await res.json().catch(() => null)) as {
+                      error?: string;
+                    } | null;
+                    setErrorMessage(
+                      body?.error ??
+                        "Couldn't send the sign-in email. Try again in a moment."
+                    );
+                    submittingRef.current = false;
+                    setSubmitting(false);
+                    return;
+                  }
+                  setSubmitted(true);
+                  setSubmitting(false);
+                } catch {
+                  setErrorMessage(
+                    "Couldn't send the sign-in email. Try again in a moment."
+                  );
+                  submittingRef.current = false;
+                  setSubmitting(false);
+                }
+              }}
+              className="mt-4 space-y-4"
             >
-              Send sign-in link
-            </button>
-          </form>
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@example.com"
+                className="w-full min-h-11 rounded-md border border-neutral-300 px-3 py-2 text-base focus:border-neutral-500 focus:outline-none"
+              />
+              {errorMessage ? (
+                <p role="alert" className="text-sm text-red-600">
+                  {errorMessage}
+                </p>
+              ) : null}
+              <button
+                type="submit"
+                disabled={submitting}
+                className="inline-flex min-h-11 w-full items-center justify-center rounded-md bg-neutral-900 px-4 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-60"
+              >
+                {submitting ? "Sending..." : "Send sign-in link"}
+              </button>
+            </form>
+          </>
         )}
       </div>
     </div>

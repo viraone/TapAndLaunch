@@ -14,10 +14,13 @@ export const metadata: Metadata = {
 
 export default async function ShowsPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ appId: string }>;
+  searchParams: Promise<{ error?: string }>;
 }) {
   const { appId } = await params;
+  const { error } = await searchParams;
   const supabase = createAdminClient();
 
   const { data: app } = await supabase
@@ -34,7 +37,12 @@ export default async function ShowsPage({
 
   if (!access.ok && access.status === 401) {
     return (
-      <ShowsSignIn appId={appId} appName={app.name} mode="signin" />
+      <ShowsSignIn
+        appId={appId}
+        appName={app.name}
+        mode="signin"
+        linkExpired={error === "link"}
+      />
     );
   }
 
