@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { User } from "@supabase/supabase-js";
-import { Loader2 } from "lucide-react";
+import { Loader2, RefreshCw } from "lucide-react";
 import { DndContext, MouseSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import type { OpenMicSignupBlockConfig } from "@/types/database";
@@ -161,12 +161,6 @@ export function OpenMicContactsRuntime({ config }: { config: OpenMicSignupBlockC
     );
   }
 
-  const openNew = () => {
-    if (busyRef.current) return;
-    setError(null);
-    setListError(null);
-    setForm({ key: "new" });
-  };
   const openRow = (row: ContactRow) => {
     if (busyRef.current) return;
     setError(null);
@@ -211,37 +205,22 @@ export function OpenMicContactsRuntime({ config }: { config: OpenMicSignupBlockC
 
   return (
     <div className={PINNED_PAGE}>
-      <header className="shrink-0">
-        <h1 className="text-2xl font-black tracking-tight">Comics</h1>
-        {start && <p className="mt-0.5 text-sm text-muted-foreground">Show starts {start}</p>}
-        <div className="mt-3 flex gap-2">
-          <button type="button" className="h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground" onClick={openNew}>
-            Add person
-          </button>
-          <button type="button" className="h-10 rounded-lg border px-4 text-sm font-semibold" onClick={reload}>
-            Refresh
-          </button>
+      <header className="flex shrink-0 items-start justify-between gap-3">
+        <div>
+          <h1 className="text-[34px] font-black leading-tight tracking-tight">Comics</h1>
+          {start && <p className="text-lg text-muted-foreground">Show starts {start}</p>}
         </div>
+        <button type="button" className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full border" onClick={reload} aria-label="Refresh">
+          <RefreshCw className="h-6 w-6" />
+        </button>
       </header>
       {(listError ?? (form ? null : error)) && (
         <p role="alert" className="mt-3 shrink-0 text-sm font-semibold text-red-500">
           {listError ?? (form ? null : error)}
         </p>
       )}
-      <p className="mt-2 shrink-0 text-xs text-sky-400">Hold a card, then drag it up or down to change the order.</p>
-      <div className="mt-3 min-h-0 flex-1 space-y-2 overflow-y-auto">
-        {form?.key === "new" && (
-          <OpenMicContactForm
-            key="new"
-            initial={{ ...valuesFor(), set: "3" }}
-            existing={false}
-            busy={busy}
-            error={error}
-            onSave={save}
-            onCancel={() => setForm(null)}
-            onDelete={() => {}}
-          />
-        )}
+      <p className="mt-3 shrink-0 text-base font-semibold text-sky-400">Hold a card, then drag it up or down to change the order.</p>
+      <div className="mt-3 min-h-0 flex-1 space-y-3 overflow-y-auto">
         {rows.length === 0 && !form && <p className="text-sm text-muted-foreground">The sheet has no rows.</p>}
         <DndContext id="contacts-rows" sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
           <SortableContext items={rows.map((r) => r.row)} strategy={verticalListSortingStrategy}>
@@ -262,6 +241,7 @@ export function OpenMicContactsRuntime({ config }: { config: OpenMicSignupBlockC
                   <OpenMicContactCard
                     key={`${row.row}-${row.name}`}
                     row={row}
+                    position={index + 1}
                     disabled={busy || form !== null}
                     onEdit={() => openRow(row)}
                     onDelete={(was) => submit({ action: "delete", row: was.row, expect: expectFor(was) })}

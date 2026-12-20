@@ -49,7 +49,7 @@ export function ContactsDragDemo() {
           <SortableContext items={rows.map((r) => r.row)} strategy={verticalListSortingStrategy}>
             {rows.map((row, index) => (
               <OpenMicSortableContact key={row.row} id={row.row} disabled={index < 1}>
-                <OpenMicContactCard row={row} disabled={false} onEdit={() => {}} onDelete={() => {}} onSetMinutes={() => {}} />
+                <OpenMicContactCard row={row} position={index + 1} disabled={false} onEdit={() => {}} onDelete={() => {}} onSetMinutes={() => {}} />
               </OpenMicSortableContact>
             ))}
           </SortableContext>
