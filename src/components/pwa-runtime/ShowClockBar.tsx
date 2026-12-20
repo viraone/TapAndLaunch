@@ -41,6 +41,25 @@ export function ShowClockBar({ clock, started, controls, skipName, defaultConfir
   const button = "shrink-0 rounded-2xl border-2 px-2.5 py-5 text-[13px] font-black tracking-wide disabled:cursor-default";
   const skipButton = "shrink-0 rounded-2xl border-2 px-2 py-4 text-[11px] font-black leading-tight tracking-wide disabled:cursor-default";
   const showConfirm = confirming && skipLit;
+  if (showConfirm) {
+    return (
+      <div className="fixed inset-0 z-[60] flex flex-col justify-end" role="alertdialog" aria-modal="true" aria-label={`Skip ${skipName}?`}>
+        <div aria-hidden="true" className="absolute inset-0 bg-black/80" onClick={() => setConfirming(false)} />
+        <div className="relative border-t-[5px] border-amber-400 bg-[#121216] px-4 pb-[calc(env(safe-area-inset-bottom)+5.75rem)] pt-5 text-center">
+          <div className="mx-auto max-w-md">
+            <p className="text-lg font-extrabold text-zinc-300">Skip this comic?</p>
+            <p className="my-1 break-words text-[52px] font-black leading-[1.1] text-amber-400">{skipName}</p>
+            <button type="button" className="mt-4 h-24 w-full rounded-[18px] bg-primary text-4xl font-black text-primary-foreground active:opacity-80" onClick={() => { setConfirming(false); controls!.onSkip(); }}>
+              YES
+            </button>
+            <button type="button" className="mt-[18px] h-20 w-full rounded-[18px] border-[3px] border-white text-3xl font-black text-white active:opacity-80" onClick={() => setConfirming(false)}>
+              NO
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+5.75rem)] z-40 px-3">
       <div
@@ -51,36 +70,22 @@ export function ShowClockBar({ clock, started, controls, skipName, defaultConfir
         role="status"
         aria-live="polite"
       >
-        {showConfirm ? (
-          <>
-            <p className="flex-1 text-base font-black leading-tight text-white">Skip {skipName}?</p>
-            <button type="button" className={`${button} ${dim}`} onClick={() => setConfirming(false)}>
-              NO
-            </button>
-            <button type="button" className={`${button} ${litStart}`} onClick={() => { setConfirming(false); controls!.onSkip(); }}>
-              YES
-            </button>
-          </>
+        {digits ? (
+          <p className={"flex-1 " + digitSize + " font-black leading-none tabular-nums tracking-tight " + (hot ? "text-red-400" : "text-white")}>{digits}</p>
         ) : (
+          <p className="flex-1 text-base font-black leading-tight text-white">That&apos;s the show</p>
+        )}
+        {controls && (
           <>
-            {digits ? (
-              <p className={"flex-1 " + digitSize + " font-black leading-none tabular-nums tracking-tight " + (hot ? "text-red-400" : "text-white")}>{digits}</p>
-            ) : (
-              <p className="flex-1 text-base font-black leading-tight text-white">That&apos;s the show</p>
-            )}
-            {controls && (
-              <>
-                <button type="button" className={`${button} ${startLit ? litStart : dim}`} disabled={!startLit} onClick={done ? controls.onReset : controls.onStart}>
-                  {done && started ? "RESET" : "START"}
-                </button>
-                <button type="button" className={`${button} ${stopLit ? litStop : dim}`} disabled={!stopLit} onClick={controls.onStop}>
-                  STOP
-                </button>
-                <button type="button" aria-label="Skip comic" disabled={!skipLit} onClick={() => setConfirming(true)} className={`${skipButton} ${skipLit ? "border-white/70 bg-transparent text-white active:opacity-80" : dim}`}>
-                  <span className="flex flex-col items-center"><span>SKIP</span><span>COMIC</span></span>
-                </button>
-              </>
-            )}
+            <button type="button" className={`${button} ${startLit ? litStart : dim}`} disabled={!startLit} onClick={done ? controls.onReset : controls.onStart}>
+              {done && started ? "RESET" : "START"}
+            </button>
+            <button type="button" className={`${button} ${stopLit ? litStop : dim}`} disabled={!stopLit} onClick={controls.onStop}>
+              STOP
+            </button>
+            <button type="button" aria-label="Skip comic" disabled={!skipLit} onClick={() => setConfirming(true)} className={`${skipButton} ${skipLit ? "border-white/70 bg-transparent text-white active:opacity-80" : dim}`}>
+              <span className="flex flex-col items-center"><span>SKIP</span><span>COMIC</span></span>
+            </button>
           </>
         )}
       </div>

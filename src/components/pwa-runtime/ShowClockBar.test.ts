@@ -110,7 +110,10 @@ describe("ShowClockBar", () => {
   });
   it("defaultConfirming: shows confirm UI", () => {
     const html = render({ clock: { kind: "idle", nextIndex: 1, nextMs: 180000 }, started: false, controls, skipName: "Jason Katz", defaultConfirming: true });
-    expect(html).toContain("Skip Jason Katz?");
+    expect(html).toContain("Skip this comic?");
+    expect(html).toContain(">Jason Katz<");
+    expect(html).toContain('role="alertdialog"');
+    expect(html).not.toContain("NO SHOW");
     expect(html).toContain(">NO<");
     expect(html).toContain(">YES<");
     expect(html).not.toContain(">STOP<");
