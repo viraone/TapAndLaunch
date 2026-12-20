@@ -1,21 +1,27 @@
 """Unit tests for the MacBook flyer worker and emulator staging safety rules."""
 from __future__ import annotations
 
+import datetime as dt
 import os
+import plistlib
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
 from caption_utils import (
     clean_caption_for_android,
+    format_caption_layout,
     is_valid_show_date,
+    resolve_show_date,
     safe_flyer_filename,
     save_versioned_file,
 )
-from flyer_worker import read_worker_key
+from flyer_worker import ask_studio_for_flyer, format_error_for_chat, parse_flyer_reply, read_worker_key
 from stage_flyer import (
     EMULATOR_SERIAL,
     StageError,
+    _friendly_subprocess_error,
     assert_safe_tap_label,
     is_add_audio_sheet_open,
     is_emulator_connected,
@@ -147,6 +153,168 @@ class StageSafetyTests(unittest.TestCase):
         cap = [n for n in nodes if n.resource_id == "caption_input_text_view"]
         self.assertEqual(len(cap), 1)
         self.assertIn("\n\n", cap[0].text)
+
+
+class FlyerReplyParsingTests(unittest.TestCase):
+    def test_resolve_show_date_picks_next_matching_year_and_checks_weekday(self) -> None:
+        today = dt.date(2026, 12, 19)
+        # Flyer says FRIDAY, DECEMBER 25 with no year -> 12-25-2026
+        date_str, err = resolve_show_date("December", 25, weekday="Friday", printed_year=None, today=today)
+        self.assertEqual(date_str, "12-25-2026")
+        self.assertIsNone(err)
+
+        # Past month/day relative to today rolls into next year
+        date_str, err = resolve_show_date("January", 8, weekday="Friday", printed_year=None, today=today)
+        self.assertEqual(date_str, "01-08-2027")
+        self.assertIsNone(err)
+
+        # Weekday mismatch fails cleanly instead of jumping years
+        date_str, err = resolve_show_date("December", 25, weekday="Saturday", printed_year=None, today=today)
+        self.assertIsNone(date_str)
+        self.assertIn("doesn't match", err or "")
+
+        # Explicit printed year is checked against weekday too
+        date_str, err = resolve_show_date("December", 25, weekday="Friday", printed_year=2024, today=today)
+        self.assertIsNone(date_str)
+        self.assertIn("doesn't match", err or "")
+
+    def test_parse_flyer_reply_rejects_list_and_plan_objects(self) -> None:
+        today = dt.date(2026, 12, 19)
+        # Exact failure seen on Studio: JSON list holding a plan object
+        date_str, _cap, err = parse_flyer_reply(
+            '[{"thought": "Read the flyer", "type": "plan"}]',
+            need_caption=False,
+            today=today,
+        )
+        self.assertIsNone(date_str)
+        self.assertIn("list", err or "")
+
+        # Single plan object
+        date_str, _cap, err = parse_flyer_reply(
+            '{"thought": "checking", "type": "plan"}',
+            need_caption=False,
+            today=today,
+        )
+        self.assertIsNone(date_str)
+        self.assertIn("plan", err or "")
+
+        # Valid JSON wrapped in markdown code fence
+        date_str, cap, err = parse_flyer_reply(
+            '```json\n{"month": "December", "day": 25, "weekday": "Friday", "year": null, "caption": null}\n```',
+            need_caption=False,
+            today=today,
+        )
+        self.assertEqual(date_str, "12-25-2026")
+        self.assertIsNone(cap)
+        self.assertIsNone(err)
+
+    def test_ask_studio_for_flyer_retries_once_then_succeeds(self) -> None:
+        replies = iter([
+            '[{"thought": "plan first", "type": "plan"}]',
+            '{"month": "December", "day": 25, "weekday": "Friday", "year": null, "caption": null}',
+        ])
+        hints: list[str | None] = []
+
+        def fake_call(_img, _mime, _need, hint):
+            hints.append(hint)
+            return next(replies)
+
+        show_date, caption = ask_studio_for_flyer(
+            b"fake",
+            "image/png",
+            False,
+            today=dt.date(2026, 12, 19),
+            call_fn=fake_call,
+        )
+        self.assertEqual(show_date, "12-25-2026")
+        self.assertIsNone(caption)
+        self.assertEqual(len(hints), 2)
+        self.assertIsNone(hints[0])
+        self.assertIsNotNone(hints[1])
+
+    def test_ask_studio_for_flyer_fails_cleanly_after_two_bad_replies(self) -> None:
+        calls = 0
+
+        def always_list(_img, _mime, _need, _hint):
+            nonlocal calls
+            calls += 1
+            return '[{"thought": "still planning", "type": "plan"}]'
+
+        with self.assertRaises(StageError) as ctx:
+            ask_studio_for_flyer(
+                b"fake",
+                "image/png",
+                False,
+                today=dt.date(2026, 12, 19),
+                call_fn=always_list,
+            )
+        self.assertEqual(calls, 2)
+        self.assertIn("list", str(ctx.exception))
+
+
+class CaptionLayoutAndLaunchdTests(unittest.TestCase):
+    def test_trims_leading_spaces_after_emoji_removal(self) -> None:
+        cleaned, _pct, removed = clean_caption_for_android(
+            "🎤 Christmas Day Comedy\n 🔥 Friday, December 25 | 7-9 PM\n  Free show  "
+        )
+        self.assertEqual(removed, 2)
+        self.assertEqual(
+            cleaned,
+            "Christmas Day Comedy\nFriday, December 25 | 7-9 PM\nFree show",
+        )
+
+    def test_format_caption_layout_matches_noah_caption_txt_layout(self) -> None:
+        raw = (
+            " Christmas Day Comedy Open Mic & Food Drive\n"
+            "Sign up to perform at stagetimepnw.tapandlaunch.com\n"
+            "Not everyone celebrates Christmas, and sometimes those who do could use a little break from the family.\n"
+            "Come hang out with us at @rickshawseattle for a special Read the Room open mic benefiting the Ballard Food Bank.\n"
+            "This is about coming together, having some laughs and supporting our community. Bring a nonperishable food donation if you can, but everyone is welcome!\n"
+            " Friday, December 25 | 7-9 PM\n"
+            " 322 N. 105th St., Seattle\n"
+            " Free show\n"
+            " Karaoke to follow\n"
+            "All ages welcome, but expect adult comedy. Parental discretion advised.\n"
+            "#SeattleComedy #ReadTheRoom #BallardFoodBank #Community #SeattleOpenMic"
+        )
+        cleaned, _pct, _removed = clean_caption_for_android(raw)
+        formatted = format_caption_layout(cleaned)
+        expected = (
+            "Christmas Day Comedy Open Mic & Food Drive\n\n"
+            "Sign up to perform at stagetimepnw.tapandlaunch.com\n\n"
+            "Not everyone celebrates Christmas, and sometimes those who do could use a little break from the family.\n\n"
+            "Come hang out with us at @rickshawseattle for a special Read the Room open mic benefiting the Ballard Food Bank.\n\n"
+            "This is about coming together, having some laughs and supporting our community. Bring a nonperishable food donation if you can, but everyone is welcome!\n\n"
+            "Friday, December 25 | 7-9 PM\n"
+            "322 N. 105th St., Seattle\n"
+            "Free show\n"
+            "Karaoke to follow\n\n"
+            "All ages welcome, but expect adult comedy. Parental discretion advised.\n\n"
+            "#SeattleComedy #ReadTheRoom #BallardFoodBank #Community #SeattleOpenMic"
+        )
+        self.assertEqual(formatted, expected)
+
+    def test_format_caption_layout_keeps_existing_blank_lines(self) -> None:
+        text = "Line one\n\nLine two\nLine three"
+        self.assertEqual(format_caption_layout(text), text)
+
+    def test_friendly_errors_hide_raw_commands(self) -> None:
+        msg = _friendly_subprocess_error("push_still.sh", "ffmpeg not found\n")
+        self.assertIn("ffmpeg", msg)
+        self.assertNotIn("Command '[", msg)
+
+        err = subprocess.CalledProcessError(1, ["bash", "/path/push_still.sh", "/path/flyer.png"])
+        chat_msg = format_error_for_chat(err)
+        self.assertNotIn("Command '[", chat_msg)
+        self.assertNotIn("push_still.sh", chat_msg)
+
+    def test_plist_has_homebrew_and_system_path(self) -> None:
+        plist_path = Path(__file__).with_name("com.rickshaw.flyer-worker.plist")
+        data = plistlib.loads(plist_path.read_bytes())
+        path_val = data["EnvironmentVariables"]["PATH"]
+        self.assertIn("/opt/homebrew/bin", path_val.split(":"))
+        self.assertIn("/usr/bin", path_val.split(":"))
+        self.assertIn("/bin", path_val.split(":"))
 
 
 if __name__ == "__main__":

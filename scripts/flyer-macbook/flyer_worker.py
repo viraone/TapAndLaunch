@@ -9,10 +9,13 @@ feed POST on emulator-5554 up to Add audio (never pressing Share).
 from __future__ import annotations
 
 import base64
+import datetime as dt
 import fcntl
 import json
 import os
+import re
 import stat
+import subprocess
 import sys
 import tempfile
 import urllib.error
@@ -21,7 +24,9 @@ from pathlib import Path
 
 from caption_utils import (
     clean_caption_for_android,
+    format_caption_layout,
     is_valid_show_date,
+    resolve_show_date,
     safe_flyer_filename,
     save_versioned_file,
 )
@@ -36,8 +41,11 @@ KEY_FILE = Path(os.environ.get("FLYER_WORKER_KEY_FILE", str(Path.home() / ".conf
 LOCK_FILE = Path.home() / ".config/rickshaw-flyer/worker.lock"
 
 FLYER_PROMPT = """Read this comedy show flyer image carefully.
-Return ONLY a JSON object with two keys:
-- "show_date": the show date on the flyer in MM-DD-YYYY format (e.g. "12-25-2026"), or null if you cannot read it with certainty.
+Respond with ONLY one JSON object (never a list, never a plan object, no markdown fences) containing these exact keys:
+- "month": the printed month name (e.g. "December") or null if not visible.
+- "day": the printed day of the month as an integer (e.g. 25) or null if not visible.
+- "weekday": the printed day of the week (e.g. "Friday") or null if not printed.
+- "year": the 4-digit year ONLY if it is literally printed on the flyer; otherwise null. Do NOT guess a year.
 - "caption": if need_caption is true, write an Instagram caption using ONLY facts visibly printed on the flyer (no invented handles, jokes, URLs, or claims). Use plain ASCII only (no emojis, straight quotes and hyphens). Separate sections with a blank line:
   1) Title line
   2) Sign-up line (only if printed)
@@ -48,6 +56,15 @@ Return ONLY a JSON object with two keys:
 If need_caption is false, set "caption" to null.
 need_caption={need_caption}
 """
+
+RETRY_HINT = (
+    "Your previous reply was not a JSON object with month and day. "
+    "Do NOT output a list or a plan object. "
+    "Return ONLY one JSON object: "
+    '{"month": "...", "day": 25, "weekday": "...", "year": null, "caption": null}.'
+)
+
+CODE_FENCE_RE = re.compile(r"^```(?:json)?\s*|\s*```$", re.IGNORECASE)
 
 
 def read_worker_key(path: Path = KEY_FILE) -> str:
@@ -80,18 +97,68 @@ def download_file(url: str, dest: Path, timeout: int = 60) -> bytes:
     return data
 
 
-def ask_studio_for_flyer(image_bytes: bytes, mime_type: str, need_caption: bool) -> tuple[str | None, str | None]:
+def parse_flyer_reply(
+    content: str,
+    *,
+    need_caption: bool,
+    today: dt.date | None = None,
+) -> tuple[str | None, str | None, str | None]:
+    """Parse and validate a Studio flyer JSON reply.
+
+    Returns (show_date, caption, error). If error is set, the reply must be retried or rejected.
+    """
+    stripped = CODE_FENCE_RE.sub("", (content or "").strip()).strip()
+    if not stripped:
+        return None, None, "Qwen returned an empty reply."
+    try:
+        parsed = json.loads(stripped)
+    except json.JSONDecodeError:
+        return None, None, "Qwen didn't return valid JSON."
+
+    if not isinstance(parsed, dict):
+        return None, None, "Qwen returned a JSON list instead of an object."
+    if parsed.get("type") == "plan" or ("thought" in parsed and "month" not in parsed and "day" not in parsed):
+        return None, None, "Qwen returned a plan note instead of the flyer details."
+    if "month" not in parsed or "day" not in parsed:
+        return None, None, "Qwen's reply was missing the flyer month and day."
+
+    show_date, date_err = resolve_show_date(
+        parsed.get("month"),
+        parsed.get("day"),
+        weekday=parsed.get("weekday"),
+        printed_year=parsed.get("year"),
+        today=today,
+    )
+    if date_err or not show_date:
+        return None, None, date_err or "Couldn't determine the show date from the flyer."
+
+    caption_raw = parsed.get("caption")
+    caption = caption_raw.strip() if isinstance(caption_raw, str) and caption_raw.strip() else None
+    if need_caption and not caption:
+        return None, None, "Qwen didn't include a caption from the flyer."
+    return show_date, caption, None
+
+
+def _call_studio_once(
+    image_bytes: bytes,
+    mime_type: str,
+    need_caption: bool,
+    extra_hint: str | None = None,
+) -> str:
     b64 = base64.b64encode(image_bytes).decode("ascii")
     mime = mime_type if mime_type.startswith("image/") else "image/png"
+    user_text = FLYER_PROMPT.format(need_caption=str(need_caption).lower())
+    if extra_hint:
+        user_text = user_text + "\n" + extra_hint
     body = {
         "model": STUDIO_MODEL,
         "temperature": 0,
-        "response_format": {"type": "json_object"},
+        "chat_template_kwargs": {"enable_thinking": False},
         "messages": [
             {
                 "role": "user",
                 "content": [
-                    {"type": "text", "text": FLYER_PROMPT.format(need_caption=str(need_caption).lower())},
+                    {"type": "text", "text": user_text},
                     {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{b64}"}},
                 ],
             }
@@ -110,14 +177,27 @@ def ask_studio_for_flyer(image_bytes: bytes, mime_type: str, need_caption: bool)
     )
     with urllib.request.urlopen(req, timeout=90) as resp:
         data = json.loads(resp.read().decode("utf-8"))
-    content = data["choices"][0]["message"]["content"]
-    parsed = json.loads(content)
-    show_date = parsed.get("show_date")
-    caption = parsed.get("caption")
-    return (
-        show_date.strip() if isinstance(show_date, str) and show_date.strip() else None,
-        caption.strip() if isinstance(caption, str) and caption.strip() else None,
-    )
+    content = data["choices"][0]["message"].get("content")
+    return content if isinstance(content, str) else ""
+
+
+def ask_studio_for_flyer(
+    image_bytes: bytes,
+    mime_type: str,
+    need_caption: bool,
+    *,
+    today: dt.date | None = None,
+    call_fn=_call_studio_once,
+) -> tuple[str | None, str | None]:
+    last_error = "Qwen didn't return readable flyer details."
+    for attempt in range(2):
+        hint = RETRY_HINT if attempt == 1 else None
+        content = call_fn(image_bytes, mime_type, need_caption, hint)
+        show_date, caption, err = parse_flyer_reply(content, need_caption=need_caption, today=today)
+        if not err and show_date:
+            return show_date, caption
+        last_error = err or last_error
+    raise StageError(f"{last_error} Tap Retry to try again.")
 
 
 def report_status(key: str, job_id: str, payload: dict) -> None:
@@ -150,6 +230,7 @@ def process_job(key: str, job: dict, dry_run: bool = False) -> None:
             caption_source = "flyer"
 
         cleaned_caption, _had_percent, _removed = clean_caption_for_android(raw_caption)
+        cleaned_caption = format_caption_layout(cleaned_caption)
         if not cleaned_caption:
             raise StageError("Caption was empty after removing emojis.")
 
@@ -181,6 +262,22 @@ def process_job(key: str, job: dict, dry_run: bool = False) -> None:
         )
 
 
+def format_error_for_chat(exc: Exception) -> str:
+    """Turn an exception into a short plain message for the chat card (never raw command lists)."""
+    if isinstance(exc, StageError):
+        return str(exc)[:300]
+    if isinstance(exc, subprocess.CalledProcessError):
+        return "Couldn't finish setting up the post on the emulator. Check worker.log and tap Retry."
+    if isinstance(exc, PermissionError):
+        return "MacBook blocked access to the flyer folder. Check folder permissions and tap Retry."
+    if isinstance(exc, urllib.error.URLError):
+        return "Couldn't reach TapAndLaunch or the Mac Studio. Check the network and tap Retry."
+    text = str(exc).strip()
+    if text.startswith("Command '["):
+        return "Couldn't finish setting up the post on the emulator. Check worker.log and tap Retry."
+    return (text or "Couldn't open this flyer on the MacBook.")[:300]
+
+
 def main() -> int:
     dry_run = "--dry-run" in sys.argv[1:]
     LOCK_FILE.parent.mkdir(parents=True, exist_ok=True)
@@ -204,8 +301,8 @@ def main() -> int:
                 process_job(key, job, dry_run=dry_run)
             except Exception as exc:  # noqa: BLE001 - report clean error to chat card
                 exit_code = 1
-                msg = str(exc)[:400]
-                print(f"Flyer job {job.get('id')} failed: {msg}", file=sys.stderr)
+                msg = format_error_for_chat(exc)
+                print(f"Flyer job {job.get('id')} failed: {exc}", file=sys.stderr)
                 if not dry_run:
                     try:
                         report_status(key, job["id"], {"status": "failed", "error": msg})

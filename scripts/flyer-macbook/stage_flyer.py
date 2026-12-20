@@ -14,6 +14,7 @@ import os
 import re
 import shlex
 import subprocess
+import sys
 import time
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
@@ -166,6 +167,30 @@ def _env_for_emulator() -> dict[str, str]:
     return env
 
 
+def _friendly_subprocess_error(step: str, output: str) -> str:
+    low = (output or "").lower()
+    if "ffmpeg not found" in low:
+        return "MacBook is missing ffmpeg on PATH. Reinstall the flyer worker and tap Retry."
+    if "no emulator/device connected" in low:
+        return f"{EMULATOR_SERIAL} is not running or connected."
+    if "keyboard is not showing" in low:
+        return "Instagram's caption box didn't open on the emulator. Tap Retry."
+    if "non-ascii" in low:
+        return "Caption still had unsupported characters. Check caption.txt and tap Retry."
+    if "literal %" in low:
+        return "Caption had a '%' symbol that adb can't type. Reword it and tap Retry."
+    return f"Couldn't run {step} on the MacBook. Check worker.log and tap Retry."
+
+
+def _run_helper(cmd: list[str], step: str, env: dict[str, str]) -> None:
+    proc = subprocess.run(cmd, env=env, capture_output=True, text=True)
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout or "").strip()
+        if detail:
+            print(detail, file=sys.stderr)
+        raise StageError(_friendly_subprocess_error(step, detail))
+
+
 def stage_flyer_post(flyer_path: Path, caption_path: Path) -> None:
     """Drive Instagram on emulator-5554 up to the Add audio sheet and STOP."""
     if not flyer_path.is_file():
@@ -180,7 +205,7 @@ def stage_flyer_post(flyer_path: Path, caption_path: Path) -> None:
         raise StageError(f"{EMULATOR_SERIAL} is not running or connected.")
 
     env = _env_for_emulator()
-    subprocess.run(["bash", str(PUSH_STILL_SCRIPT), str(flyer_path)], check=True, env=env)
+    _run_helper(["/bin/bash", str(PUSH_STILL_SCRIPT), str(flyer_path)], "push_still.sh", env)
 
     # Bring Instagram to the foreground.
     _adb("shell", "monkey", "-p", "com.instagram.android", "-c", "android.intent.category.LAUNCHER", "1", capture=True)
@@ -256,7 +281,7 @@ def stage_flyer_post(flyer_path: Path, caption_path: Path) -> None:
     if not _keyboard_shown():
         raise StageError("Android keyboard did not open for the caption field.")
 
-    subprocess.run(["python3", str(TYPE_CAPTION_SCRIPT), str(caption_path)], check=True, env=env)
+    _run_helper(["/usr/bin/python3", str(TYPE_CAPTION_SCRIPT), str(caption_path)], "type_caption.py", env)
     time.sleep(0.8)
     nodes = _dump_nodes()
     typed_node = find_node(nodes, resource_id="caption_input_text_view")

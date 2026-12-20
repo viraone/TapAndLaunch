@@ -4,6 +4,7 @@ import {
   formatBlankLineCaption,
   isValidShowDate,
   isFlyerImageFile,
+  looksLikeCaption,
   selectNearbyClientCaption,
   type CaptionCandidateMessage,
 } from "./flyer-caption";
@@ -13,6 +14,11 @@ describe("cleanCaptionForAndroid", () => {
     const result = cleanCaptionForAndroid("Hello \u{1F600} World");
     expect(result.text).toBe("Hello World");
     expect(result.removedCount).toBe(1);
+  });
+
+  it("trims leading spaces left by removed emojis on every line", () => {
+    const result = cleanCaptionForAndroid("\u{1F3A4} Christmas Day\n \u{1F525} Free show");
+    expect(result.text).toBe("Christmas Day\nFree show");
   });
 
   it("converts curly quotes, en/em dashes, ellipsis, nbsp, bullet to ASCII", () => {
@@ -80,6 +86,39 @@ describe("isFlyerImageFile", () => {
   });
 });
 
+describe("looksLikeCaption", () => {
+  it("returns false for empty text", () => {
+    expect(looksLikeCaption("")).toBe(false);
+  });
+
+  it("returns false for short chat lines", () => {
+    expect(looksLikeCaption("Nevermind found it")).toBe(false);
+    expect(looksLikeCaption("Here's the flyer!")).toBe(false);
+  });
+
+  it("returns true for hashtags", () => {
+    expect(looksLikeCaption("Join us tonight #live")).toBe(true);
+  });
+
+  it("returns true for dates", () => {
+    expect(looksLikeCaption("December 25 show")).toBe(true);
+  });
+
+  it("returns true for times", () => {
+    expect(looksLikeCaption("7-9 PM")).toBe(true);
+    expect(looksLikeCaption("7pm")).toBe(true);
+  });
+
+  it("returns true for long text (>= 120 chars)", () => {
+    const long = "a".repeat(120);
+    expect(looksLikeCaption(long)).toBe(true);
+  });
+
+  it("returns true for 3+ non-empty lines", () => {
+    expect(looksLikeCaption("Line one\nLine two\nLine three")).toBe(true);
+  });
+});
+
 describe("selectNearbyClientCaption", () => {
   const baseTime = Date.parse("2024-01-01T12:00:00Z");
   const makeMsg = (
@@ -96,23 +135,49 @@ describe("selectNearbyClientCaption", () => {
     files,
   });
 
-  it("prefers direct message body", () => {
-    const messages = [makeMsg("1", "client", 0, "Direct caption")];
-    expect(selectNearbyClientCaption(messages, "1")).toBe("Direct caption");
+  it("prefers direct caption-like message body", () => {
+    const messages = [makeMsg("1", "client", 0, "Direct caption #live")];
+    expect(selectNearbyClientCaption(messages, "1")).toBe("Direct caption #live");
   });
 
-  it("picks client text sent right before/after within 15 min joined by blank line", () => {
+  it("skips short direct note and picks caption sent right after", () => {
     const messages = [
-      makeMsg("1", "client", -5, "Before"),
-      makeMsg("2", "client", 0, ""),
-      makeMsg("3", "client", 5, "After"),
+      makeMsg("1", "client", 0, "Here's the flyer!"),
+      makeMsg("2", "client", 1, "Real caption #live"),
     ];
-    expect(selectNearbyClientCaption(messages, "2")).toBe("Before\n\nAfter");
+    expect(selectNearbyClientCaption(messages, "1")).toBe("Real caption #live");
+  });
+
+  it("never joins short chat line before with real caption after", () => {
+    const messages = [
+      makeMsg("1", "client", -1, "Nevermind found it"),
+      makeMsg("2", "client", 0, ""),
+      makeMsg("3", "client", 1, "Real caption #live"),
+    ];
+    expect(selectNearbyClientCaption(messages, "2")).toBe("Real caption #live");
+  });
+
+  it("prefers caption after the flyer over caption before when both within window", () => {
+    const messages = [
+      makeMsg("1", "client", -5, "Before caption #live"),
+      makeMsg("2", "client", 0, ""),
+      makeMsg("3", "client", 5, "After caption #live"),
+    ];
+    expect(selectNearbyClientCaption(messages, "2")).toBe("After caption #live");
+  });
+
+  it("falls back to nearest caption before when none after qualifies", () => {
+    const messages = [
+      makeMsg("1", "client", -5, "Before caption #live"),
+      makeMsg("2", "client", 0, ""),
+      makeMsg("3", "client", 5, "Short after"),
+    ];
+    expect(selectNearbyClientCaption(messages, "2")).toBe("Before caption #live");
   });
 
   it("stops at owner reply", () => {
     const messages = [
-      makeMsg("1", "client", -5, "Before"),
+      makeMsg("1", "client", -5, "Before caption #live"),
       makeMsg("2", "owner", -2, "Owner reply"),
       makeMsg("3", "client", 0, ""),
     ];
@@ -121,7 +186,7 @@ describe("selectNearbyClientCaption", () => {
 
   it("stops at another image message", () => {
     const messages = [
-      makeMsg("1", "client", -5, "Before"),
+      makeMsg("1", "client", -5, "Before caption #live"),
       makeMsg("2", "client", -2, "", [{ type: "image/png" }]),
       makeMsg("3", "client", 0, ""),
     ];
@@ -130,14 +195,18 @@ describe("selectNearbyClientCaption", () => {
 
   it("ignores messages outside windowMinutes", () => {
     const messages = [
-      makeMsg("1", "client", -20, "Too far"),
+      makeMsg("1", "client", -20, "Too far caption #live"),
       makeMsg("2", "client", 0, ""),
     ];
     expect(selectNearbyClientCaption(messages, "2")).toBe(null);
   });
 
-  it("returns null when none", () => {
-    const messages = [makeMsg("1", "client", 0, "")];
-    expect(selectNearbyClientCaption(messages, "1")).toBe(null);
+  it("returns null when only short chat lines are nearby", () => {
+    const messages = [
+      makeMsg("1", "client", -1, "Nevermind found it"),
+      makeMsg("2", "client", 0, ""),
+      makeMsg("3", "client", 1, "Here's the flyer!"),
+    ];
+    expect(selectNearbyClientCaption(messages, "2")).toBe(null);
   });
 });

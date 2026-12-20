@@ -15,6 +15,11 @@
     <string>/usr/bin/python3</string>
     <string>__HOME__/Library/Application Support/RickshawFlyer/flyer_worker.py</string>
   </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>/opt/homebrew/bin:/opt/homebrew/share/android-commandlinetools/platform-tools:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
   <key>RunAtLoad</key>
   <true/>
   <key>StartInterval</key>

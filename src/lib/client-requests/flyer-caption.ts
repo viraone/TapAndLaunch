@@ -58,7 +58,7 @@ export function cleanCaptionForAndroid(raw: string): CleanedCaption {
   }
   const lines = out
     .split("\n")
-    .map((line) => line.replace(/[ \t]{2,}/g, " ").trimEnd());
+    .map((line) => line.replace(/[ \t]{2,}/g, " ").trim());
   const text = lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
   return { text, hadPercent, removedCount };
 }
@@ -110,11 +110,26 @@ export interface CaptionCandidateMessage {
   files: ReadonlyArray<{ type?: string | null; name?: string | null }>;
 }
 
+const DATE_OR_TIME_RE =
+  /\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{1,2}\b|\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b|\b\d{1,2}(?::\d{2})?\s*(?:am|pm)\b/i;
+
+/** Whether a client message reads like an Instagram caption (not a short chat line like "Nevermind found it"). */
+export function looksLikeCaption(text: string): boolean {
+  const trimmed = text.trim();
+  if (!trimmed) return false;
+  if (/#[A-Za-z0-9_]+/.test(trimmed)) return true;
+  if (DATE_OR_TIME_RE.test(trimmed)) return true;
+  if (trimmed.length >= 120) return true;
+  const nonEmptyLines = trimmed.split(/\r?\n/).filter((line) => line.trim().length > 0);
+  return nonEmptyLines.length >= 3;
+}
+
 /**
- * Pick the client's own caption sent with or around a flyer message.
- * Uses the flyer message body first; if it is blank, checks adjacent client text
- * messages within `windowMinutes` before/after (stopping at another image message
- * or an owner reply).
+ * Pick ONE client caption message sent with or around a flyer message.
+ * Never joins multiple messages. Uses the flyer message's own body if it reads
+ * like a caption; otherwise picks the nearest caption-like client message within
+ * `windowMinutes`, preferring a message sent AFTER the flyer over one sent before.
+ * Skips short chat lines (e.g. "Nevermind found it"). Returns null if none qualifies.
  */
 export function selectNearbyClientCaption(
   messages: ReadonlyArray<CaptionCandidateMessage>,
@@ -125,34 +140,33 @@ export function selectNearbyClientCaption(
   if (idx < 0) return null;
   const target = messages[idx];
   const direct = target.body.trim();
-  if (direct) return direct;
+  if (direct && looksLikeCaption(direct)) return direct;
 
   const targetMs = Date.parse(target.at);
   if (!Number.isFinite(targetMs)) return null;
   const maxDeltaMs = windowMinutes * 60 * 1000;
 
-  const before: string[] = [];
-  for (let i = idx - 1; i >= 0; i--) {
-    const m = messages[i];
-    if (m.from !== "client") break;
-    if (m.files.some((f) => isFlyerImageFile(f))) break;
-    const ms = Date.parse(m.at);
-    if (!Number.isFinite(ms) || Math.abs(targetMs - ms) > maxDeltaMs) break;
-    const text = m.body.trim();
-    if (text) before.unshift(text);
-  }
-
-  const after: string[] = [];
+  // Prefer the nearest caption-like message sent AFTER the flyer.
   for (let i = idx + 1; i < messages.length; i++) {
     const m = messages[i];
     if (m.from !== "client") break;
     if (m.files.some((f) => isFlyerImageFile(f))) break;
     const ms = Date.parse(m.at);
-    if (!Number.isFinite(ms) || Math.abs(ms - targetMs) > maxDeltaMs) break;
+    if (!Number.isFinite(ms) || ms - targetMs > maxDeltaMs) break;
     const text = m.body.trim();
-    if (text) after.push(text);
+    if (text && looksLikeCaption(text)) return text;
   }
 
-  const combined = [...before, ...after];
-  return combined.length > 0 ? combined.join("\n\n") : null;
+  // Otherwise check the nearest caption-like message sent BEFORE the flyer.
+  for (let i = idx - 1; i >= 0; i--) {
+    const m = messages[i];
+    if (m.from !== "client") break;
+    if (m.files.some((f) => isFlyerImageFile(f))) break;
+    const ms = Date.parse(m.at);
+    if (!Number.isFinite(ms) || targetMs - ms > maxDeltaMs) break;
+    const text = m.body.trim();
+    if (text && looksLikeCaption(text)) return text;
+  }
+
+  return null;
 }
