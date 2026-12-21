@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { NoteAppContextView, NoteContextView } from "./notes";
 import type { FeatureChangeContextView, FeatureRequestSummaryView } from "./deepseek-types";
+import type { OpenItemView } from "./open-items";
 
 export {
   DEEPSEEK_MAX_BODY,
@@ -31,6 +32,7 @@ export function buildDeepSeekSystemPrompt(input: {
   recentThread: NoteContextView[];
   featureRequests?: FeatureRequestSummaryView[];
   featureChanges?: FeatureChangeContextView[];
+  openItems?: Pick<OpenItemView, "id" | "title" | "note" | "status">[];
 }): string {
   const lines: string[] = [];
 
@@ -72,6 +74,12 @@ export function buildDeepSeekSystemPrompt(input: {
       input.clientName +
       " is needed (pure internal question), omit <<<REPLY>>> completely."
   );
+  lines.push(
+    "When Viradeth asks to track/update/review open items OR the discussion clearly adds/completes a concrete client ask, append an optional block at the very end:\n<<<TODOS>>>\n[{\"op\":\"add\",\"title\":\"Short title\",\"note\":\"Optional context\"},{\"op\":\"done\",\"id\":\"<existing id>\"},{\"op\":\"reopen\",\"id\":\"<existing id>\"}]\n<<<END_TODOS>>>"
+  );
+  lines.push(
+    "Never duplicate an item already listed under OPEN ITEMS (TO-DO LIST). Only include done/reopen using an exact id from OPEN ITEMS. Omit <<<TODOS>>> when no list change is needed."
+  );
 
   if (input.knowledge) {
     lines.push("");
@@ -95,6 +103,11 @@ export function buildDeepSeekSystemPrompt(input: {
     lines.push(
       `RECENT FEATURE CHANGES & UPDATES (JSON):\n${JSON.stringify(input.featureChanges)}`
     );
+  }
+
+  if (input.openItems && input.openItems.length > 0) {
+    lines.push("");
+    lines.push(`OPEN ITEMS (TO-DO LIST, JSON):\n${JSON.stringify(input.openItems)}`);
   }
 
   if (input.recentThread.length > 0) {

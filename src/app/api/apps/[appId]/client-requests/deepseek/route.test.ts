@@ -276,6 +276,7 @@ describe("deepseek route", () => {
         body: "reply",
         createdAt: "2026-12-20T00:00:01.000Z",
       },
+      openItemsUpdated: false,
     });
   });
 

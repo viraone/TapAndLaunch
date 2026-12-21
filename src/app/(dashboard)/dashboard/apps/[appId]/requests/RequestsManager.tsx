@@ -26,6 +26,8 @@ import DeepSeekPanel from "./DeepSeekPanel";
 import { DEEPSEEK_MAX_BODY, type OwnerAiMessageView, type SendDeepSeekMessageBody } from "@/lib/client-requests/deepseek-types";
 import { QuotedMessageBar } from "./QuotedMessageBar";
 import { attachQuoteToDeepSeekBody, buildDeepSeekQuotePrompt, buildDeepSeekQuoteText, type DeepSeekQuoteAction } from "@/lib/client-requests/deepseek-reply";
+import { OpenItemsTray } from "./OpenItemsTray";
+import type { CreateOpenItemBody, OpenItemView, UpdateOpenItemBody } from "@/lib/client-requests/open-items";
 
 export interface ClientRequestLinkView {
   id: string;
@@ -113,6 +115,9 @@ export function RequestsManager({
   const [dsError, setDsError] = useState<string | null>(null);
   const [dsDraft, setDsDraft] = useState("");
   const [dsQuote, setDsQuote] = useState<string | null>(null);
+  const [openItems, setOpenItems] = useState<OpenItemView[]>([]);
+  const [openItemsLoading, setOpenItemsLoading] = useState(false);
+  const [openItemsError, setOpenItemsError] = useState<string | null>(null);
 
   // The owner's browser needs the same direct-to-Supabase upload the client's form uses.
   const supabase = useMemo(
@@ -145,11 +150,36 @@ export function RequestsManager({
     }
   }, [appId]);
 
+  const loadOpenItems = useCallback(async () => {
+    setOpenItemsLoading(true);
+    setOpenItemsError(null);
+    try {
+      const res = await fetch(`/api/apps/${appId}/client-requests/open-items`, { cache: "no-store" });
+      const body = (await res.json().catch(() => null)) as { items?: OpenItemView[]; error?: string } | null;
+      if (!res.ok) {
+        setOpenItemsError(body?.error ?? "Couldn't load open items.");
+        return;
+      }
+      setOpenItems(body?.items ?? []);
+    } catch {
+      setOpenItemsError("Couldn't load open items.");
+    } finally {
+      setOpenItemsLoading(false);
+    }
+  }, [appId]);
+
   // The server-rendered URLs count as the first ones shown, so the first refresh does not download them again.
   const [renderedMessages] = useState(initialMessages);
   useEffect(() => {
     keepFileUrls(fileUrls.current, renderedMessages);
   }, [renderedMessages]);
+
+  const hasLink = link !== null;
+  useEffect(() => {
+    if (!hasLink) return;
+    const first = setTimeout(() => void loadOpenItems(), 0);
+    return () => clearTimeout(first);
+  }, [hasLink, loadOpenItems]);
 
   const hasPendingFlyerScan = useMemo(() => {
     if (!flyerOn) return false;
@@ -261,6 +291,8 @@ export function RequestsManager({
         userMessage?: OwnerAiMessageView;
         assistantMessage?: OwnerAiMessageView;
         error?: string;
+        openItemsUpdated?: boolean;
+        openItems?: OpenItemView[];
       } | null;
       if (!res.ok) {
         setDsError(body?.error ?? "Couldn't reach DeepSeek.");
@@ -271,6 +303,10 @@ export function RequestsManager({
       if (body?.assistantMessage) appended.push(body.assistantMessage);
       if (appended.length > 0) {
         setDsMessages((current) => [...current, ...appended]);
+      }
+      if (body?.openItemsUpdated && Array.isArray(body.openItems)) {
+        setOpenItems(body.openItems);
+        toast.success("Open items updated");
       }
       setDsDraft("");
       return true;
@@ -301,6 +337,82 @@ export function RequestsManager({
     setReply(text);
     setChatMode("noah");
     toast.success(`Copied to ${clientFirstName}’s message box`);
+  }
+
+  async function addOpenItem(title: string): Promise<boolean> {
+    const payload: CreateOpenItemBody = { title };
+    try {
+      const res = await fetch(`/api/apps/${appId}/client-requests/open-items`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const body = (await res.json().catch(() => null)) as { item?: OpenItemView; error?: string } | null;
+      if (!res.ok || !body?.item) {
+        setOpenItemsError(body?.error ?? "Couldn't add that item.");
+        return false;
+      }
+      setOpenItemsError(null);
+      setOpenItems((current) => [body.item as OpenItemView, ...current]);
+      return true;
+    } catch {
+      setOpenItemsError("Couldn't add that item.");
+      return false;
+    }
+  }
+
+  async function toggleOpenItem(item: OpenItemView): Promise<void> {
+    const payload: UpdateOpenItemBody = { status: item.status === "open" ? "done" : "open" };
+    try {
+      const res = await fetch(`/api/apps/${appId}/client-requests/open-items/${encodeURIComponent(item.id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const body = (await res.json().catch(() => null)) as { item?: OpenItemView; error?: string } | null;
+      if (!res.ok || !body?.item) {
+        setOpenItemsError(body?.error ?? "Couldn't update that item.");
+        return;
+      }
+      setOpenItemsError(null);
+      setOpenItems((current) => {
+        const replaced = current.map((entry) => (entry.id === item.id ? (body.item as OpenItemView) : entry));
+        const open = replaced
+          .filter((entry) => entry.status === "open")
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+        const done = replaced
+          .filter((entry) => entry.status === "done")
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+        return [...open, ...done];
+      });
+    } catch {
+      setOpenItemsError("Couldn't update that item.");
+    }
+  }
+
+  async function deleteOpenItem(id: string): Promise<void> {
+    try {
+      const res = await fetch(`/api/apps/${appId}/client-requests/open-items/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      });
+      const body = (await res.json().catch(() => null)) as { error?: string } | null;
+      if (!res.ok) {
+        setOpenItemsError(body?.error ?? "Couldn't remove that item.");
+        return;
+      }
+      setOpenItemsError(null);
+      setOpenItems((current) => current.filter((entry) => entry.id !== id));
+    } catch {
+      setOpenItemsError("Couldn't remove that item.");
+    }
+  }
+
+  function askDeepSeekScanOpenItems() {
+    setChatMode("deepseek");
+    void loadDeepSeek();
+    void sendDeepSeek(
+      "Review the recent client chat and live shows, and update our Open items (to-do list) with any unfinished client asks or anything that is now done. Keep titles short and clear."
+    );
   }
 
   function quoteToDeepSeek(message: OwnerChatMessage) {
@@ -666,6 +778,18 @@ export function RequestsManager({
       </header>
 
       {approveOn && <OwnerAlerts appId={appId} />}
+
+      {link && (
+        <OpenItemsTray
+          items={openItems}
+          loading={openItemsLoading}
+          error={openItemsError}
+          onAdd={addOpenItem}
+          onToggle={toggleOpenItem}
+          onDelete={deleteOpenItem}
+          onAskDeepSeekScan={askDeepSeekScanOpenItems}
+        />
+      )}
 
       <div
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4"

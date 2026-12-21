@@ -1318,6 +1318,25 @@ export interface Database {
         Update: Partial<Database["public"]["Tables"]["owner_ai_chat_messages"]["Row"]>;
         Relationships: [];
       };
+      client_open_items: {
+        Row: {
+          id: string;
+          app_id: string;
+          title: string;
+          note: string | null;
+          status: "open" | "done";
+          source: "owner" | "deepseek";
+          created_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: Partial<Database["public"]["Tables"]["client_open_items"]["Row"]> & {
+          app_id: string;
+          title: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["client_open_items"]["Row"]>;
+        Relationships: [];
+      };
       event_performers: {
         Row: {
           id: string;

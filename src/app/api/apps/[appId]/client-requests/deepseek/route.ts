@@ -12,6 +12,7 @@ import {
   type FeatureRequestSummaryView,
   type OwnerAiMessageView,
 } from "@/lib/client-requests/deepseek-chat";
+import { parseDeepSeekOpenItemOps, type OpenItemView } from "@/lib/client-requests/open-items";
 
 function toView(row: { id: string; role: "user" | "assistant"; body: string; created_at: string }): OwnerAiMessageView {
   return {
@@ -95,12 +96,18 @@ export async function POST(request: Request, { params }: { params: Promise<{ app
     requestsRes,
     changesRes,
     historyRes,
+    openItemsRes,
   ] = await Promise.all([
     admin.from("apps").select("id, name, slug, custom_domain, status").eq("id", appId).maybeSingle(),
     admin.from("client_request_links").select("id, client_name").eq("app_id", appId).is("revoked_at", null).maybeSingle(),
     admin.from("client_requests").select("message, status, ai_summary, submitted_at").eq("app_id", appId).in("status", ["new", "done"]).not("submitted_at", "is", null).order("submitted_at", { ascending: false }).limit(15),
     admin.from("client_changes").select("status, edits, applied_at, created_at").eq("app_id", appId).order("created_at", { ascending: false }).limit(15),
     admin.from("owner_ai_chat_messages").select("role, body").eq("app_id", appId).order("created_at", { ascending: false }).limit(20),
+    admin
+      .from("client_open_items")
+      .select("id, title, note, status, source, created_at, updated_at")
+      .eq("app_id", appId)
+      .limit(60),
   ]);
 
   const app = appRes.data;
@@ -130,6 +137,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ app
     content: h.body,
   }));
 
+  const openItemsForPrompt = (openItemsRes.data ?? []).map((item) => ({
+    id: item.id,
+    title: item.title,
+    note: item.note,
+    status: item.status,
+  }));
+
   const system = buildDeepSeekSystemPrompt({
     appName: app?.name ?? "your app",
     clientName: link?.client_name ?? "your client",
@@ -138,6 +152,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ app
     recentThread,
     featureRequests,
     featureChanges,
+    openItems: openItemsForPrompt,
   });
 
   let reply: string;
@@ -148,9 +163,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ app
     return Response.json({ error: "DeepSeek couldn't answer right now. Try again in a moment." }, { status: 502 });
   }
 
+  const { cleanText, ops } = parseDeepSeekOpenItemOps(reply);
+  const bodyToStore = cleanText || reply.trim();
+
   const { data: assistantRow } = await admin
     .from("owner_ai_chat_messages")
-    .insert({ app_id: appId, role: "assistant", body: reply, created_by: user.id })
+    .insert({ app_id: appId, role: "assistant", body: bodyToStore, created_by: user.id })
     .select("id, role, body, created_at")
     .single();
 
@@ -158,9 +176,89 @@ export async function POST(request: Request, { params }: { params: Promise<{ app
     return Response.json({ error: "Couldn't save the reply." }, { status: 500 });
   }
 
+  let openItemsUpdated = false;
+
+  if (ops.length > 0) {
+    try {
+      const openTitles = new Set<string>(
+        (openItemsRes.data ?? [])
+          .filter((item) => item.status === "open")
+          .map((item) => item.title.trim().toLowerCase())
+      );
+
+      for (const op of ops) {
+        if (op.op === "add") {
+          const lowerTitle = op.title.trim().toLowerCase();
+          if (openTitles.has(lowerTitle)) {
+            continue;
+          }
+          await admin
+            .from("client_open_items")
+            .insert({
+              app_id: appId,
+              title: op.title,
+              note: op.note?.trim() || null,
+              status: "open",
+              source: "deepseek",
+              created_by: user.id,
+            });
+          openTitles.add(lowerTitle);
+          openItemsUpdated = true;
+        } else if (op.op === "done" || op.op === "reopen") {
+          await admin
+            .from("client_open_items")
+            .update({
+              status: op.op === "done" ? "done" : "open",
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", op.id)
+            .eq("app_id", appId);
+          openItemsUpdated = true;
+        }
+      }
+    } catch {
+      // Never fail the chat reply if an op fails
+    }
+  }
+
+  if (openItemsUpdated) {
+    const { data: refreshedItems } = await admin
+      .from("client_open_items")
+      .select("id, title, note, status, source, created_at, updated_at")
+      .eq("app_id", appId)
+      .limit(60);
+
+    const items: OpenItemView[] = (refreshedItems ?? []).map((item) => ({
+      id: item.id,
+      title: item.title,
+      note: item.note,
+      status: item.status as "open" | "done",
+      source: item.source as "owner" | "deepseek",
+      createdAt: item.created_at,
+      updatedAt: item.updated_at,
+    }));
+
+    const openItems = [
+      ...items
+        .filter((i) => i.status === "open")
+        .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()),
+      ...items
+        .filter((i) => i.status === "done")
+        .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()),
+    ];
+
+    return Response.json({
+      userMessage: toView(userRow),
+      assistantMessage: toView(assistantRow),
+      openItemsUpdated: true,
+      openItems,
+    });
+  }
+
   return Response.json({
     userMessage: toView(userRow),
     assistantMessage: toView(assistantRow),
+    openItemsUpdated: false,
   });
 }
 
