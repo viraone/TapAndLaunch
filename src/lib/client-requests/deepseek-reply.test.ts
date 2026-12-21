@@ -5,6 +5,7 @@ import {
   buildDeepSeekQuoteText,
   buildDeepSeekQuotePrompt,
   attachQuoteToDeepSeekBody,
+  findDraftPlaceholders,
 } from "./deepseek-reply";
 
 describe("parseDeepSeekAnswer", () => {
@@ -117,5 +118,34 @@ describe("attachQuoteToDeepSeekBody", () => {
     expect(result).toContain("About this message from John:");
     expect(result).toContain('"AAAA');
     expect(result).toContain("\n\nQ");
+  });
+});
+
+describe("findDraftPlaceholders", () => {
+  it("returns [] when no brackets exist", () => {
+    expect(findDraftPlaceholders("Hello world")).toEqual([]);
+  });
+
+  it("detects [number or email], [price], [date]", () => {
+    const text = "Please provide [number or email], [price], and [date].";
+    expect(findDraftPlaceholders(text)).toEqual(["[number or email]", "[price]", "[date]"]);
+  });
+
+  it("ignores empty [] and pure numbers like [1]", () => {
+    const text = "Empty [] and number [1] should be ignored.";
+    expect(findDraftPlaceholders(text)).toEqual([]);
+  });
+
+  it("deduplicates case-insensitively", () => {
+    const text = "Check [Date] and [date] again.";
+    expect(findDraftPlaceholders(text)).toEqual(["[Date]"]);
+  });
+
+  it("ignores multi-line brackets or very long (>60 char) bracket spans", () => {
+    const multiLine = "Start [line1\nline2] end";
+    expect(findDraftPlaceholders(multiLine)).toEqual([]);
+
+    const longSpan = "[" + "a".repeat(61) + "]";
+    expect(findDraftPlaceholders(longSpan)).toEqual([]);
   });
 });

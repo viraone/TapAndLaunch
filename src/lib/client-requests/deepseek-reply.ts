@@ -100,6 +100,26 @@ export function stripSimpleMarkdown(text: string): string {
   return result.trim();
 }
 
+/**
+ * Finds bracketed fill-in-the-blank placeholders like `[number or email]`, `[price]`, or `[date]`.
+ * Ignores empty brackets and pure numeric citations like `[1]`, deduplicating case-insensitively.
+ */
+export function findDraftPlaceholders(text: string): string[] {
+  const found: string[] = [];
+  const seen = new Set<string>();
+  const regex = /\[([^\]\n]{1,60})\]/g;
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(text)) !== null) {
+    const inner = match[1].trim();
+    if (!inner || /^\d+$/.test(inner)) continue;
+    const key = inner.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    found.push(`[${inner}]`);
+  }
+  return found;
+}
+
 export function parseDeepSeekAnswer(raw: string): ParsedDeepSeekAnswer {
   const match = raw.match(/<<<REPLY>>>([\s\S]*?)<<<END>>>/i);
 

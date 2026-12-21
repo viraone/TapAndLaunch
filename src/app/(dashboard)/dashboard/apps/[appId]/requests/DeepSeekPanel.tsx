@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy, Loader2, Lock, Sparkles, Trash2 } from "lucide-react";
+import { Check, Loader2, Lock, Send, Sparkles, Trash2 } from "lucide-react";
 import type { OwnerAiMessageView } from "@/lib/client-requests/deepseek-types";
 import { parseDeepSeekAnswer, stripSimpleMarkdown } from "@/lib/client-requests/deepseek-reply";
 
@@ -11,8 +11,10 @@ export interface DeepSeekPanelProps {
   sending: boolean;
   error: string | null;
   onQuickPrompt: (prompt: string) => void;
-  onCopyToNoah: (text: string) => void;
+  onCopyToNoah: (text: string, messageId?: string) => void;
   onClear: () => void;
+  sentMessageIds?: ReadonlySet<string>;
+  sentReplyTexts?: ReadonlySet<string>;
 }
 
 function renderUserBody(body: string) {
@@ -62,6 +64,8 @@ export default function DeepSeekPanel({
   onQuickPrompt,
   onCopyToNoah,
   onClear,
+  sentMessageIds,
+  sentReplyTexts,
 }: DeepSeekPanelProps) {
   return (
     <div className="flex flex-col">
@@ -159,13 +163,25 @@ export default function DeepSeekPanel({
                             {parsed.reply}
                           </p>
                           <div className="mt-3.5 flex justify-end">
-                            <button
-                              type="button"
-                              onClick={() => onCopyToNoah(parsed.reply!)}
-                              className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-white px-4 text-xs font-semibold text-neutral-950 shadow-sm transition hover:bg-neutral-200 active:scale-95"
-                            >
-                              <Copy className="h-3.5 w-3.5" /> Copy to {clientFirstName}
-                            </button>
+                            {(() => {
+                              const isSent = Boolean(sentMessageIds?.has(msg.id) || sentReplyTexts?.has(parsed.reply!.trim()));
+                              if (isSent) {
+                                return (
+                                  <span className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-emerald-500/15 px-4 text-xs font-semibold text-emerald-200 ring-1 ring-emerald-400/35">
+                                    <Check className="h-3.5 w-3.5" /> Sent to {clientFirstName}
+                                  </span>
+                                );
+                              }
+                              return (
+                                <button
+                                  type="button"
+                                  onClick={() => onCopyToNoah(parsed.reply!, msg.id)}
+                                  className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-white px-4 text-xs font-semibold text-neutral-950 shadow-sm transition hover:bg-neutral-200 active:scale-95"
+                                >
+                                  <Send className="h-3.5 w-3.5" /> Review &amp; send
+                                </button>
+                              );
+                            })()}
                           </div>
                         </div>
                       </div>

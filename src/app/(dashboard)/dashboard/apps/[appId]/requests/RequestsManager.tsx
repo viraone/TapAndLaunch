@@ -25,6 +25,7 @@ import { OwnerAlerts } from "./OwnerAlerts";
 import DeepSeekPanel from "./DeepSeekPanel";
 import { DEEPSEEK_MAX_BODY, type OwnerAiMessageView, type SendDeepSeekMessageBody } from "@/lib/client-requests/deepseek-types";
 import { QuotedMessageBar } from "./QuotedMessageBar";
+import { QuickReplyModal } from "./QuickReplyModal";
 import { attachQuoteToDeepSeekBody, buildDeepSeekQuotePrompt, buildDeepSeekQuoteText, type DeepSeekQuoteAction } from "@/lib/client-requests/deepseek-reply";
 import { OpenItemsTray } from "./OpenItemsTray";
 import type { CreateOpenItemBody, OpenItemView, UpdateOpenItemBody } from "@/lib/client-requests/open-items";
@@ -115,6 +116,10 @@ export function RequestsManager({
   const [dsError, setDsError] = useState<string | null>(null);
   const [dsDraft, setDsDraft] = useState("");
   const [dsQuote, setDsQuote] = useState<string | null>(null);
+  const [quickReply, setQuickReply] = useState<{ text: string; messageId: string | null } | null>(null);
+  const [quickReplySending, setQuickReplySending] = useState(false);
+  const [quickReplyError, setQuickReplyError] = useState<string | null>(null);
+  const [sentDsIds, setSentDsIds] = useState<Set<string>>(() => new Set());
   const [openItems, setOpenItems] = useState<OpenItemView[]>([]);
   const [openItemsLoading, setOpenItemsLoading] = useState(false);
   const [openItemsError, setOpenItemsError] = useState<string | null>(null);
@@ -180,6 +185,27 @@ export function RequestsManager({
     const first = setTimeout(() => void loadOpenItems(), 0);
     return () => clearTimeout(first);
   }, [hasLink, loadOpenItems]);
+
+  useEffect(() => {
+    const first = setTimeout(() => {
+      try {
+        const raw = window.localStorage.getItem(`tl:sent-ds:${appId}`);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.every((entry) => typeof entry === "string")) {
+          setSentDsIds(new Set(parsed));
+        }
+      } catch {
+        // Ignore malformed or unavailable storage.
+      }
+    }, 0);
+    return () => clearTimeout(first);
+  }, [appId]);
+
+  const sentReplyTexts = useMemo(
+    () => new Set(messages.filter((m) => m.from === "owner").map((m) => m.body.trim()).filter(Boolean)),
+    [messages]
+  );
 
   const hasPendingFlyerScan = useMemo(() => {
     if (!flyerOn) return false;
@@ -333,10 +359,68 @@ export function RequestsManager({
     }
   }
 
-  function copyToNoah(text: string) {
+  function copyToNoah(text: string, messageId?: string) {
+    setQuickReplyError(null);
+    setQuickReply({ text, messageId: messageId ?? null });
+  }
+
+  function openQuickReplyInChat(text: string) {
     setReply(text);
+    setQuickReply(null);
+    setQuickReplyError(null);
     setChatMode("noah");
     toast.success(`Copied to ${clientFirstName}’s message box`);
+  }
+
+  async function sendQuickReply(text: string) {
+    const trimmed = text.trim();
+    if (!trimmed || quickReplySending) return;
+    setQuickReplySending(true);
+    setQuickReplyError(null);
+    try {
+      const res = await fetch(`/api/apps/${appId}/client-requests/replies`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ body: text, files: [] }),
+      });
+      const result = (await res.json().catch(() => null)) as RepliesResponse | null;
+      if (!res.ok || !result?.reply) {
+        setQuickReplyError(result?.error ?? "Couldn't send that reply. Try again.");
+        return;
+      }
+      const sent = result.reply;
+      setMessages((current) => [
+        ...current,
+        {
+          id: sent.id,
+          from: "owner",
+          at: sent.createdAt,
+          body: sent.body,
+          files: [],
+          filesRemoved: false,
+        },
+      ]);
+      if (quickReply?.messageId) {
+        const messageId = quickReply.messageId;
+        setSentDsIds((current) => {
+          const next = new Set(current);
+          next.add(messageId);
+          try {
+            window.localStorage.setItem(`tl:sent-ds:${appId}`, JSON.stringify([...next]));
+          } catch {
+            // Ignore storage failures.
+          }
+          return next;
+        });
+      }
+      setQuickReply(null);
+      toast.success(`Sent to ${clientFirstName} ✓`);
+      void refresh();
+    } catch {
+      setQuickReplyError("Couldn't send that reply. Try again.");
+    } finally {
+      setQuickReplySending(false);
+    }
   }
 
   async function addOpenItem(title: string): Promise<boolean> {
@@ -812,6 +896,8 @@ export function RequestsManager({
               onQuickPrompt={(prompt) => void sendDeepSeek(prompt)}
               onCopyToNoah={copyToNoah}
               onClear={() => void clearDeepSeek()}
+              sentMessageIds={sentDsIds}
+              sentReplyTexts={sentReplyTexts}
             />
           ) : !link ? (
             <form onSubmit={createLink} className="my-auto space-y-4 rounded-3xl bg-white/5 p-5 ring-1 ring-white/10">
@@ -1174,6 +1260,25 @@ export function RequestsManager({
             </p>
           </section>
         </div>
+      )}
+
+      {link && quickReply && (
+        <QuickReplyModal
+          key={`${quickReply.messageId ?? "draft"}-${quickReply.text.length}`}
+          clientName={link.clientName}
+          clientFirstName={clientFirstName}
+          initialText={quickReply.text}
+          sending={quickReplySending}
+          error={quickReplyError}
+          onSend={sendQuickReply}
+          onOpenInChat={openQuickReplyInChat}
+          onClose={() => {
+            if (!quickReplySending) {
+              setQuickReply(null);
+              setQuickReplyError(null);
+            }
+          }}
+        />
       )}
     </main>
   );
