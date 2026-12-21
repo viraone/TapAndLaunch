@@ -25,7 +25,7 @@ import { OwnerAlerts } from "./OwnerAlerts";
 import DeepSeekPanel from "./DeepSeekPanel";
 import { DEEPSEEK_MAX_BODY, type OwnerAiMessageView, type SendDeepSeekMessageBody } from "@/lib/client-requests/deepseek-types";
 import { QuotedMessageBar } from "./QuotedMessageBar";
-import { QuickReplyModal } from "./QuickReplyModal";
+import { QuickReplyModal, type QuickReplyLink } from "./QuickReplyModal";
 import { attachQuoteToDeepSeekBody, buildDeepSeekQuotePrompt, buildDeepSeekQuoteText, buildTodoFromQuotes, formatQuotedMessagesText, type DeepSeekQuoteAction, type DeepSeekReplyTone, type QuotedMessageItem } from "@/lib/client-requests/deepseek-reply";
 import { DictationButton } from "@/components/builder/DictationButton";
 import { OpenItemsTray } from "./OpenItemsTray";
@@ -78,6 +78,7 @@ export function RequestsManager({
   initialMessages,
   approveOn,
   flyerOn = false,
+  quickLinks = [],
 }: {
   appId: string;
   appName: string;
@@ -85,6 +86,7 @@ export function RequestsManager({
   initialMessages: OwnerChatMessage[];
   approveOn: boolean;
   flyerOn?: boolean;
+  quickLinks?: QuickReplyLink[];
 }) {
   const [link, setLink] = useState(initialLink);
   const [messages, setMessages] = useState(initialMessages);
@@ -1338,6 +1340,7 @@ export function RequestsManager({
           error={quickReplyError}
           onSend={sendQuickReply}
           onOpenInChat={openQuickReplyInChat}
+          quickLinks={quickLinks}
           onClose={() => {
             if (!quickReplySending) {
               setQuickReply(null);

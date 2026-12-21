@@ -202,6 +202,65 @@ export function buildTodoFromQuotes(
   return { title, note };
 }
 
+export type PlaceholderKind = "email" | "phone" | "other";
+
+export function getPlaceholderKind(placeholder: string): PlaceholderKind {
+  const lower = placeholder.toLowerCase();
+  if (lower.includes("email") || lower.includes("e-mail")) {
+    return "email";
+  }
+  if (/\b(phone|number|cell|mobile|tel|call|text)\b/.test(lower)) {
+    return "phone";
+  }
+  return "other";
+}
+
+export function fillDraftPlaceholder(text: string, placeholder: string, value: string): string {
+  if (!placeholder || !value.trim()) {
+    return text;
+  }
+  const escaped = placeholder.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const regex = new RegExp(escaped, "gi");
+  return text.replace(regex, () => value);
+}
+
+export function insertSnippetAtCursor(
+  text: string,
+  snippet: string,
+  selectionStart: number | null,
+  selectionEnd: number | null
+): { next: string; cursor: number } {
+  if (selectionStart === null || selectionEnd === null) {
+    let next = text;
+    if (text && !/\s$/.test(text)) {
+      next += " ";
+    }
+    next += snippet;
+    return { next, cursor: next.length };
+  }
+
+  const start = selectionStart;
+  const end = selectionEnd;
+  const before = text.slice(0, start);
+  const after = text.slice(end);
+
+  let prefix = "";
+  if (before && !/[\s(\n]$/.test(before)) {
+    prefix = " ";
+  }
+
+  let suffix = "";
+  if (after && !/^[\s.,!?)\n]/.test(after)) {
+    suffix = " ";
+  }
+
+  const inserted = prefix + snippet + suffix;
+  const next = before + inserted + after;
+  const cursor = before.length + inserted.length;
+
+  return { next, cursor };
+}
+
 export function parseDeepSeekAnswer(raw: string): ParsedDeepSeekAnswer {
   const match = raw.match(/<<<REPLY>>>([\s\S]*?)<<<END>>>/i);
 

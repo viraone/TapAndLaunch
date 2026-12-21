@@ -8,6 +8,7 @@ import { loadOwnerThread } from "@/lib/client-requests/chat";
 import type { OwnerChatMessage } from "@/lib/client-requests/chat-types";
 import { siteOrigin } from "@/lib/site";
 import { RequestsManager, type ClientRequestLinkView } from "./RequestsManager";
+import type { QuickReplyLink } from "./QuickReplyModal";
 
 type Params = Promise<{ appId: string }>;
 
@@ -41,7 +42,7 @@ export default async function ClientRequestsPage({ params }: { params: Params })
   if (!isClientRequestsApp(appId)) notFound();
 
   const supabase = await createClient();
-  const { data: app } = await supabase.from("apps").select("id, name").eq("id", appId).maybeSingle();
+  const { data: app } = await supabase.from("apps").select("id, name, slug, custom_domain, status").eq("id", appId).maybeSingle();
   if (!app) notFound();
 
   // The page check: RLS lets members read the app row, but only an editor may hand out a link or read the chat.
@@ -79,5 +80,18 @@ export default async function ClientRequestsPage({ params }: { params: Params })
       }
     : null;
 
-  return <RequestsManager appId={appId} appName={app.name} initialLink={initialLink} initialMessages={initialMessages} approveOn={isClientChangesApp(appId)} flyerOn={isClientFlyerApp(appId)} />;
+  const quickLinks: QuickReplyLink[] = [
+    { label: "Shows link", url: `${siteOrigin()}/shows/${appId}` },
+  ];
+  const liveOrigin = app.custom_domain
+    ? `https://${app.custom_domain}`
+    : app.status === "published" && app.slug
+      ? `https://${app.slug}.tapandlaunch.com`
+      : null;
+  if (liveOrigin) {
+    quickLinks.push({ label: "Live site", url: liveOrigin });
+    quickLinks.push({ label: "Calendar", url: `${liveOrigin}/calendar` });
+  }
+
+  return <RequestsManager appId={appId} appName={app.name} initialLink={initialLink} initialMessages={initialMessages} approveOn={isClientChangesApp(appId)} flyerOn={isClientFlyerApp(appId)} quickLinks={quickLinks} />;
 }

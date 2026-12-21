@@ -9,6 +9,9 @@ import {
   formatQuotedMessagesText,
   buildTodoFromQuotes,
   QuotedMessageItem,
+  getPlaceholderKind,
+  fillDraftPlaceholder,
+  insertSnippetAtCursor,
 } from "./deepseek-reply";
 
 describe("parseDeepSeekAnswer", () => {
@@ -255,5 +258,94 @@ describe("findDraftPlaceholders", () => {
 
     const longSpan = "[" + "a".repeat(61) + "]";
     expect(findDraftPlaceholders(longSpan)).toEqual([]);
+  });
+});
+
+describe("getPlaceholderKind", () => {
+  it("returns email for [your email]", () => {
+    expect(getPlaceholderKind("[your email]")).toBe("email");
+  });
+
+  it("returns email for [e-mail]", () => {
+    expect(getPlaceholderKind("[e-mail]")).toBe("email");
+  });
+
+  it("returns phone for [phone number]", () => {
+    expect(getPlaceholderKind("[phone number]")).toBe("phone");
+  });
+
+  it("returns phone for [your number]", () => {
+    expect(getPlaceholderKind("[your number]")).toBe("phone");
+  });
+
+  it("returns other for [price]", () => {
+    expect(getPlaceholderKind("[price]")).toBe("other");
+  });
+
+  it("returns other for [date]", () => {
+    expect(getPlaceholderKind("[date]")).toBe("other");
+  });
+});
+
+describe("fillDraftPlaceholder", () => {
+  it("replaces case-insensitively", () => {
+    const text = "Hello [Name], welcome [name]!";
+    const result = fillDraftPlaceholder(text, "[Name]", "John");
+    expect(result).toBe("Hello John, welcome John!");
+  });
+
+  it("handles special chars like $100 in replacement", () => {
+    const text = "Price: [price]";
+    const result = fillDraftPlaceholder(text, "[price]", "$100");
+    expect(result).toBe("Price: $100");
+  });
+
+  it("replaces multiple occurrences", () => {
+    const text = "[x] and [X] and [x]";
+    const result = fillDraftPlaceholder(text, "[x]", "y");
+    expect(result).toBe("y and y and y");
+  });
+
+  it("leaves text unchanged on empty value", () => {
+    const text = "Hello [Name]";
+    const result = fillDraftPlaceholder(text, "[Name]", "   ");
+    expect(result).toBe("Hello [Name]");
+  });
+});
+
+describe("insertSnippetAtCursor", () => {
+  it("appends with smart space when selection is null", () => {
+    const result = insertSnippetAtCursor("Hello", "world", null, null);
+    expect(result.next).toBe("Hello world");
+    expect(result.cursor).toBe(11);
+  });
+
+  it("appends without space when text ends in whitespace", () => {
+    const result = insertSnippetAtCursor("Hello ", "world", null, null);
+    expect(result.next).toBe("Hello world");
+    expect(result.cursor).toBe(11);
+  });
+
+  it("inserts mid-sentence with smart spacing", () => {
+    const result = insertSnippetAtCursor("Hello world", "beautiful", 6, 6);
+    expect(result.next).toBe("Hello beautiful world");
+    expect(result.cursor).toBe(16);
+  });
+
+  it("avoids double spaces when before ends with space", () => {
+    const result = insertSnippetAtCursor("Hello ", "world", 6, 6);
+    expect(result.next).toBe("Hello world");
+    expect(result.cursor).toBe(11);
+  });
+
+  it("avoids double spaces when after starts with space", () => {
+    const result = insertSnippetAtCursor("Hello world", "beautiful", 6, 6);
+    // before is "Hello ", after is " world"
+    // prefix is "" (before ends with space)
+    // suffix is "" (after starts with space)
+    // inserted is "beautiful"
+    // next is "Hello beautiful world"
+    expect(result.next).toBe("Hello beautiful world");
+    expect(result.cursor).toBe(16);
   });
 });

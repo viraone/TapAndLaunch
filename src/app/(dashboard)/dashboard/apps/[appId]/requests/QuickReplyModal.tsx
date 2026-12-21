@@ -1,9 +1,16 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Loader2, Send, X } from "lucide-react";
+import { Link2, Loader2, Send, X } from "lucide-react";
 import { CLIENT_REPLY_MAX_BODY } from "@/lib/client-requests/config";
-import { findDraftPlaceholders } from "@/lib/client-requests/deepseek-reply";
+import { fillDraftPlaceholder, findDraftPlaceholders, insertSnippetAtCursor } from "@/lib/client-requests/deepseek-reply";
+import { PlaceholderFillBar } from "./PlaceholderFillBar";
+import { DictationButton } from "@/components/builder/DictationButton";
+
+export interface QuickReplyLink {
+  label: string;
+  url: string;
+}
 
 export interface QuickReplyModalProps {
   clientName: string;
@@ -14,6 +21,7 @@ export interface QuickReplyModalProps {
   onSend: (text: string) => Promise<void>;
   onOpenInChat: (text: string) => void;
   onClose: () => void;
+  quickLinks?: QuickReplyLink[];
 }
 
 export function QuickReplyModal({
@@ -25,6 +33,7 @@ export function QuickReplyModal({
   onSend,
   onOpenInChat,
   onClose,
+  quickLinks,
 }: QuickReplyModalProps) {
   const [text, setText] = useState(initialText);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -41,12 +50,36 @@ export function QuickReplyModal({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [sending, onClose]);
 
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    const maxPx = Math.min(window.innerHeight * 0.48, 380);
+    el.style.height = `${Math.min(el.scrollHeight, maxPx)}px`;
+  }, [text]);
+
   const selectPlaceholder = (ph: string) => {
     const idx = text.indexOf(ph);
     if (idx !== -1 && textareaRef.current) {
       textareaRef.current.focus();
       textareaRef.current.setSelectionRange(idx, idx + ph.length);
     }
+  };
+
+  const insertLink = (url: string) => {
+    const el = textareaRef.current;
+    const { next, cursor } = insertSnippetAtCursor(
+      text,
+      url,
+      el ? el.selectionStart : null,
+      el ? el.selectionEnd : null
+    );
+    setText(next.slice(0, CLIENT_REPLY_MAX_BODY));
+    requestAnimationFrame(() => {
+      if (!textareaRef.current) return;
+      textareaRef.current.focus();
+      textareaRef.current.setSelectionRange(cursor, cursor);
+    });
   };
 
   const handleSend = () => {
@@ -72,7 +105,7 @@ export function QuickReplyModal({
         aria-modal="true"
         aria-label={`Send to ${clientName}`}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-xl rounded-t-3xl bg-[#131318] p-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] text-white shadow-2xl ring-1 ring-fuchsia-400/35 sm:rounded-3xl sm:pb-5"
+        className="w-full max-w-xl max-h-[92vh] overflow-y-auto rounded-t-3xl bg-[#131318] p-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] text-white shadow-2xl ring-1 ring-fuchsia-400/35 sm:rounded-3xl sm:pb-5"
       >
         <div className="flex items-start justify-between gap-3 border-b border-white/[0.1] pb-3.5">
           <div className="flex items-start gap-3">
@@ -99,26 +132,12 @@ export function QuickReplyModal({
           </button>
         </div>
 
-        {placeholders.length > 0 && (
-          <div className="mt-3.5 rounded-2xl bg-amber-500/15 px-3.5 py-2.5 ring-1 ring-amber-400/40">
-            <div className="flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 shrink-0 text-amber-300" />
-              <span className="text-sm text-amber-100">Fill in before sending:</span>
-            </div>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {placeholders.map((ph) => (
-                <button
-                  key={ph}
-                  type="button"
-                  onClick={() => selectPlaceholder(ph)}
-                  className="bg-amber-400/20 text-amber-100 rounded-md px-1.5 py-0.5 text-xs font-semibold hover:bg-amber-400/35"
-                >
-                  {ph}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
+        <PlaceholderFillBar
+          placeholders={placeholders}
+          disabled={sending}
+          onApply={(ph, value) => setText((cur) => fillDraftPlaceholder(cur, ph, value))}
+          onSelect={selectPlaceholder}
+        />
 
         <textarea
           ref={textareaRef}
@@ -127,14 +146,38 @@ export function QuickReplyModal({
           maxLength={CLIENT_REPLY_MAX_BODY}
           disabled={sending}
           aria-label={`Message to ${clientName}`}
-          className="mt-3.5 w-full min-h-[140px] max-h-[42vh] resize-y rounded-2xl bg-white/[0.08] p-3.5 text-[15px] leading-relaxed text-white outline-none ring-1 ring-white/[0.18] placeholder:text-neutral-200 focus:ring-fuchsia-400/70"
+          className="mt-3.5 w-full min-h-[140px] max-h-[48vh] resize-none overflow-y-auto rounded-2xl bg-white/[0.08] p-3.5 text-[15px] leading-relaxed text-white outline-none ring-1 ring-white/[0.18] placeholder:text-neutral-200 focus:ring-fuchsia-400/70"
         />
 
-        {text.length >= 400 && (
-          <div className="mt-1 text-right text-xs text-neutral-200 tabular-nums">
-            {text.length.toLocaleString("en-US")} / {CLIENT_REPLY_MAX_BODY.toLocaleString("en-US")}
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {quickLinks && quickLinks.length > 0 && quickLinks.map((link) => (
+              <button
+                key={link.url}
+                type="button"
+                onClick={() => insertLink(link.url)}
+                disabled={sending}
+                className="min-h-11 inline-flex items-center gap-1 rounded-full bg-white/[0.08] px-3 text-xs font-medium text-white ring-1 ring-white/[0.16] hover:bg-white hover:text-neutral-950 active:scale-95 disabled:opacity-40"
+              >
+                <Link2 className="h-3 w-3" />
+                + {link.label}
+              </button>
+            ))}
           </div>
-        )}
+          <div className="ml-auto flex items-center gap-2">
+            {text.length >= 250 && (
+              <span className="text-xs text-neutral-100 tabular-nums">
+                {text.length.toLocaleString("en-US")} / {CLIENT_REPLY_MAX_BODY.toLocaleString("en-US")}
+              </span>
+            )}
+            <DictationButton
+              value={text}
+              onChange={setText}
+              disabled={sending}
+              maxLength={CLIENT_REPLY_MAX_BODY}
+            />
+          </div>
+        </div>
 
         {error && (
           <div className="mt-2.5 rounded-2xl bg-red-500/15 px-3.5 py-2.5 text-sm text-red-100 ring-1 ring-red-400/30">
