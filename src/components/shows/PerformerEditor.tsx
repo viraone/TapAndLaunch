@@ -31,6 +31,19 @@ const emptyForm: FormState = {
   photoUrl: "",
 };
 
+function roleBadgeClass(role: string): string {
+  switch (role) {
+    case "Headliner":
+      return "bg-violet-100 text-violet-800 ring-1 ring-violet-200/80";
+    case "Feature":
+      return "bg-fuchsia-100 text-fuchsia-800 ring-1 ring-fuchsia-200/80";
+    case "Host":
+      return "bg-amber-100 text-amber-800 ring-1 ring-amber-200/80";
+    default:
+      return "bg-sky-100 text-sky-800 ring-1 ring-sky-200/80";
+  }
+}
+
 export function PerformerEditor({
   appId,
   eventId,
@@ -80,7 +93,8 @@ export function PerformerEditor({
         body: JSON.stringify(payload),
       });
       if (!res.ok) {
-        throw new Error("Failed to reorder");
+        const body = (await res.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(body?.error || "Failed to reorder");
       }
       onChange(next);
     } catch (err) {
@@ -98,7 +112,8 @@ export function PerformerEditor({
         { method: "DELETE" },
       );
       if (!res.ok) {
-        throw new Error("Failed to remove");
+        const body = (await res.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(body?.error || "Failed to remove");
       }
       onChange(performers.filter((x) => x.id !== p.id));
     } catch (err) {
@@ -130,7 +145,8 @@ export function PerformerEditor({
         body: JSON.stringify(payload),
       });
       if (!res.ok) {
-        throw new Error(isEdit ? "Failed to save" : "Failed to add");
+        const body = (await res.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(body?.error || (isEdit ? "Failed to save" : "Failed to add"));
       }
       const { performer } = (await res.json()) as { performer: ShowPerformerView };
       if (isEdit) {
@@ -148,47 +164,67 @@ export function PerformerEditor({
 
   function renderForm() {
     return (
-      <div className="space-y-3 rounded-xl border border-neutral-200 bg-neutral-50 p-4">
-        <input
-          value={form.name}
-          onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-          placeholder="Name"
-          className="min-h-11 w-full rounded-lg border border-neutral-300 px-3 text-sm"
-        />
-        <div className="flex flex-wrap gap-2">
-          {PERFORMER_ROLES.map((role) => (
-            <button
-              key={role}
-              type="button"
-              onClick={() => toggleRole(role)}
-              className={
-                "min-h-11 rounded-full border px-3 text-sm font-medium " +
-                (form.role === role
-                  ? "border-neutral-900 bg-neutral-900 text-white"
-                  : "border-neutral-300 text-neutral-700")
-              }
-            >
-              {role}
-            </button>
-          ))}
+      <div className="space-y-3.5 rounded-2xl border border-violet-200/80 bg-gradient-to-b from-violet-50/40 to-white p-4 shadow-sm">
+        <div>
+          <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+            Comedian name
+          </label>
+          <input
+            value={form.name}
+            onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+            placeholder="Name"
+            className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-base text-slate-900 placeholder:text-slate-400 outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-500/15"
+          />
         </div>
-        <input
-          value={form.instagram}
-          onChange={(e) => setForm((f) => ({ ...f, instagram: e.target.value }))}
-          placeholder="@handle"
-          className="min-h-11 w-full rounded-lg border border-neutral-300 px-3 text-sm"
-        />
-        <textarea
-          value={form.bio}
-          onChange={(e) => setForm((f) => ({ ...f, bio: e.target.value }))}
-          placeholder="Short bio"
-          rows={2}
-          className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
-        />
+        <div>
+          <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+            Role (optional)
+          </span>
+          <div className="flex flex-wrap gap-2">
+            {PERFORMER_ROLES.map((role) => (
+              <button
+                key={role}
+                type="button"
+                onClick={() => toggleRole(role)}
+                className={
+                  "min-h-11 rounded-full px-4 text-sm font-medium transition " +
+                  (form.role === role
+                    ? "bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white shadow-sm"
+                    : "border border-slate-200 bg-white text-slate-700 hover:border-violet-300")
+                }
+              >
+                {role}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div>
+          <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+            Instagram (optional)
+          </label>
+          <input
+            value={form.instagram}
+            onChange={(e) => setForm((f) => ({ ...f, instagram: e.target.value }))}
+            placeholder="@comedianhandle"
+            className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-base text-slate-900 placeholder:text-slate-400 outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-500/15"
+          />
+        </div>
+        <div>
+          <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+            Short bio (optional)
+          </label>
+          <textarea
+            value={form.bio}
+            onChange={(e) => setForm((f) => ({ ...f, bio: e.target.value }))}
+            placeholder="Credits, club regulars, fun fact…"
+            rows={2}
+            className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-400 outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-500/15"
+          />
+        </div>
         <ImageUploadControl
           appId={appId}
           kind="performer"
-          label="Headshot"
+          label="Headshot (optional)"
           value={form.photoUrl}
           onChange={(url) => setForm((f) => ({ ...f, photoUrl: url }))}
           circular
@@ -198,14 +234,14 @@ export function PerformerEditor({
             type="button"
             onClick={save}
             disabled={saving}
-            className="min-h-11 rounded-lg bg-neutral-900 px-4 text-sm font-medium text-white disabled:opacity-50"
+            className="inline-flex min-h-11 items-center justify-center rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 px-5 text-sm font-semibold text-white shadow-sm shadow-violet-500/20 transition hover:brightness-105 disabled:opacity-50"
           >
-            {saving ? "Saving..." : "Save"}
+            {saving ? "Saving…" : editingId ? "Save comedian" : "Add to lineup"}
           </button>
           <button
             type="button"
             onClick={cancel}
-            className="min-h-11 rounded-lg border border-neutral-300 px-4 text-sm font-medium text-neutral-700"
+            className="inline-flex min-h-11 items-center justify-center rounded-full border border-slate-200 bg-white px-5 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
             Cancel
           </button>
@@ -222,7 +258,7 @@ export function PerformerEditor({
         ) : (
           <div
             key={p.id}
-            className="flex flex-col gap-3 rounded-xl border border-neutral-200 p-3 sm:flex-row sm:items-center"
+            className="flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-[0_1px_4px_rgba(15,23,42,0.04)] transition hover:border-slate-300 sm:flex-row sm:items-center"
           >
             <div className="flex min-w-0 flex-1 items-center gap-3">
               {p.photoUrl ? (
@@ -230,31 +266,31 @@ export function PerformerEditor({
                 <img
                   src={p.photoUrl}
                   alt={p.name}
-                  className="h-12 w-12 shrink-0 rounded-full object-cover"
+                  className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-slate-100"
                 />
               ) : (
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-neutral-200 text-sm font-medium text-neutral-600">
+                <div className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-gradient-to-br from-violet-100 to-fuchsia-100 text-sm font-bold text-violet-800">
                   {p.name.slice(0, 2).toUpperCase()}
                 </div>
               )}
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="truncate font-medium text-neutral-900">{p.name}</span>
+                  <span className="truncate font-semibold text-slate-900">{p.name}</span>
                   {p.role ? (
-                    <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs text-neutral-600">
+                    <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${roleBadgeClass(p.role)}`}>
                       {p.role}
                     </span>
                   ) : null}
                 </div>
                 {p.bio ? (
-                  <p className="truncate text-sm text-neutral-500">{p.bio}</p>
+                  <p className="line-clamp-2 text-sm text-slate-500">{p.bio}</p>
                 ) : null}
                 {p.instagram ? (
                   <a
                     href={instagramProfileUrl(p.instagram) ?? undefined}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-sm text-neutral-600 underline"
+                    className="text-xs font-medium text-violet-700 hover:underline"
                   >
                     @{p.instagram}
                   </a>
@@ -266,7 +302,9 @@ export function PerformerEditor({
                 type="button"
                 onClick={() => move(index, -1)}
                 disabled={index === 0}
-                className="min-h-11 min-w-11 rounded-lg border border-neutral-300 text-neutral-700 disabled:opacity-40"
+                aria-label="Move up"
+                title="Move up"
+                className="min-h-11 min-w-11 rounded-xl border border-slate-200 bg-slate-50/60 text-slate-600 transition hover:bg-white hover:text-slate-900 disabled:opacity-40"
               >
                 <ArrowUp className="mx-auto h-4 w-4" />
               </button>
@@ -274,21 +312,27 @@ export function PerformerEditor({
                 type="button"
                 onClick={() => move(index, 1)}
                 disabled={index === performers.length - 1}
-                className="min-h-11 min-w-11 rounded-lg border border-neutral-300 text-neutral-700 disabled:opacity-40"
+                aria-label="Move down"
+                title="Move down"
+                className="min-h-11 min-w-11 rounded-xl border border-slate-200 bg-slate-50/60 text-slate-600 transition hover:bg-white hover:text-slate-900 disabled:opacity-40"
               >
                 <ArrowDown className="mx-auto h-4 w-4" />
               </button>
               <button
                 type="button"
                 onClick={() => startEdit(p)}
-                className="min-h-11 min-w-11 rounded-lg border border-neutral-300 text-neutral-700"
+                aria-label={`Edit ${p.name}`}
+                title={`Edit ${p.name}`}
+                className="min-h-11 min-w-11 rounded-xl border border-slate-200 bg-slate-50/60 text-slate-600 transition hover:bg-white hover:text-slate-900"
               >
                 <Pencil className="mx-auto h-4 w-4" />
               </button>
               <button
                 type="button"
                 onClick={() => remove(p)}
-                className="min-h-11 min-w-11 rounded-lg border border-neutral-300 text-neutral-700"
+                aria-label={`Remove ${p.name}`}
+                title={`Remove ${p.name}`}
+                className="min-h-11 min-w-11 rounded-xl border border-slate-200 bg-slate-50/60 text-slate-600 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
               >
                 <Trash2 className="mx-auto h-4 w-4" />
               </button>
@@ -298,6 +342,24 @@ export function PerformerEditor({
       )}
       {adding ? (
         renderForm()
+      ) : performers.length === 0 ? (
+        <div className="rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/50 p-5 text-center">
+          <p className="text-sm font-semibold text-slate-800">No comedians on the lineup yet</p>
+          <p className="mt-1 text-xs text-slate-500">
+            Add your headliner, feature, or host with their IG and headshot.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setEditingId(null);
+              setForm(emptyForm);
+              setAdding(true);
+            }}
+            className="mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 px-5 text-sm font-semibold text-white shadow-sm shadow-violet-500/20 transition hover:brightness-105"
+          >
+            <Plus className="h-4 w-4" /> Add comedian
+          </button>
+        </div>
       ) : (
         <button
           type="button"
@@ -306,9 +368,9 @@ export function PerformerEditor({
             setForm(emptyForm);
             setAdding(true);
           }}
-          className="min-h-11 flex items-center gap-2 rounded-lg border border-neutral-300 px-4 text-sm font-medium text-neutral-700"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-violet-200 bg-violet-50/60 px-4 text-sm font-semibold text-violet-700 transition hover:bg-violet-100/70"
         >
-          <Plus className="h-4 w-4" /> Add comedian
+          <Plus className="h-4 w-4" /> Add another comedian
         </button>
       )}
     </div>

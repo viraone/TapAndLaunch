@@ -1,6 +1,7 @@
 "use client";
 
 import { createClient } from "@/lib/supabase/client";
+import { CalendarDays, LogOut, MailCheck, ShieldAlert } from "lucide-react";
 import { useRef, useState } from "react";
 import type { MagicLinkBody } from "@/lib/shows/validation";
 
@@ -12,9 +13,12 @@ export function ShowsSignOutButton() {
         await supabase.auth.signOut();
         window.location.reload();
       }}
-      className="inline-flex min-h-11 items-center rounded-full border border-neutral-300 bg-white px-4 text-sm font-medium text-neutral-700 hover:bg-neutral-50"
+      aria-label="Sign out"
+      title="Sign out"
+      className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 sm:px-4"
     >
-      Sign out
+      <LogOut className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+      <span className="hidden sm:inline">Sign out</span>
     </button>
   );
 }
@@ -40,13 +44,20 @@ export default function ShowsSignIn({
 
   if (mode === "no-access") {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-neutral-100 px-4">
-        <div className="w-full max-w-md rounded-lg border border-neutral-200 bg-white p-6 shadow-sm">
-          <h1 className="text-lg font-semibold text-neutral-900">
-            No access to manage these shows.
+      <div className="relative flex min-h-screen items-center justify-center overflow-x-hidden bg-slate-50 px-4 py-10">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-80 bg-[radial-gradient(ellipse_at_top,_rgba(139,92,246,0.14),_rgba(232,121,249,0.07)_45%,_transparent_75%)]"
+        />
+        <div className="relative w-full max-w-md rounded-3xl border border-slate-200/80 bg-white/95 p-6 shadow-[0_12px_40px_-12px_rgba(15,23,42,0.12)] sm:p-8">
+          <div className="grid h-12 w-12 place-items-center rounded-2xl bg-amber-100 text-amber-700">
+            <ShieldAlert className="h-6 w-6" />
+          </div>
+          <h1 className="mt-4 text-xl font-bold tracking-tight text-slate-900">
+            No access to manage these shows
           </h1>
           {signedInEmail ? (
-            <p className="mt-2 text-sm text-neutral-600">
+            <p className="mt-2 text-sm text-slate-600">
               Signed in as {signedInEmail}
             </p>
           ) : null}
@@ -59,18 +70,40 @@ export default function ShowsSignIn({
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-neutral-100 px-4">
-      <div className="w-full max-w-md rounded-lg border border-neutral-200 bg-white p-6 shadow-sm">
-        <h1 className="text-lg font-semibold text-neutral-900">
-          Sign in to manage {appName}
+    <div className="relative flex min-h-screen items-center justify-center overflow-x-hidden bg-slate-50 px-4 py-10">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-80 bg-[radial-gradient(ellipse_at_top,_rgba(139,92,246,0.14),_rgba(232,121,249,0.07)_45%,_transparent_75%)]"
+      />
+      <div className="relative w-full max-w-md rounded-3xl border border-slate-200/80 bg-white/95 p-6 shadow-[0_12px_40px_-12px_rgba(15,23,42,0.12)] sm:p-8">
+        <div className="grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br from-violet-600 to-fuchsia-600 text-white shadow-md shadow-violet-500/25">
+          <CalendarDays className="h-6 w-6" />
+        </div>
+        <p className="mt-4 text-xs font-semibold uppercase tracking-wider text-violet-600">
+          Shows manager
+        </p>
+        <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">
+          Sign in to {appName}
         </h1>
         {submitted ? (
-          <p className="mt-4 text-sm text-neutral-600">
-            If that email has access, we sent a sign-in link. Open it on any
-            phone or browser to manage shows.
-          </p>
+          <div className="mt-5 flex items-start gap-3 rounded-2xl border border-emerald-200/80 bg-emerald-50/70 p-4">
+            <MailCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
+            <div>
+              <p className="text-sm font-semibold text-emerald-900">
+                Check your inbox
+              </p>
+              <p className="mt-1 text-sm text-emerald-800">
+                If that email has access, we sent a one-tap sign-in link. Open
+                it on any phone or browser to manage shows.
+              </p>
+            </div>
+          </div>
         ) : (
           <>
+            <p className="mt-2 text-sm text-slate-600">
+              Enter your email to get a one-tap sign-in link — no password
+              needed.
+            </p>
             {linkExpired ? (
               <p
                 role="alert"
@@ -126,7 +159,7 @@ export default function ShowsSignIn({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="w-full min-h-11 rounded-md border border-neutral-300 px-3 py-2 text-base focus:border-neutral-500 focus:outline-none"
+                className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-base text-slate-900 placeholder:text-slate-400 outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-500/15"
               />
               {errorMessage ? (
                 <p role="alert" className="text-sm text-red-600">
@@ -136,9 +169,9 @@ export default function ShowsSignIn({
               <button
                 type="submit"
                 disabled={submitting}
-                className="inline-flex min-h-11 w-full items-center justify-center rounded-md bg-neutral-900 px-4 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-60"
+                className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 px-5 text-sm font-semibold text-white shadow-md shadow-violet-500/25 transition hover:brightness-105 disabled:opacity-60"
               >
-                {submitting ? "Sending..." : "Send sign-in link"}
+                {submitting ? "Sending…" : "Send sign-in link"}
               </button>
             </form>
           </>

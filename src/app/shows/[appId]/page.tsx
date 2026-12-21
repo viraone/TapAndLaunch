@@ -4,6 +4,7 @@ import { ShowsManager } from "@/components/shows/ShowsManager";
 import ShowsSignIn, { ShowsSignOutButton } from "./ShowsSignIn";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import { CalendarDays, ExternalLink } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -55,31 +56,51 @@ export default async function ShowsPage({
   const shows = await listShowsForApp(appId);
 
   return (
-    <div className="min-h-screen bg-neutral-100">
-      <header className="border-b border-neutral-200 bg-white">
-        <div className="mx-auto flex w-full max-w-2xl items-center justify-between px-4 py-4">
-          <div>
-            <h1 className="text-lg font-semibold text-neutral-900">
-              {app.name}
-            </h1>
-            <p className="text-sm text-neutral-500">Shows</p>
+    <div className="relative min-h-screen overflow-x-hidden bg-slate-50">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-[radial-gradient(ellipse_at_top,_rgba(139,92,246,0.12),_rgba(232,121,249,0.06)_45%,_transparent_75%)]"
+      />
+      <header className="sticky top-0 z-20 border-b border-slate-200/70 bg-white/80 backdrop-blur-xl">
+        <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-violet-600 to-fuchsia-600 text-white shadow-sm shadow-violet-500/25">
+              <CalendarDays className="h-5 w-5" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="truncate text-base font-bold tracking-tight text-slate-900 sm:text-lg">
+                {app.name}
+              </h1>
+              <p className="text-xs font-medium text-slate-500">
+                Shows manager
+              </p>
+            </div>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex shrink-0 items-center gap-2">
             {app.custom_domain ? (
               <a
                 href={`https://${app.custom_domain}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-11 items-center rounded-full border border-neutral-300 bg-white px-4 text-sm font-medium text-neutral-700 hover:bg-neutral-50"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 text-sm font-semibold text-slate-700 transition hover:border-violet-300 hover:text-violet-700 sm:px-4"
               >
-                Live site
+                Live site <ExternalLink className="h-3.5 w-3.5" />
               </a>
             ) : null}
             <ShowsSignOutButton />
           </div>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-2xl px-4 py-6">
+      <main className="relative mx-auto w-full max-w-3xl px-4 py-6 sm:px-6 sm:py-8">
+        <div className="mb-6">
+          <h2 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+            Your shows &amp; lineup
+          </h2>
+          <p className="mt-1 text-sm text-slate-600">
+            Add upcoming shows, upload flyers, and manage booked comedians —
+            updates go live on your site automatically.
+          </p>
+        </div>
         <ShowsManager appId={appId} initialShows={shows} />
       </main>
     </div>
