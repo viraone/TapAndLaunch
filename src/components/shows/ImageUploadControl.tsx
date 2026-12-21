@@ -139,65 +139,69 @@ export function ImageUploadControl({
             </div>
           </div>
         </button>
-      ) : (
+      ) : circular ? (
         <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3">
-          {circular ? (
-            <div className="flex flex-wrap items-center gap-3.5">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={value}
-                alt={label}
-                className="h-16 w-16 shrink-0 rounded-full object-cover ring-2 ring-violet-200"
-              />
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => inputRef.current?.click()}
-                  disabled={uploading}
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-slate-900 px-4 text-sm font-medium text-white transition hover:bg-slate-800 disabled:opacity-50"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" />
-                  {uploading ? "Uploading…" : "Replace photo"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onChange("")}
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 text-sm font-medium text-rose-600 transition hover:bg-rose-50 hover:border-rose-200"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  Remove
-                </button>
-              </div>
+          <div className="flex flex-wrap items-center gap-3.5">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={value}
+              alt={label}
+              className="h-16 w-16 shrink-0 rounded-full object-cover ring-2 ring-violet-200"
+            />
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => inputRef.current?.click()}
+                disabled={uploading}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-slate-900 px-4 text-sm font-medium text-white transition hover:bg-slate-800 disabled:opacity-50"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                {uploading ? "Uploading…" : "Replace photo"}
+              </button>
+              <button
+                type="button"
+                onClick={() => onChange("")}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 text-sm font-medium text-rose-600 transition hover:bg-rose-50 hover:border-rose-200"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Remove
+              </button>
             </div>
-          ) : (
-            <>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={value}
-                alt={label}
-                className="max-h-64 w-full rounded-xl bg-white object-contain ring-1 ring-slate-200/70"
-              />
-              <div className="mt-3 flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => inputRef.current?.click()}
-                  disabled={uploading}
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-slate-900 px-4 text-sm font-medium text-white transition hover:bg-slate-800 disabled:opacity-50"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" />
-                  {uploading ? "Uploading…" : "Replace photo"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onChange("")}
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 text-sm font-medium text-rose-600 transition hover:bg-rose-50 hover:border-rose-200"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  Remove
-                </button>
-              </div>
-            </>
-          )}
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-3.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 sm:flex-row sm:items-center">
+          <div className="shrink-0 overflow-hidden rounded-xl bg-slate-950/95 ring-1 ring-black/5 sm:w-28">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={value}
+              alt={label}
+              className="mx-auto block max-h-48 w-auto object-contain sm:h-32 sm:w-28"
+            />
+          </div>
+          <div className="flex min-w-0 flex-1 flex-col justify-center gap-2.5">
+            <p className="text-sm font-semibold text-slate-900">Flyer attached</p>
+            <p className="text-xs leading-relaxed text-slate-500">Shown uncropped on your live calendar. Tap Replace to swap it out.</p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => inputRef.current?.click()}
+                disabled={uploading}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-slate-900 px-4 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:opacity-50"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                {uploading ? "Uploading…" : "Replace flyer"}
+              </button>
+              <button
+                type="button"
+                onClick={() => onChange("")}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 text-xs font-semibold text-rose-600 transition hover:border-rose-200 hover:bg-rose-50"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Remove
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

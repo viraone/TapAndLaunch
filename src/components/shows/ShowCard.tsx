@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, ChevronUp, MapPin, Pencil, Trash2, Users } from "lucide-react";
+import { CalendarDays, ChevronUp, MapPin, Pencil, Users } from "lucide-react";
 import { ShowFormFields, ShowFormState } from "@/components/shows/ShowFormFields";
 import { PerformerEditor } from "@/components/shows/PerformerEditor";
 import type { ShowPerformerView, ShowView } from "@/lib/shows/types";
@@ -196,7 +196,7 @@ export function ShowCard(props: ShowCardProps) {
       </div>
 
       {expandedTab !== null ? (
-        <div className="border-t border-slate-100 bg-slate-50/50 p-4 sm:p-5">
+        <div className="border-t border-slate-200/70 bg-slate-100/70 p-4 sm:p-5">
           {expandedTab === "details" ? (
             <>
               <ShowFormFields
@@ -208,16 +208,8 @@ export function ShowCard(props: ShowCardProps) {
                 onCancel={() => onOpenTab(null)}
                 saving={saving}
                 submitLabel="Save changes"
+                onDelete={onDelete}
               />
-              <div className="mt-5 flex justify-end border-t border-slate-200/70 pt-4">
-                <button
-                  type="button"
-                  onClick={onDelete}
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-sm font-medium text-rose-600 transition hover:bg-rose-50 disabled:opacity-50"
-                >
-                  <Trash2 className="h-4 w-4" /> Delete show
-                </button>
-              </div>
             </>
           ) : (
             <>
