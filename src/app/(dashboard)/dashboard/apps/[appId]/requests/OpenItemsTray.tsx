@@ -56,8 +56,8 @@ export function OpenItemsTray({
   };
 
   return (
-    <div className="shrink-0 border-b border-white/[0.08] bg-neutral-950/90 px-3">
-      <div className="mx-auto w-full max-w-2xl">
+    <div className="relative z-10 shrink-0 border-b border-white/[0.06] bg-[#09090c]/60 px-3 backdrop-blur-xl">
+      <div className="mx-auto w-full max-w-3xl">
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}

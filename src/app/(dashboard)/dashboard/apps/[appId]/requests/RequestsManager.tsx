@@ -434,14 +434,6 @@ export function RequestsManager({
     if (sent) setDsQuote(null);
   }
 
-  async function sendQuoteCustom(question: string): Promise<boolean> {
-    if (!dsQuote || dsSending) return false;
-    const text = attachQuoteToDeepSeekBody(dsQuote, question, clientFirstName, DEEPSEEK_MAX_BODY);
-    const sent = await sendDeepSeek(text);
-    if (sent) setDsQuote(null);
-    return sent;
-  }
-
   async function sendSuggestedReply(messageId: string, draft: string) {
     if (sendingDraftRef.current !== null || sendingReply) return;
     const trimmed = draft.trim();
@@ -705,9 +697,17 @@ export function RequestsManager({
 
   // Full screen on purpose: this is the page the owner keeps on their phone's home screen.
   return (
-    <main data-client-chat-dark className="fixed inset-0 z-50 flex flex-col bg-neutral-950 text-neutral-100">
-      <header className="shrink-0 border-b border-white/[0.08] bg-neutral-950/85 px-3 pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] backdrop-blur-xl">
-        <div className="mx-auto flex w-full max-w-2xl items-center gap-3">
+    <main data-client-chat-dark className="fixed inset-0 z-50 flex flex-col bg-[#09090c] text-neutral-100">
+      <div
+        aria-hidden
+        className={`pointer-events-none absolute inset-0 transition-opacity duration-500 ${
+          chatMode === "deepseek"
+            ? "bg-[radial-gradient(ellipse_75%_40%_at_50%_-10%,rgba(56,189,248,0.10),transparent_70%)]"
+            : "bg-[radial-gradient(ellipse_75%_40%_at_50%_-10%,rgba(168,85,247,0.10),transparent_70%)]"
+        }`}
+      />
+      <header className="relative z-10 shrink-0 border-b border-white/[0.07] bg-[#09090c]/75 px-3 pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] backdrop-blur-2xl">
+        <div className="mx-auto flex w-full max-w-3xl items-center gap-3">
           <Link
             href={`/dashboard/apps/${appId}`}
             aria-label="Back to app"
@@ -744,7 +744,7 @@ export function RequestsManager({
                 aria-pressed={chatMode === "deepseek"}
                 className={`min-h-11 rounded-full px-3 text-xs font-semibold transition ${
                   chatMode === "deepseek"
-                    ? "bg-gradient-to-r from-indigo-500 to-cyan-500 text-white shadow-sm"
+                    ? "bg-white text-neutral-950 shadow-sm"
                     : "text-neutral-300 hover:text-white"
                 }`}
               >
@@ -756,7 +756,7 @@ export function RequestsManager({
                 aria-pressed={chatMode === "noah"}
                 className={`min-h-11 rounded-full px-3 text-xs font-semibold transition ${
                   chatMode === "noah"
-                    ? "bg-gradient-to-r from-purple-500 to-pink-500 text-white shadow-sm"
+                    ? "bg-gradient-to-r from-violet-500 to-fuchsia-500 text-white shadow-sm"
                     : "text-neutral-300 hover:text-white"
                 }`}
               >
@@ -792,7 +792,7 @@ export function RequestsManager({
       )}
 
       <div
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4"
+        className="relative z-0 min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4"
         onScroll={(event) => {
           // Only an upward scroll lets go of the bottom: content growing underneath must not.
           const box = event.currentTarget;
@@ -801,7 +801,7 @@ export function RequestsManager({
           lastScrollTop.current = box.scrollTop;
         }}
       >
-        <div ref={listRef} className={`mx-auto flex min-h-full w-full max-w-2xl flex-col gap-4 ${link && chatMode === "deepseek" && dsMessages.length === 0 ? "justify-start" : "justify-end"}`}>
+        <div ref={listRef} className={`mx-auto flex min-h-full w-full max-w-3xl flex-col gap-4 ${link && chatMode === "deepseek" && dsMessages.length === 0 ? "justify-start" : "justify-end"}`}>
           {link && chatMode === "deepseek" ? (
             <DeepSeekPanel
               clientFirstName={clientFirstName}
@@ -1002,20 +1002,9 @@ export function RequestsManager({
               void sendReply(e);
             }
           }}
-          className="shrink-0 border-t border-white/[0.08] bg-neutral-950/90 px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3 backdrop-blur-xl"
+          className="relative z-10 shrink-0 border-t border-white/[0.07] bg-[#09090c]/80 px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3 backdrop-blur-xl"
         >
-          <div className="mx-auto w-full max-w-2xl">
-            {chatMode === "deepseek" && dsQuote && (
-              <QuotedMessageBar
-                clientFirstName={clientFirstName}
-                quoteText={dsQuote}
-                sending={dsSending}
-                onAction={(action) => void sendQuoteAction(action)}
-                onDismiss={() => setDsQuote(null)}
-                onCustomSubmit={sendQuoteCustom}
-                maxLen={DEEPSEEK_MAX_BODY}
-              />
-            )}
+          <div className="mx-auto w-full max-w-3xl">
             {chatMode === "noah" && (
               <>
                 {files.length > 0 && (
@@ -1054,12 +1043,22 @@ export function RequestsManager({
             )}
 
             <div
-              className={`flex items-end gap-1.5 rounded-[28px] p-1.5 ring-1 ${
+              className={`overflow-hidden rounded-[26px] backdrop-blur-xl ring-1 transition ${
                 chatMode === "deepseek"
-                  ? "bg-indigo-950/60 ring-indigo-400/40 focus-within:ring-cyan-400/60"
-                  : "bg-white/[0.06] ring-white/10 focus-within:ring-purple-400/50"
+                  ? "bg-white/[0.05] ring-white/[0.12] focus-within:ring-cyan-400/50"
+                  : "bg-white/[0.05] ring-white/[0.1] focus-within:ring-purple-400/50"
               }`}
             >
+              {chatMode === "deepseek" && dsQuote && (
+                <QuotedMessageBar
+                  clientFirstName={clientFirstName}
+                  quoteText={dsQuote}
+                  sending={dsSending}
+                  onAction={(action) => void sendQuoteAction(action)}
+                  onDismiss={() => setDsQuote(null)}
+                />
+              )}
+              <div className="flex items-end gap-1.5 p-1.5">
               {chatMode === "noah" && (
                 <>
                   <input
@@ -1110,19 +1109,20 @@ export function RequestsManager({
                     maxLength={DEEPSEEK_MAX_BODY}
                     rows={1}
                     aria-label="Ask DeepSeek"
-                    placeholder="Ask DeepSeek (private — never sent)…"
+                    placeholder={dsQuote ? "Ask something about this message…" : "Ask DeepSeek (private — never sent)…"}
                     className="min-h-11 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 text-base leading-6 text-neutral-100 outline-none placeholder:text-neutral-500"
                   />
                   <button
                     type="submit"
                     disabled={dsSending || !dsDraft.trim()}
                     aria-label="Ask DeepSeek"
-                    className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-indigo-500 to-cyan-500 text-white shadow-md shadow-indigo-500/25 transition hover:brightness-110 active:scale-95 disabled:opacity-35 disabled:shadow-none"
+                    className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white text-neutral-950 hover:bg-neutral-200 transition active:scale-95 disabled:opacity-35"
                   >
                     {dsSending ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowUp className="h-5 w-5" strokeWidth={2.5} />}
                   </button>
                 </>
               )}
+              </div>
             </div>
           </div>
         </form>
@@ -1134,7 +1134,7 @@ export function RequestsManager({
             role="dialog"
             aria-label="Client link"
             onClick={(event) => event.stopPropagation()}
-            className="w-full max-w-2xl rounded-t-[28px] bg-neutral-900 p-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] ring-1 ring-white/10"
+            className="w-full max-w-3xl rounded-t-[28px] bg-neutral-900 p-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] ring-1 ring-white/10"
           >
             <div className="flex items-center justify-between">
               <h2 className="text-base font-semibold">{link.clientName}&rsquo;s link</h2>
