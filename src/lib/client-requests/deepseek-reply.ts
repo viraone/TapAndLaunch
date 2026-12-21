@@ -3,6 +3,78 @@ export interface ParsedDeepSeekAnswer {
   reply: string | null;
 }
 
+export type DeepSeekQuoteAction = "scope" | "estimate" | "reply";
+
+export interface QuoteMessageInput {
+  body: string;
+  fileCount: number;
+  aiSummary?: string | null;
+}
+
+export function buildDeepSeekQuoteText(input: QuoteMessageInput): string {
+  const trimmedBody = input.body.trim();
+
+  if (trimmedBody) {
+    if (input.fileCount > 0) {
+      const label = input.fileCount === 1 ? "attachment" : "attachments";
+      return `${trimmedBody} (${input.fileCount} ${label})`;
+    }
+    return trimmedBody;
+  }
+
+  const trimmedSummary = (input.aiSummary ?? "").trim();
+  if (trimmedSummary) {
+    return trimmedSummary;
+  }
+
+  if (input.fileCount > 0) {
+    const label = input.fileCount === 1 ? "attachment" : "attachments";
+    return `[Sent ${input.fileCount} ${label}]`;
+  }
+
+  return "[Empty message]";
+}
+
+export function buildDeepSeekQuotePrompt(
+  action: DeepSeekQuoteAction,
+  quotedText: string,
+  clientFirstName: string,
+  maxLen: number
+): string {
+  let lead: string;
+
+  if (action === "scope") {
+    lead = `Scope this request from ${clientFirstName} as a feature (requirements, edge cases, UI/DB notes):`;
+  } else if (action === "estimate") {
+    lead = `Estimate effort and complexity for this request from ${clientFirstName} (small/medium/large, steps, risks):`;
+  } else {
+    lead = `Draft a short, friendly reply to ${clientFirstName} about this message:`;
+  }
+
+  const available = Math.max(0, maxLen - lead.length - 8);
+  const clippedQuote = quotedText.trim().slice(0, available);
+
+  const result = `${lead}\n\n"${clippedQuote}"`;
+  return result.slice(0, maxLen);
+}
+
+export function attachQuoteToDeepSeekBody(
+  quoteText: string,
+  userQuestion: string,
+  clientFirstName: string,
+  maxLen: number
+): string {
+  const question = userQuestion.trim();
+  const prefix = `About this message from ${clientFirstName}:\n"`;
+  const suffix = `"\n\n${question}`;
+
+  const available = Math.max(0, maxLen - prefix.length - suffix.length);
+  const clippedQuote = quoteText.trim().slice(0, available);
+
+  const result = `${prefix}${clippedQuote}${suffix}`;
+  return result.slice(0, maxLen);
+}
+
 export function stripSimpleMarkdown(text: string): string {
   let result = text;
 

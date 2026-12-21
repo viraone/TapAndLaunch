@@ -24,6 +24,8 @@ import { FlyerButton, isImageWaitingForScan } from "./FlyerButton";
 import { OwnerAlerts } from "./OwnerAlerts";
 import DeepSeekPanel from "./DeepSeekPanel";
 import { DEEPSEEK_MAX_BODY, type OwnerAiMessageView, type SendDeepSeekMessageBody } from "@/lib/client-requests/deepseek-types";
+import { QuotedMessageBar } from "./QuotedMessageBar";
+import { attachQuoteToDeepSeekBody, buildDeepSeekQuotePrompt, buildDeepSeekQuoteText, type DeepSeekQuoteAction } from "@/lib/client-requests/deepseek-reply";
 
 export interface ClientRequestLinkView {
   id: string;
@@ -110,6 +112,7 @@ export function RequestsManager({
   const [dsSending, setDsSending] = useState(false);
   const [dsError, setDsError] = useState<string | null>(null);
   const [dsDraft, setDsDraft] = useState("");
+  const [dsQuote, setDsQuote] = useState<string | null>(null);
 
   // The owner's browser needs the same direct-to-Supabase upload the client's form uses.
   const supabase = useMemo(
@@ -242,9 +245,9 @@ export function RequestsManager({
     }
   }
 
-  async function sendDeepSeek(text: string) {
+  async function sendDeepSeek(text: string): Promise<boolean> {
     const trimmed = text.trim();
-    if (!trimmed || dsSending) return;
+    if (!trimmed || dsSending) return false;
     setDsSending(true);
     setDsError(null);
     try {
@@ -261,7 +264,7 @@ export function RequestsManager({
       } | null;
       if (!res.ok) {
         setDsError(body?.error ?? "Couldn't reach DeepSeek.");
-        return;
+        return false;
       }
       const appended: OwnerAiMessageView[] = [];
       if (body?.userMessage) appended.push(body.userMessage);
@@ -270,8 +273,10 @@ export function RequestsManager({
         setDsMessages((current) => [...current, ...appended]);
       }
       setDsDraft("");
+      return true;
     } catch {
       setDsError("Couldn't reach DeepSeek.");
+      return false;
     } finally {
       setDsSending(false);
     }
@@ -296,6 +301,25 @@ export function RequestsManager({
     setReply(text);
     setChatMode("noah");
     toast.success(`Copied to ${clientFirstName}’s message box`);
+  }
+
+  function quoteToDeepSeek(message: OwnerChatMessage) {
+    setDsQuote(
+      buildDeepSeekQuoteText({
+        body: message.body,
+        fileCount: message.files.length,
+        aiSummary: message.aiSummary,
+      })
+    );
+    setChatMode("deepseek");
+    void loadDeepSeek();
+  }
+
+  async function sendQuoteAction(action: DeepSeekQuoteAction) {
+    if (!dsQuote || dsSending) return;
+    const prompt = buildDeepSeekQuotePrompt(action, dsQuote, clientFirstName, DEEPSEEK_MAX_BODY);
+    const sent = await sendDeepSeek(prompt);
+    if (sent) setDsQuote(null);
   }
 
   async function sendSuggestedReply(messageId: string, draft: string) {
@@ -748,6 +772,14 @@ export function RequestsManager({
                       {message.archivedAt && !message.filesRemoved && message.files.length > 0 && (
                         <span>· On the Mac Studio</span>
                       )}
+                      <button
+                        type="button"
+                        onClick={() => quoteToDeepSeek(message)}
+                        aria-label={`Ask DeepSeek about this message from ${clientFirstName}`}
+                        className="inline-flex min-h-11 -my-2.5 items-center gap-1 rounded-full px-2 text-[11px] font-medium text-indigo-300/80 transition hover:bg-indigo-500/15 hover:text-cyan-200 active:scale-95"
+                      >
+                        <Sparkles className="h-3 w-3" /> Ask DeepSeek
+                      </button>
                     </div>
 
                     {message.change ? (
@@ -826,7 +858,14 @@ export function RequestsManager({
           onSubmit={(e) => {
             e.preventDefault();
             if (chatMode === "deepseek") {
-              void sendDeepSeek(dsDraft);
+              const trimmed = dsDraft.trim();
+              if (!trimmed) return;
+              const text = dsQuote
+                ? attachQuoteToDeepSeekBody(dsQuote, trimmed, clientFirstName, DEEPSEEK_MAX_BODY)
+                : trimmed;
+              void sendDeepSeek(text).then((sent) => {
+                if (sent) setDsQuote(null);
+              });
             } else {
               void sendReply(e);
             }
@@ -834,6 +873,15 @@ export function RequestsManager({
           className="shrink-0 border-t border-white/[0.08] bg-neutral-950/90 px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3 backdrop-blur-xl"
         >
           <div className="mx-auto w-full max-w-2xl">
+            {chatMode === "deepseek" && dsQuote && (
+              <QuotedMessageBar
+                clientFirstName={clientFirstName}
+                quoteText={dsQuote}
+                sending={dsSending}
+                onAction={(action) => void sendQuoteAction(action)}
+                onDismiss={() => setDsQuote(null)}
+              />
+            )}
             {chatMode === "noah" && (
               <>
                 {files.length > 0 && (
