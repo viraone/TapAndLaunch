@@ -1,6 +1,7 @@
 "use client";
 
-import { X } from "lucide-react";
+import { useState } from "react";
+import { ChevronDown, ChevronUp, X } from "lucide-react";
 import type { DeepSeekQuoteAction } from "@/lib/client-requests/deepseek-reply";
 
 export interface QuotedMessageBarProps {
@@ -18,17 +19,40 @@ export function QuotedMessageBar({
   onAction,
   onDismiss,
 }: QuotedMessageBarProps) {
+  const [expanded, setExpanded] = useState(false);
+
   return (
     <div className="border-b border-white/[0.08] px-3 pb-2.5 pt-2.5">
       <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0 flex-1 border-l-2 border-cyan-300 pl-3">
-          <p className="text-[11px] font-medium text-cyan-200">
-            Quoting {clientFirstName}
-          </p>
-          <p className="mt-0.5 line-clamp-2 whitespace-pre-wrap break-words text-[14px] leading-snug text-white">
+        <button
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          aria-expanded={expanded}
+          className="min-h-11 min-w-0 flex-1 border-l-2 border-cyan-300 pl-3 text-left transition hover:opacity-90"
+        >
+          <div className="flex items-center gap-1.5 text-[11px] font-medium text-cyan-200">
+            <span>Quoting {clientFirstName}</span>
+            {(quoteText.length > 110 || quoteText.includes("\n")) && (
+              <span className="inline-flex items-center gap-0.5 text-neutral-200">
+                · {expanded ? "Show less" : "Show full"}{" "}
+                {expanded ? (
+                  <ChevronUp className="h-3 w-3" />
+                ) : (
+                  <ChevronDown className="h-3 w-3" />
+                )}
+              </span>
+            )}
+          </div>
+          <p
+            className={
+              expanded
+                ? "mt-0.5 max-h-[40vh] overflow-y-auto pr-1 whitespace-pre-wrap break-words text-[14px] leading-relaxed text-white"
+                : "mt-0.5 line-clamp-2 whitespace-pre-wrap break-words text-[14px] leading-snug text-white"
+            }
+          >
             {quoteText}
           </p>
-        </div>
+        </button>
         <button
           type="button"
           onClick={onDismiss}
