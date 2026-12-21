@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -110,6 +111,58 @@ class NotesReadingTests(unittest.TestCase):
         finally:
             notes.api_request = orig
         self.assertEqual(captured["body"], {"summary": "Post the flyer.", "draft": "", "kind": "post"})
+
+    def test_parse_app_context_validates_and_filters(self) -> None:
+        self.assertIsNone(notes.parse_app_context("not-a-dict"))
+
+        valid_input = {
+            "appUrl": "https://example.com",
+            "showsManagerUrl": "https://shows.example.com",
+            "pages": [
+                {"name": "Home", "path": "/", "isHome": True},
+                "not-a-dict",
+                {"name": "Calendar", "path": "calendar", "isHome": False},
+            ],
+            "upcomingShows": [
+                {"title": "Show 1", "startsAt": "2026-12-25T19:00:00Z", "hasFlyer": True, "hasTicketLink": False, "performerCount": 5},
+                {"title": "Show 2", "startsAt": "2027-01-15T20:00:00Z", "hasFlyer": False, "hasTicketLink": False, "performerCount": "invalid"},
+                "not-a-dict",
+            ],
+        }
+        result = notes.parse_app_context(valid_input)
+        self.assertIsNotNone(result)
+        self.assertEqual(result["appUrl"], "https://example.com")
+        self.assertEqual(result["showsManagerUrl"], "https://shows.example.com")
+        self.assertEqual(len(result["pages"]), 2)
+        self.assertEqual(result["pages"][0]["name"], "Home")
+        self.assertEqual(result["pages"][1]["name"], "Calendar")
+        self.assertEqual(len(result["upcomingShows"]), 2)
+        self.assertEqual(result["upcomingShows"][0]["performerCount"], 5)
+        self.assertEqual(result["upcomingShows"][1]["performerCount"], 0)
+
+    def test_load_project_knowledge_reads_file_and_handles_missing(self) -> None:
+        missing_path = Path("non_existent_file_for_test.md")
+        self.assertEqual(notes.load_project_knowledge(missing_path), "")
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            file_path = Path(tmpdir) / "knowledge.md"
+            content = "  \n  Project Knowledge Content  \n  "
+            file_path.write_text(content, encoding="utf-8")
+            loaded = notes.load_project_knowledge(file_path)
+            self.assertEqual(loaded, content.strip())
+
+    def test_parse_note_keeps_feature_proposal_and_already_built(self) -> None:
+        feature_json = '{"kind": "website", "summary": "FEATURE PROPOSAL — Submissions\\nNeed: ...", "draft": "Draft for feature"}'
+        parsed_feature = notes.parse_note(feature_json)
+        self.assertEqual(parsed_feature["summary"], "FEATURE PROPOSAL — Submissions\nNeed: ...")
+        self.assertEqual(parsed_feature["draft"], "Draft for feature")
+
+        built_summary = "ALREADY BUILT: Ticket link field in Shows Manager."
+        built_draft = "Draft for built"
+        built_json = f'{{"kind": "website", "summary": "{built_summary}", "draft": "{built_draft}"}}'
+        parsed_built = notes.parse_note(built_json)
+        self.assertEqual(parsed_built["summary"], "ALREADY BUILT: Ticket link field in Shows Manager.")
+        self.assertEqual(parsed_built["draft"], "Draft for built")
 
 
 if __name__ == "__main__":

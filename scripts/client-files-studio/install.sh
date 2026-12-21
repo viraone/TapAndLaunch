@@ -34,6 +34,7 @@ ssh "$HOST" "mkdir -p \"$REMOTE_HOME/$REMOTE_SUPPORT\" \"$REMOTE_HOME/Library/La
 
 ssh "$HOST" "cat > \"$REMOTE_HOME/$REMOTE_SUPPORT/archive.py\"" < "$SCRIPT_DIR/archive.py"
 ssh "$HOST" "cat > \"$REMOTE_HOME/$REMOTE_SUPPORT/notes.py\"" < "$SCRIPT_DIR/notes.py"
+ssh "$HOST" "cat > \"$REMOTE_HOME/$REMOTE_SUPPORT/project-knowledge.md\"" < "$SCRIPT_DIR/project-knowledge.md"
 
 # The site checker is compiled on the Studio itself (it needs only Apple's command line tools).
 ssh "$HOST" "cat > \"$REMOTE_HOME/$REMOTE_SUPPORT/sitecheck.swift\"" < "$SCRIPT_DIR/sitecheck.swift"

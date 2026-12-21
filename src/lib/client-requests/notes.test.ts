@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
+vi.mock("@/lib/site", () => ({ siteOrigin: () => "https://tapandlaunch.com" }));
+vi.mock("@/lib/tenant", () => ({ getRootDomain: () => "tapandlaunch.com" }));
 
 const state = vi.hoisted(() => ({
   requestRows: [] as Record<string, unknown>[],
@@ -10,7 +12,7 @@ const state = vi.hoisted(() => ({
   selects: [] as { table: string; columns: string }[],
 }));
 
-import { loadEarlierContext, parseNoteBody, redactSensitiveSecrets, saveRequestNote } from "./notes";
+import { loadAppContext, loadEarlierContext, parseNoteBody, redactSensitiveSecrets, saveRequestNote } from "./notes";
 
 const originalRequestApps = process.env.CLIENT_REQUEST_APP_IDS;
 const originalChangeApps = process.env.CLIENT_CHANGE_APP_IDS;
@@ -175,5 +177,74 @@ describe("saveRequestNote kinds", () => {
       expect(m.updates[0].ai_summary).toBe("Your client asked about pricing.");
       expect(m.updates[0].ai_draft).toBe("Rate is [price].");
     }
+  });
+});
+
+describe("loadAppContext", () => {
+  it("shapes appUrl, showsManagerUrl, pages, and upcomingShows cleanly", async () => {
+    function makeBuilder(table: string): Record<string, unknown> {
+      const builder: Record<string, unknown> = {};
+      const resolve = () => {
+        if (table === "pages") {
+          return {
+            data: [{ name: "Home", path: "/", is_home: true }],
+            error: null,
+          };
+        }
+        if (table === "events") {
+          return {
+            data: [
+              {
+                id: "event-1",
+                title: "Friday Show",
+                starts_at: "2026-12-25T19:00:00.000Z",
+                image_url: "https://example.com/flyer.jpg",
+                ticket_url: null,
+              },
+            ],
+            error: null,
+          };
+        }
+        if (table === "event_performers") {
+          return {
+            data: [{ event_id: "event-1" }, { event_id: "event-1" }],
+            error: null,
+          };
+        }
+        return { data: [], error: null };
+      };
+      builder.select = () => builder;
+      builder.eq = () => builder;
+      builder.order = () => builder;
+      builder.gte = () => builder;
+      builder.in = () => builder;
+      builder.limit = () => Promise.resolve(resolve());
+      builder.then = (onFulfilled: (v: unknown) => unknown) => Promise.resolve(resolve()).then(onFulfilled);
+      return builder;
+    }
+
+    const admin = {
+      from: (table: string) => makeBuilder(table),
+    } as unknown as Parameters<typeof loadAppContext>[0];
+
+    const context = await loadAppContext(admin, {
+      id: "app-1",
+      slug: "myband",
+      custom_domain: null,
+      status: "published",
+    });
+
+    expect(context.appUrl).toBe("https://myband.tapandlaunch.com");
+    expect(context.showsManagerUrl).toBe("https://tapandlaunch.com/shows/app-1");
+    expect(context.pages).toEqual([{ name: "Home", path: "/", isHome: true }]);
+    expect(context.upcomingShows).toEqual([
+      {
+        title: "Friday Show",
+        startsAt: "2026-12-25T19:00:00.000Z",
+        hasFlyer: true,
+        hasTicketLink: false,
+        performerCount: 2,
+      },
+    ]);
   });
 });

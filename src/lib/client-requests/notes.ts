@@ -2,6 +2,8 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database } from "@/types/database";
+import { siteOrigin } from "@/lib/site";
+import { getRootDomain } from "@/lib/tenant";
 import { CLIENT_REQUEST_BUCKET, clientRequestAppIds, clientRequestsInboxPath, isClientChangesApp, isClientFlyerApp, isClientRequestsApp } from "./config";
 import { isFlyerImageFile, isReplacementFlyerFollowUp, type CaptionCandidateMessage } from "./flyer-caption";
 import { parseClientRequestFiles } from "./paths";
@@ -12,7 +14,7 @@ import { notifyOwnerPhones } from "./owner-push";
 export const NOTES_QUEUE_LIMIT = 10;
 
 /** How many earlier messages/replies the model gets as context. */
-export const NOTES_CONTEXT_LIMIT = 6;
+export const NOTES_CONTEXT_LIMIT = 20;
 
 /** Rows read to find ten requests that actually have a message or files. */
 const NOTES_SCAN_LIMIT = 100;
@@ -45,6 +47,19 @@ export interface NoteContextView {
   at: string;
 }
 
+export interface NoteAppContextView {
+  appUrl: string | null;
+  showsManagerUrl: string;
+  pages: { name: string; path: string; isHome: boolean }[];
+  upcomingShows: {
+    title: string;
+    startsAt: string;
+    hasFlyer: boolean;
+    hasTicketLink: boolean;
+    performerCount: number;
+  }[];
+}
+
 export interface NoteRequestView {
   id: string;
   appName: string;
@@ -56,10 +71,79 @@ export interface NoteRequestView {
   context: NoteContextView[];
   /** The editable text on that app's site, so the Studio can propose changes against real keys. */
   fields: { key: string; label: string; current: string; max: number }[];
+  appContext?: NoteAppContextView;
 }
 
 function filesOf(value: unknown): NoteFileView[] {
   return parseClientRequestFiles(value).map((file) => ({ name: file.name, type: file.type }));
+}
+
+export async function loadAppContext(
+  admin: SupabaseClient<Database>,
+  app: { id: string; slug: string; custom_domain: string | null; status: string }
+): Promise<NoteAppContextView> {
+  const showsManagerUrl = `${siteOrigin()}/shows/${app.id}`;
+
+  let appUrl: string | null = null;
+  if (app.status !== "published") {
+    appUrl = null;
+  } else if (app.custom_domain?.trim()) {
+    appUrl = `https://${app.custom_domain.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/+$/, "")}`;
+  } else {
+    const rootDomain = getRootDomain();
+    const protocol = rootDomain.startsWith("localhost") || rootDomain.startsWith("127.") ? "http" : "https";
+    appUrl = `${protocol}://${app.slug}.${rootDomain}`;
+  }
+
+  try {
+    const [pagesResult, eventsResult] = await Promise.all([
+      admin
+        .from("pages")
+        .select("name, path, is_home")
+        .eq("app_id", app.id)
+        .order("position", { ascending: true })
+        .limit(20),
+      admin
+        .from("events")
+        .select("id, title, starts_at, image_url, ticket_url")
+        .eq("app_id", app.id)
+        .gte("starts_at", new Date(Date.now() - 6 * 3600_000).toISOString())
+        .order("starts_at", { ascending: true })
+        .limit(10),
+    ]);
+
+    const pages = (pagesResult.data ?? []).map((row) => ({
+      name: row.name,
+      path: row.path,
+      isHome: row.is_home,
+    }));
+
+    const events = eventsResult.data ?? [];
+    const counts = new Map<string, number>();
+    if (events.length > 0) {
+      const eventIds = events.map((row) => row.id);
+      const { data: performerRows } = await admin
+        .from("event_performers")
+        .select("event_id")
+        .in("event_id", eventIds);
+      for (const row of performerRows ?? []) {
+        counts.set(row.event_id, (counts.get(row.event_id) ?? 0) + 1);
+      }
+    }
+
+    const upcomingShows = events.map((row) => ({
+      title: row.title,
+      startsAt: row.starts_at,
+      hasFlyer: Boolean(row.image_url),
+      hasTicketLink: Boolean(row.ticket_url),
+      performerCount: counts.get(row.id) ?? 0,
+    }));
+
+    return { appUrl, showsManagerUrl, pages, upcomingShows };
+  } catch (error) {
+    console.error("notes app context lookup failed:", error instanceof Error ? error.message : error);
+    return { appUrl, showsManagerUrl, pages: [], upcomingShows: [] };
+  }
 }
 
 export async function loadEarlierContext(
@@ -149,7 +233,7 @@ export async function listRequestsForNotes(
 
   const linkIds = [...new Set(pending.map((row) => row.link_id))];
   const [appResult, linkResult] = await Promise.all([
-    admin.from("apps").select("id, name").in("id", appIds),
+    admin.from("apps").select("id, name, slug, custom_domain, status").in("id", appIds),
     admin.from("client_request_links").select("id, client_name").in("id", linkIds),
   ]);
   if (appResult.error) throw new Error(`notes app lookup failed: ${appResult.error.message}`);
@@ -157,6 +241,22 @@ export async function listRequestsForNotes(
 
   const appNameById = new Map((appResult.data ?? []).map((app) => [app.id, app.name]));
   const clientNameById = new Map((linkResult.data ?? []).map((link) => [link.id, link.client_name]));
+
+  const appContextByAppId = new Map<string, NoteAppContextView>();
+  for (const appId of new Set(pending.map((row) => row.app_id))) {
+    const app = (appResult.data ?? []).find((a) => a.id === appId);
+    if (app) {
+      appContextByAppId.set(
+        appId,
+        await loadAppContext(admin, {
+          id: app.id,
+          slug: app.slug,
+          custom_domain: app.custom_domain,
+          status: app.status,
+        })
+      );
+    }
+  }
 
   const fieldsByAppId = new Map<string, NoteRequestView["fields"]>();
   for (const appId of new Set(pending.map((row) => row.app_id))) {
@@ -230,6 +330,7 @@ export async function listRequestsForNotes(
       files,
       context: await loadEarlierContext(admin, row.link_id, submittedAt),
       fields: fieldsByAppId.get(row.app_id) ?? [],
+      appContext: appContextByAppId.get(row.app_id),
     });
   }
   return requests;
