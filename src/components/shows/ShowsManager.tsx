@@ -2,9 +2,10 @@
 
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { CalendarPlus, Plus, X } from "lucide-react";
+import { CalendarPlus, Eye, ListChecks, Plus, X } from "lucide-react";
 import { ShowCard, type ShowCardTab } from "./ShowCard";
 import { EMPTY_FORM, ShowFormFields, formFromShow, toShowPayload, type ShowFormState } from "./ShowFormFields";
+import { LiveCalendarPreview } from "./LiveCalendarPreview";
 import type { ShowPerformerView, ShowView } from "@/lib/shows/types";
 
 function sortShows(list: ShowView[]): ShowView[] {
@@ -15,7 +16,15 @@ function sortShows(list: ShowView[]): ShowView[] {
  * Shared phone-first Shows & Comedians manager used by both the owner dashboard
  * (`/dashboard/apps/[appId]/events`) and a show manager's restricted login (`/shows/[appId]`).
  */
-export function ShowsManager({ appId, initialShows }: { appId: string; initialShows: ShowView[] }) {
+export function ShowsManager({
+  appId,
+  initialShows,
+  previewUrl,
+}: {
+  appId: string;
+  initialShows: ShowView[];
+  previewUrl?: string | null;
+}) {
   const [shows, setShows] = useState<ShowView[]>(() => sortShows(initialShows));
   const [filter, setFilter] = useState<"upcoming" | "past">("upcoming");
   const [adding, setAdding] = useState(initialShows.length === 0);
@@ -23,6 +32,9 @@ export function ShowsManager({ appId, initialShows }: { appId: string; initialSh
   const [expanded, setExpanded] = useState<{ id: string; tab: ShowCardTab } | null>(null);
   const [editForm, setEditForm] = useState<ShowFormState>(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
+  const [previewVersion, setPreviewVersion] = useState(0);
+  const [mobilePane, setMobilePane] = useState<"editor" | "preview">("editor");
+  const refreshPreview = () => setPreviewVersion((v) => v + 1);
 
   const [cutoffMs] = useState(() => Date.now() - 6 * 3600_000);
   const upcomingShows = useMemo(
@@ -66,6 +78,7 @@ export function ShowsManager({ appId, initialShows }: { appId: string; initialSh
         return;
       }
       setShows((prev) => sortShows([...prev, body.show!]));
+      refreshPreview();
       setAddForm(EMPTY_FORM);
       setAdding(false);
       setExpanded({ id: body.show.id, tab: "lineup" });
@@ -95,6 +108,7 @@ export function ShowsManager({ appId, initialShows }: { appId: string; initialSh
         return;
       }
       setShows((prev) => sortShows(prev.map((s) => (s.id === body.show!.id ? body.show! : s))));
+      refreshPreview();
       setExpanded(null);
       toast.success("Show updated");
     } finally {
@@ -113,6 +127,7 @@ export function ShowsManager({ appId, initialShows }: { appId: string; initialSh
         return;
       }
       setShows((prev) => prev.filter((s) => s.id !== show.id));
+      refreshPreview();
       if (expanded?.id === show.id) setExpanded(null);
       toast.success("Show deleted");
     } finally {
@@ -122,9 +137,10 @@ export function ShowsManager({ appId, initialShows }: { appId: string; initialSh
 
   function updatePerformers(showId: string, performers: ShowPerformerView[]) {
     setShows((prev) => prev.map((s) => (s.id === showId ? { ...s, performers } : s)));
+    refreshPreview();
   }
 
-  return (
+  const editorContent = (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="inline-flex rounded-full bg-slate-200/75 p-1 ring-1 ring-slate-200/80">
@@ -236,6 +252,56 @@ export function ShowsManager({ appId, initialShows }: { appId: string; initialSh
           ))}
         </div>
       )}
+    </div>
+  );
+
+  if (!previewUrl) {
+    return editorContent;
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex lg:hidden">
+        <div className="inline-flex w-full rounded-full bg-slate-200/75 p-1 ring-1 ring-slate-200/80">
+          <button
+            type="button"
+            onClick={() => setMobilePane("editor")}
+            className={`inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold transition ${
+              mobilePane === "editor"
+                ? "bg-white text-slate-900 shadow-sm"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            <ListChecks className="h-4 w-4" /> Shows
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobilePane("preview")}
+            className={`inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold transition ${
+              mobilePane === "preview"
+                ? "bg-white text-slate-900 shadow-sm"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            <Eye className="h-4 w-4" /> Live preview
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.2fr)] lg:items-start">
+        <div className={mobilePane === "preview" ? "hidden lg:block" : "block"}>
+          {editorContent}
+        </div>
+        <div
+          className={`${mobilePane === "editor" ? "hidden lg:block" : "block"} lg:sticky lg:top-24`}
+        >
+          <LiveCalendarPreview
+            url={previewUrl}
+            version={previewVersion}
+            onRefresh={refreshPreview}
+          />
+        </div>
+      </div>
     </div>
   );
 }
