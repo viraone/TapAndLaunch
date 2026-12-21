@@ -723,7 +723,7 @@ export function RequestsManager({
           </span>
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-[17px] font-semibold leading-tight tracking-tight">{title}</h1>
-            <p className="truncate text-xs text-neutral-400">
+            <p className="truncate text-xs text-neutral-200">
               {!link ? "No chat link yet" : chatMode === "deepseek" ? (
                 <>Private AI<span className="hidden sm:inline"> · never sent to client</span></>
               ) : newCount > 0 ? `${newCount} new` : "Private chat"}
@@ -1110,7 +1110,7 @@ export function RequestsManager({
                     rows={1}
                     aria-label="Ask DeepSeek"
                     placeholder={dsQuote ? "Ask something about this message…" : "Ask DeepSeek (private — never sent)…"}
-                    className="min-h-11 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 text-base leading-6 text-neutral-100 outline-none placeholder:text-neutral-500"
+                    className="min-h-11 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 text-base leading-6 text-white outline-none placeholder:text-neutral-300"
                   />
                   <button
                     type="submit"
