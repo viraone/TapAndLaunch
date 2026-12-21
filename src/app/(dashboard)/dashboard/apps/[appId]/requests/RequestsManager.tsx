@@ -88,7 +88,6 @@ export function RequestsManager({
   const [replacing, setReplacing] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [reply, setReply] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [changeNotes, setChangeNotes] = useState<Record<string, string>>({});
@@ -417,33 +416,6 @@ export function RequestsManager({
     }
   }
 
-  async function setStatus(message: OwnerChatMessage) {
-    if (updatingId) return;
-    const status = (message.status ?? "new") === "new" ? "done" : "new";
-    setUpdatingId(message.id);
-    setActionError(null);
-    try {
-      const res = await fetch(`/api/apps/${appId}/client-requests/${message.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status }),
-      });
-      const body = (await res.json().catch(() => null)) as { error?: string } | null;
-      if (!res.ok) {
-        setActionError(body?.error ?? "Couldn't update that message. Try again.");
-        return;
-      }
-      setMessages((current) =>
-        current.map((row) => (row.id === message.id ? { ...row, status } : row))
-      );
-      void refresh();
-    } catch {
-      setActionError("Couldn't update that message. Check your connection and try again.");
-    } finally {
-      setUpdatingId(null);
-    }
-  }
-
   function pickFiles(event: React.ChangeEvent<HTMLInputElement>) {
     setFiles(Array.from(event.target.files ?? []));
     setActionError(null);
@@ -769,26 +741,11 @@ export function RequestsManager({
                       )}
                       <MessageFiles files={message.files} removed={message.filesRemoved} from="client" />
                     </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-[11px] text-neutral-500/75 tabular-nums">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-2 px-1.5 text-[11px] text-neutral-500/75 tabular-nums">
                       <LocalTime iso={message.at} />
                       {message.archivedAt && !message.filesRemoved && message.files.length > 0 && (
                         <span>· On the Mac Studio</span>
                       )}
-                      <button
-                        type="button"
-                        onClick={() => setStatus(message)}
-                        disabled={updatingId !== null}
-                        className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 font-semibold transition disabled:opacity-60 ${
-                          isNew ? "bg-sky-500/15 text-sky-300 ring-1 ring-sky-400/20" : "bg-white/[0.04] text-neutral-400 hover:bg-white/[0.08]"
-                        }`}
-                      >
-                        {updatingId === message.id ? (
-                          <Loader2 className="h-3 w-3 animate-spin" />
-                        ) : (
-                          <Check className="h-3 w-3" />
-                        )}
-                        {isNew ? "Mark done" : "Done · reopen"}
-                      </button>
                     </div>
 
                     {message.change ? (
