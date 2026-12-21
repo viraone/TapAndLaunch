@@ -580,7 +580,9 @@ export function RequestsManager({
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-[17px] font-semibold leading-tight tracking-tight">{title}</h1>
             <p className="truncate text-xs text-neutral-400">
-              {!link ? "No chat link yet" : chatMode === "deepseek" ? "Private AI · never sent to client" : newCount > 0 ? `${newCount} new` : "Private chat"}
+              {!link ? "No chat link yet" : chatMode === "deepseek" ? (
+                <>Private AI<span className="hidden sm:inline"> · never sent to client</span></>
+              ) : newCount > 0 ? `${newCount} new` : "Private chat"}
             </p>
           </div>
           {link && (

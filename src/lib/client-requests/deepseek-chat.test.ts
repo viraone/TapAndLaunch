@@ -102,6 +102,7 @@ describe("buildDeepSeekSystemPrompt", () => {
     expect(prompt).toContain(JSON.stringify(featureChanges));
     expect(prompt).toContain("RECENT CLIENT THREAD");
     expect(prompt).toContain(JSON.stringify(recentThread));
+    expect(prompt).toContain("<<<REPLY>>>");
   });
 
   it("omits sections when knowledge is empty, appContext is null, and thread is empty", () => {

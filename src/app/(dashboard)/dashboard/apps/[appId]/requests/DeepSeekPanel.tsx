@@ -2,6 +2,7 @@
 
 import { Copy, Loader2, Lock, Sparkles, Trash2 } from "lucide-react";
 import type { OwnerAiMessageView } from "@/lib/client-requests/deepseek-types";
+import { parseDeepSeekAnswer, stripSimpleMarkdown } from "@/lib/client-requests/deepseek-reply";
 
 export interface DeepSeekPanelProps {
   clientFirstName: string;
@@ -97,23 +98,41 @@ export default function DeepSeekPanel({
             </li>
           ) : (
             <li key={msg.id} className="flex flex-col items-start">
-              <div className="max-w-[92%] rounded-[22px] rounded-bl-md bg-indigo-950/60 px-4 py-3 ring-1 ring-indigo-400/25">
-                <p className="mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-cyan-300/90">
-                  <Sparkles className="h-3 w-3" /> DeepSeek
-                </p>
-                <p className="whitespace-pre-wrap break-words text-[14px] leading-relaxed text-neutral-100">
-                  {msg.body}
-                </p>
-                <div className="mt-2.5 flex justify-end border-t border-white/[0.08] pt-2">
-                  <button
-                    type="button"
-                    onClick={() => onCopyToNoah(msg.body)}
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-white/[0.08] px-3.5 text-xs font-semibold text-cyan-200 transition hover:bg-white/15 hover:text-white"
-                  >
-                    <Copy className="h-3.5 w-3.5" /> Copy to {clientFirstName}
-                  </button>
-                </div>
-              </div>
+              {(() => {
+                const parsed = parseDeepSeekAnswer(msg.body);
+                const cleanNotes = stripSimpleMarkdown(parsed.notes);
+                return (
+                  <div className="max-w-[92%] rounded-[22px] rounded-bl-md bg-indigo-950/60 px-4 py-3 ring-1 ring-indigo-400/25">
+                    <p className="mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-cyan-300/90">
+                      <Sparkles className="h-3 w-3" /> DeepSeek · only you see this
+                    </p>
+                    {cleanNotes && (
+                      <p className="whitespace-pre-wrap break-words text-[13px] leading-relaxed text-neutral-200">
+                        {cleanNotes}
+                      </p>
+                    )}
+                    {parsed.reply !== null && (
+                      <div className={cleanNotes ? "mt-3 rounded-2xl bg-black/30 p-3.5 ring-1 ring-cyan-400/25" : "rounded-2xl bg-black/30 p-3.5 ring-1 ring-cyan-400/25"}>
+                        <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-cyan-300/90">
+                          Ready to send to {clientFirstName}
+                        </p>
+                        <p className="mt-1.5 whitespace-pre-wrap break-words text-[14px] leading-relaxed text-white">
+                          {parsed.reply}
+                        </p>
+                        <div className="mt-3 flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => onCopyToNoah(parsed.reply!)}
+                            className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-gradient-to-r from-indigo-500 to-cyan-500 px-4 text-xs font-semibold text-white shadow-sm shadow-indigo-500/25 transition hover:brightness-110 active:scale-95"
+                          >
+                            <Copy className="h-3.5 w-3.5" /> Copy to {clientFirstName}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </li>
           )
         )}
