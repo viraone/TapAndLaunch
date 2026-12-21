@@ -22,6 +22,8 @@ import { ChangeCard } from "./ChangeCard";
 import { isFlyerImageFile } from "@/lib/client-requests/flyer-caption";
 import { FlyerButton, isImageWaitingForScan } from "./FlyerButton";
 import { OwnerAlerts } from "./OwnerAlerts";
+import DeepSeekPanel from "./DeepSeekPanel";
+import { DEEPSEEK_MAX_BODY, type OwnerAiMessageView, type SendDeepSeekMessageBody } from "@/lib/client-requests/deepseek-types";
 
 export interface ClientRequestLinkView {
   id: string;
@@ -100,6 +102,15 @@ export function RequestsManager({
   // just-changed status.
   const latestRequest = useRef(0);
   const latestOwnerReplyAt = useMemo(() => getLatestOwnerReplyAt(messages), [messages]);
+
+  const clientFirstName = link?.clientName.split(" ")[0] || "Client";
+  const [chatMode, setChatMode] = useState<"noah" | "deepseek">("noah");
+  const [dsMessages, setDsMessages] = useState<OwnerAiMessageView[]>([]);
+  const [dsLoaded, setDsLoaded] = useState(false);
+  const [dsLoading, setDsLoading] = useState(false);
+  const [dsSending, setDsSending] = useState(false);
+  const [dsError, setDsError] = useState<string | null>(null);
+  const [dsDraft, setDsDraft] = useState("");
 
   // The owner's browser needs the same direct-to-Supabase upload the client's form uses.
   const supabase = useMemo(
@@ -199,7 +210,7 @@ export function RequestsManager({
     if (!box) return;
     box.style.height = "auto";
     box.style.height = `${Math.min(box.scrollHeight, 160)}px`;
-  }, [reply]);
+  }, [reply, dsDraft, chatMode]);
 
   async function copyLink() {
     if (!link) return;
@@ -210,6 +221,82 @@ export function RequestsManager({
     } catch {
       toast.error("Couldn't copy. Press and hold the link to copy it.");
     }
+  }
+
+  async function loadDeepSeek() {
+    if (dsLoaded || dsLoading) return;
+    setDsLoading(true);
+    setDsError(null);
+    try {
+      const res = await fetch(`/api/apps/${appId}/client-requests/deepseek`, { cache: "no-store" });
+      const body = (await res.json().catch(() => null)) as { messages?: OwnerAiMessageView[]; error?: string } | null;
+      if (!res.ok) {
+        setDsError(body?.error ?? "Couldn't load DeepSeek chat.");
+        return;
+      }
+      setDsMessages(body?.messages ?? []);
+      setDsLoaded(true);
+    } catch {
+      setDsError("Couldn't load DeepSeek chat.");
+    } finally {
+      setDsLoading(false);
+    }
+  }
+
+  async function sendDeepSeek(text: string) {
+    const trimmed = text.trim();
+    if (!trimmed || dsSending) return;
+    setDsSending(true);
+    setDsError(null);
+    try {
+      const payload: SendDeepSeekMessageBody = { body: trimmed };
+      const res = await fetch(`/api/apps/${appId}/client-requests/deepseek`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const body = (await res.json().catch(() => null)) as {
+        userMessage?: OwnerAiMessageView;
+        assistantMessage?: OwnerAiMessageView;
+        error?: string;
+      } | null;
+      if (!res.ok) {
+        setDsError(body?.error ?? "Couldn't reach DeepSeek.");
+        return;
+      }
+      const appended: OwnerAiMessageView[] = [];
+      if (body?.userMessage) appended.push(body.userMessage);
+      if (body?.assistantMessage) appended.push(body.assistantMessage);
+      if (appended.length > 0) {
+        setDsMessages((current) => [...current, ...appended]);
+      }
+      setDsDraft("");
+    } catch {
+      setDsError("Couldn't reach DeepSeek.");
+    } finally {
+      setDsSending(false);
+    }
+  }
+
+  async function clearDeepSeek() {
+    if (!window.confirm("Clear your private DeepSeek chat history?")) return;
+    try {
+      const res = await fetch(`/api/apps/${appId}/client-requests/deepseek`, { method: "DELETE" });
+      const body = (await res.json().catch(() => null)) as { error?: string } | null;
+      if (!res.ok) {
+        setDsError(body?.error ?? "Couldn't clear DeepSeek chat.");
+        return;
+      }
+      setDsMessages([]);
+    } catch {
+      setDsError("Couldn't clear DeepSeek chat.");
+    }
+  }
+
+  function copyToNoah(text: string) {
+    setReply(text);
+    setChatMode("noah");
+    toast.success(`Copied to ${clientFirstName}’s message box`);
   }
 
   async function sendSuggestedReply(messageId: string, draft: string) {
@@ -514,16 +601,51 @@ export function RequestsManager({
           </Link>
           <span
             aria-hidden
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-indigo-500 to-pink-500 text-sm font-bold text-white"
+            className="hidden sm:grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-indigo-500 to-pink-500 text-sm font-bold text-white"
           >
             {initials}
           </span>
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-[17px] font-semibold leading-tight tracking-tight">{title}</h1>
             <p className="truncate text-xs text-neutral-400">
-              {!link ? "No chat link yet" : newCount > 0 ? `${newCount} new` : "Private chat"}
+              {!link ? "No chat link yet" : chatMode === "deepseek" ? "Private AI · never sent to client" : newCount > 0 ? `${newCount} new` : "Private chat"}
             </p>
           </div>
+          {link && (
+            <div
+              role="group"
+              aria-label="Chat target"
+              className="inline-flex shrink-0 items-center rounded-full bg-white/[0.06] p-0.5 ring-1 ring-white/10"
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  setChatMode("deepseek");
+                  void loadDeepSeek();
+                }}
+                aria-pressed={chatMode === "deepseek"}
+                className={`min-h-11 rounded-full px-3 text-xs font-semibold transition ${
+                  chatMode === "deepseek"
+                    ? "bg-gradient-to-r from-indigo-500 to-cyan-500 text-white shadow-sm"
+                    : "text-neutral-300 hover:text-white"
+                }`}
+              >
+                DeepSeek
+              </button>
+              <button
+                type="button"
+                onClick={() => setChatMode("noah")}
+                aria-pressed={chatMode === "noah"}
+                className={`min-h-11 rounded-full px-3 text-xs font-semibold transition ${
+                  chatMode === "noah"
+                    ? "bg-gradient-to-r from-purple-500 to-pink-500 text-white shadow-sm"
+                    : "text-neutral-300 hover:text-white"
+                }`}
+              >
+                {clientFirstName}
+              </button>
+            </div>
+          )}
           {link && (
             <button
               type="button"
@@ -549,8 +671,19 @@ export function RequestsManager({
           lastScrollTop.current = box.scrollTop;
         }}
       >
-        <div ref={listRef} className="mx-auto flex min-h-full w-full max-w-2xl flex-col justify-end gap-4">
-          {!link ? (
+        <div ref={listRef} className={`mx-auto flex min-h-full w-full max-w-2xl flex-col gap-4 ${link && chatMode === "deepseek" && dsMessages.length === 0 ? "justify-start" : "justify-end"}`}>
+          {link && chatMode === "deepseek" ? (
+            <DeepSeekPanel
+              clientFirstName={clientFirstName}
+              messages={dsMessages}
+              loading={dsLoading}
+              sending={dsSending}
+              error={dsError}
+              onQuickPrompt={(prompt) => void sendDeepSeek(prompt)}
+              onCopyToNoah={copyToNoah}
+              onClear={() => void clearDeepSeek()}
+            />
+          ) : !link ? (
             <form onSubmit={createLink} className="my-auto space-y-4 rounded-3xl bg-white/5 p-5 ring-1 ring-white/10">
               <p className="text-sm leading-relaxed text-neutral-300">
                 Make a private link for one client. They can send photos, videos or a note, and you can reply here.
@@ -731,81 +864,124 @@ export function RequestsManager({
 
       {link && (
         <form
-          onSubmit={sendReply}
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (chatMode === "deepseek") {
+              void sendDeepSeek(dsDraft);
+            } else {
+              void sendReply(e);
+            }
+          }}
           className="shrink-0 border-t border-white/[0.08] bg-neutral-950/90 px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3 backdrop-blur-xl"
         >
           <div className="mx-auto w-full max-w-2xl">
-            {files.length > 0 && (
-              <ul className="mb-2 flex flex-wrap gap-1.5">
-                {files.map((file, index) => (
-                  <li
-                    key={`${file.name}-${file.size}-${index}`}
-                    className="flex min-w-0 max-w-full items-center gap-1.5 rounded-full bg-white/10 py-1 pl-3 pr-1.5 text-xs font-medium text-neutral-300"
+            {chatMode === "noah" && (
+              <>
+                {files.length > 0 && (
+                  <ul className="mb-2 flex flex-wrap gap-1.5">
+                    {files.map((file, index) => (
+                      <li
+                        key={`${file.name}-${file.size}-${index}`}
+                        className="flex min-w-0 max-w-full items-center gap-1.5 rounded-full bg-white/10 py-1 pl-3 pr-1.5 text-xs font-medium text-neutral-300"
+                      >
+                        <span className="truncate">{displayFileName(file.name, file.type)}</span>
+                        <button
+                          type="button"
+                          onClick={() => removeFile(index)}
+                          disabled={sendingReply}
+                          aria-label={`Remove ${file.name}`}
+                          className="grid h-11 w-11 -my-2 -mr-1.5 shrink-0 place-items-center rounded-full text-neutral-400 transition hover:bg-white/10 hover:text-white disabled:opacity-50"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                {actionError && (
+                  <p role="alert" className="mb-2 rounded-2xl bg-red-500/10 px-4 py-2.5 text-sm text-red-300">
+                    {actionError}
+                  </p>
+                )}
+                {progress && !actionError && (
+                  <p role="status" className="mb-2 flex items-center gap-2 px-1 text-sm text-neutral-400">
+                    <Loader2 className="h-4 w-4 animate-spin" /> {progress}
+                  </p>
+                )}
+              </>
+            )}
+
+            <div
+              className={`flex items-end gap-1.5 rounded-[28px] p-1.5 ring-1 ${
+                chatMode === "deepseek"
+                  ? "bg-indigo-950/60 ring-indigo-400/40 focus-within:ring-cyan-400/60"
+                  : "bg-white/[0.06] ring-white/10 focus-within:ring-purple-400/50"
+              }`}
+            >
+              {chatMode === "noah" && (
+                <>
+                  <input
+                    ref={fileInputRef}
+                    id="owner-chat-files"
+                    type="file"
+                    multiple
+                    accept={CLIENT_REQUEST_ACCEPT}
+                    onChange={pickFiles}
+                    aria-label="Attach photos or videos"
+                    className="sr-only"
+                    disabled={sendingReply}
+                  />
+                  <label
+                    htmlFor="owner-chat-files"
+                    className={`grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full text-neutral-300 transition hover:bg-white/10 hover:text-white ${
+                      sendingReply ? "pointer-events-none opacity-40" : ""
+                    }`}
                   >
-                    <span className="truncate">{displayFileName(file.name, file.type)}</span>
-                    <button
-                      type="button"
-                      onClick={() => removeFile(index)}
-                      disabled={sendingReply}
-                      aria-label={`Remove ${file.name}`}
-                      className="grid h-11 w-11 -my-2 -mr-1.5 shrink-0 place-items-center rounded-full text-neutral-400 transition hover:bg-white/10 hover:text-white disabled:opacity-50"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            {actionError && (
-              <p role="alert" className="mb-2 rounded-2xl bg-red-500/10 px-4 py-2.5 text-sm text-red-300">
-                {actionError}
-              </p>
-            )}
-            {progress && !actionError && (
-              <p role="status" className="mb-2 flex items-center gap-2 px-1 text-sm text-neutral-400">
-                <Loader2 className="h-4 w-4 animate-spin" /> {progress}
-              </p>
-            )}
-
-            <div className="flex items-end gap-1.5 rounded-[28px] bg-white/[0.06] p-1.5 ring-1 ring-white/10 focus-within:ring-purple-400/50">
-              <input
-                ref={fileInputRef}
-                id="owner-chat-files"
-                type="file"
-                multiple
-                accept={CLIENT_REQUEST_ACCEPT}
-                onChange={pickFiles}
-                aria-label="Attach photos or videos"
-                className="sr-only"
-                disabled={sendingReply}
-              />
-              <label
-                htmlFor="owner-chat-files"
-                className={`grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full text-neutral-300 transition hover:bg-white/10 hover:text-white ${
-                  sendingReply ? "pointer-events-none opacity-40" : ""
-                }`}
-              >
-                <Paperclip className="h-5 w-5" />
-              </label>
-              <textarea
-                ref={replyRef}
-                value={reply}
-                onChange={(event) => setReply(event.target.value)}
-                maxLength={CLIENT_REPLY_MAX_BODY}
-                rows={1}
-                aria-label={`Reply to ${link.clientName}`}
-                placeholder={`Message ${link.clientName.split(" ")[0]}…`}
-                className="min-h-11 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 text-base leading-6 text-neutral-100 outline-none placeholder:text-neutral-500"
-              />
-              <button
-                type="submit"
-                disabled={sendingReply || (!reply.trim() && files.length === 0)}
-                aria-label="Send reply"
-                className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 text-white shadow-md shadow-fuchsia-500/25 transition hover:brightness-110 active:scale-95 disabled:opacity-35 disabled:shadow-none"
-              >
-                {sendingReply ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowUp className="h-5 w-5" strokeWidth={2.5} />}
-              </button>
+                    <Paperclip className="h-5 w-5" />
+                  </label>
+                  <textarea
+                    ref={replyRef}
+                    value={reply}
+                    onChange={(event) => setReply(event.target.value)}
+                    maxLength={CLIENT_REPLY_MAX_BODY}
+                    rows={1}
+                    aria-label={`Reply to ${link.clientName}`}
+                    placeholder={`Message ${link.clientName.split(" ")[0]}…`}
+                    className="min-h-11 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 text-base leading-6 text-neutral-100 outline-none placeholder:text-neutral-500"
+                  />
+                  <button
+                    type="submit"
+                    disabled={sendingReply || (!reply.trim() && files.length === 0)}
+                    aria-label="Send reply"
+                    className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 text-white shadow-md shadow-fuchsia-500/25 transition hover:brightness-110 active:scale-95 disabled:opacity-35 disabled:shadow-none"
+                  >
+                    {sendingReply ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowUp className="h-5 w-5" strokeWidth={2.5} />}
+                  </button>
+                </>
+              )}
+              {chatMode === "deepseek" && (
+                <>
+                  <textarea
+                    ref={replyRef}
+                    value={dsDraft}
+                    onChange={(event) => setDsDraft(event.target.value)}
+                    maxLength={DEEPSEEK_MAX_BODY}
+                    rows={1}
+                    aria-label="Ask DeepSeek"
+                    placeholder="Ask DeepSeek (private — never sent)…"
+                    className="min-h-11 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 text-base leading-6 text-neutral-100 outline-none placeholder:text-neutral-500"
+                  />
+                  <button
+                    type="submit"
+                    disabled={dsSending || !dsDraft.trim()}
+                    aria-label="Ask DeepSeek"
+                    className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-indigo-500 to-cyan-500 text-white shadow-md shadow-indigo-500/25 transition hover:brightness-110 active:scale-95 disabled:opacity-35 disabled:shadow-none"
+                  >
+                    {dsSending ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowUp className="h-5 w-5" strokeWidth={2.5} />}
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </form>

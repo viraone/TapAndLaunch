@@ -1301,6 +1301,23 @@ export interface Database {
         Update: Partial<Database["public"]["Tables"]["event_managers"]["Row"]>;
         Relationships: [];
       };
+      owner_ai_chat_messages: {
+        Row: {
+          id: string;
+          app_id: string;
+          role: "user" | "assistant";
+          body: string;
+          created_by: string | null;
+          created_at: string;
+        };
+        Insert: Partial<Database["public"]["Tables"]["owner_ai_chat_messages"]["Row"]> & {
+          app_id: string;
+          role: "user" | "assistant";
+          body: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["owner_ai_chat_messages"]["Row"]>;
+        Relationships: [];
+      };
       event_performers: {
         Row: {
           id: string;
