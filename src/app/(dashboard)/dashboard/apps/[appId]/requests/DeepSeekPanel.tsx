@@ -1,6 +1,7 @@
 "use client";
 
-import { Check, Loader2, Lock, Send, Sparkles, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { Check, Copy, Loader2, Lock, Send, Sparkles, Trash2 } from "lucide-react";
 import type { OwnerAiMessageView } from "@/lib/client-requests/deepseek-types";
 import { parseDeepSeekAnswer, stripSimpleMarkdown } from "@/lib/client-requests/deepseek-reply";
 
@@ -67,6 +68,18 @@ export default function DeepSeekPanel({
   sentMessageIds,
   sentReplyTexts,
 }: DeepSeekPanelProps) {
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  async function copyNotes(id: string, text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(id);
+      setTimeout(() => setCopiedId((cur) => (cur === id ? null : cur)), 1800);
+    } catch {
+      // Ignore clipboard failures in restricted environments.
+    }
+  }
+
   return (
     <div className="flex flex-col">
       <div className="mb-5 flex items-center justify-between gap-2">
@@ -143,10 +156,30 @@ export default function DeepSeekPanel({
                 const cleanNotes = stripSimpleMarkdown(parsed.notes);
                 return (
                   <div className="w-full max-w-[92%]">
-                    <div className="flex items-center gap-1.5">
-                      <Sparkles className="h-3.5 w-3.5 text-cyan-300" />
-                      <span className="text-xs font-semibold text-white">DeepSeek</span>
-                      <span className="text-[11px] text-neutral-100">· private</span>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <Sparkles className="h-3.5 w-3.5 text-cyan-300" />
+                        <span className="text-xs font-semibold text-white">DeepSeek</span>
+                        <span className="text-[11px] text-neutral-100">· private</span>
+                      </div>
+                      {cleanNotes && (
+                        <button
+                          type="button"
+                          onClick={() => void copyNotes(msg.id, cleanNotes)}
+                          aria-label="Copy DeepSeek note"
+                          className="inline-flex min-h-11 -my-2.5 items-center gap-1 rounded-full px-2.5 text-[11px] font-medium text-neutral-100 transition hover:bg-white/10 hover:text-white active:scale-95"
+                        >
+                          {copiedId === msg.id ? (
+                            <>
+                              <Check className="h-3.5 w-3.5 text-emerald-300" /> Copied
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3.5 w-3.5" /> Copy
+                            </>
+                          )}
+                        </button>
+                      )}
                     </div>
                     {cleanNotes && (
                       <p className="mt-2 whitespace-pre-wrap break-words text-[15px] leading-[1.65] text-white">

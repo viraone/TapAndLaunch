@@ -3,7 +3,12 @@ export interface ParsedDeepSeekAnswer {
   reply: string | null;
 }
 
-export type DeepSeekQuoteAction = "scope" | "estimate" | "reply";
+export type DeepSeekQuoteAction = "scope" | "estimate" | "reply" | "qwen-spec";
+
+export interface QuotedMessageItem {
+  id: string;
+  text: string;
+}
 
 export interface QuoteMessageInput {
   body: string;
@@ -47,6 +52,8 @@ export function buildDeepSeekQuotePrompt(
     lead = `Scope this request from ${clientFirstName} as a feature (requirements, edge cases, UI/DB notes):`;
   } else if (action === "estimate") {
     lead = `Estimate effort and complexity for this request from ${clientFirstName} (small/medium/large, steps, risks):`;
+  } else if (action === "qwen-spec") {
+    lead = `Write a tight, copyable coding spec for Mac Studio Qwen3.8-Flash-Next-oQ4e-mtp to build this request from ${clientFirstName}. Split into small tasks (1-2 editable files per task, ~100-150 lines max per new React component), share Zod z.input request types, list real reference files to pass, flag nullable return types, check res.ok + body.error in UI, use min-h-11 controls, and specify vitest unit tests:`;
   } else {
     lead = `Draft a short, friendly reply to ${clientFirstName} about this message:`;
   }
@@ -118,6 +125,65 @@ export function findDraftPlaceholders(text: string): string[] {
     found.push(`[${inner}]`);
   }
   return found;
+}
+
+export function formatQuotedMessagesText(quotes: QuotedMessageItem[]): string {
+  if (quotes.length === 0) {
+    return "";
+  }
+  if (quotes.length === 1) {
+    return quotes[0].text.trim();
+  }
+  return quotes
+    .map((q, i) => `${i + 1}. ${q.text.trim()}`)
+    .join("\n\n");
+}
+
+export function buildTodoFromQuotes(
+  quotes: QuotedMessageItem[],
+  clientFirstName: string
+): { title: string; note: string | null } {
+  const combined = formatQuotedMessagesText(quotes);
+
+  if (!combined) {
+    return {
+      title: `Follow up with ${clientFirstName}`,
+      note: null,
+    };
+  }
+
+  const lines = combined.split("\n");
+  let firstLine = "";
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (trimmed) {
+      firstLine = trimmed;
+      break;
+    }
+  }
+
+  firstLine = firstLine.replace(/\s+/g, " ");
+  firstLine = firstLine.replace(/^\d+\.\s+/, "");
+
+  let title: string;
+  if (firstLine.length <= 76) {
+    title = firstLine;
+  } else {
+    const slice = firstLine.slice(0, 76);
+    const lastSpace = slice.lastIndexOf(" ");
+    if (lastSpace > 35) {
+      title = slice.slice(0, lastSpace) + "…";
+    } else {
+      title = slice + "…";
+    }
+  }
+
+  let note: string | null = null;
+  if (quotes.length > 1 || combined.length > title.length) {
+    note = combined.slice(0, 500);
+  }
+
+  return { title, note };
 }
 
 export function parseDeepSeekAnswer(raw: string): ParsedDeepSeekAnswer {

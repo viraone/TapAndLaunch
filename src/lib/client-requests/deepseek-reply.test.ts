@@ -6,6 +6,9 @@ import {
   buildDeepSeekQuotePrompt,
   attachQuoteToDeepSeekBody,
   findDraftPlaceholders,
+  formatQuotedMessagesText,
+  buildTodoFromQuotes,
+  QuotedMessageItem,
 } from "./deepseek-reply";
 
 describe("parseDeepSeekAnswer", () => {
@@ -102,6 +105,77 @@ describe("buildDeepSeekQuotePrompt", () => {
     const result = buildDeepSeekQuotePrompt("reply", longQuote, "John", 50);
     expect(result.length).toBeLessThanOrEqual(50);
     expect(result).toContain("Draft a short, friendly reply to John");
+  });
+
+  it("formats qwen-spec prompt correctly", () => {
+    const result = buildDeepSeekQuotePrompt("qwen-spec", "Quote text", "John", 1000);
+    expect(result).toContain("Mac Studio");
+    expect(result).toContain("Qwen");
+    expect(result).toContain("Zod");
+    expect(result).toContain("min-h-11");
+    expect(result).toContain("Quote text");
+  });
+
+  it("clips qwen-spec prompt when it exceeds maxLen", () => {
+    const longQuote = "A".repeat(100);
+    const result = buildDeepSeekQuotePrompt("qwen-spec", longQuote, "John", 50);
+    expect(result.length).toBeLessThanOrEqual(50);
+    expect(result).toContain("Mac Studio");
+  });
+});
+
+describe("formatQuotedMessagesText", () => {
+  it("returns empty string for empty array", () => {
+    expect(formatQuotedMessagesText([])).toBe("");
+  });
+
+  it("returns trimmed text for single item without numbering", () => {
+    const quotes: QuotedMessageItem[] = [{ id: "1", text: "  Hello  " }];
+    expect(formatQuotedMessagesText(quotes)).toBe("Hello");
+  });
+
+  it("returns numbered items for multiple items", () => {
+    const quotes: QuotedMessageItem[] = [
+      { id: "1", text: "First" },
+      { id: "2", text: "Second" },
+    ];
+    expect(formatQuotedMessagesText(quotes)).toBe("1. First\n\n2. Second");
+  });
+});
+
+describe("buildTodoFromQuotes", () => {
+  it("returns fallback title and null note for empty quotes", () => {
+    const result = buildTodoFromQuotes([], "John");
+    expect(result.title).toBe("Follow up with John");
+    expect(result.note).toBeNull();
+  });
+
+  it("returns short single message title and null note", () => {
+    const quotes: QuotedMessageItem[] = [{ id: "1", text: "Short message" }];
+    const result = buildTodoFromQuotes(quotes, "John");
+    expect(result.title).toBe("Short message");
+    expect(result.note).toBeNull();
+  });
+
+  it("clips long single message title on word boundary and populates note", () => {
+    const longText = "This is a very long message that definitely exceeds seventy six characters in length and should be clipped properly.";
+    const quotes: QuotedMessageItem[] = [{ id: "1", text: longText }];
+    const result = buildTodoFromQuotes(quotes, "John");
+    expect(result.title.endsWith("…")).toBe(true);
+    expect(result.title.length).toBeLessThanOrEqual(77);
+    expect(result.note).not.toBeNull();
+    expect(result.note!.length).toBeLessThanOrEqual(500);
+  });
+
+  it("strips leading numbering from multi-message and caps note at 500 chars", () => {
+    const quotes: QuotedMessageItem[] = [
+      { id: "1", text: "First message" },
+      { id: "2", text: "Second message" },
+    ];
+    const result = buildTodoFromQuotes(quotes, "John");
+    expect(result.title).toBe("First message");
+    expect(result.note).not.toBeNull();
+    expect(result.note!.length).toBeLessThanOrEqual(500);
   });
 });
 

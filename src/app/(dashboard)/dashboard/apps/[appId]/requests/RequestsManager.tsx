@@ -26,7 +26,7 @@ import DeepSeekPanel from "./DeepSeekPanel";
 import { DEEPSEEK_MAX_BODY, type OwnerAiMessageView, type SendDeepSeekMessageBody } from "@/lib/client-requests/deepseek-types";
 import { QuotedMessageBar } from "./QuotedMessageBar";
 import { QuickReplyModal } from "./QuickReplyModal";
-import { attachQuoteToDeepSeekBody, buildDeepSeekQuotePrompt, buildDeepSeekQuoteText, type DeepSeekQuoteAction } from "@/lib/client-requests/deepseek-reply";
+import { attachQuoteToDeepSeekBody, buildDeepSeekQuotePrompt, buildDeepSeekQuoteText, buildTodoFromQuotes, formatQuotedMessagesText, type DeepSeekQuoteAction, type QuotedMessageItem } from "@/lib/client-requests/deepseek-reply";
 import { OpenItemsTray } from "./OpenItemsTray";
 import type { CreateOpenItemBody, OpenItemView, UpdateOpenItemBody } from "@/lib/client-requests/open-items";
 
@@ -40,6 +40,7 @@ export interface ClientRequestLinkView {
 
 const POLL_MS = 20_000;
 const SCAN_POLL_MS = 5_000;
+const MAX_DS_QUOTES = 5;
 
 interface UploadSlot {
   path: string;
@@ -115,7 +116,8 @@ export function RequestsManager({
   const [dsSending, setDsSending] = useState(false);
   const [dsError, setDsError] = useState<string | null>(null);
   const [dsDraft, setDsDraft] = useState("");
-  const [dsQuote, setDsQuote] = useState<string | null>(null);
+  const [dsQuotes, setDsQuotes] = useState<QuotedMessageItem[]>([]);
+  const [addingQuotedTodo, setAddingQuotedTodo] = useState(false);
   const [quickReply, setQuickReply] = useState<{ text: string; messageId: string | null } | null>(null);
   const [quickReplySending, setQuickReplySending] = useState(false);
   const [quickReplyError, setQuickReplyError] = useState<string | null>(null);
@@ -500,22 +502,63 @@ export function RequestsManager({
   }
 
   function quoteToDeepSeek(message: OwnerChatMessage) {
-    setDsQuote(
-      buildDeepSeekQuoteText({
-        body: message.body,
-        fileCount: message.files.length,
-        aiSummary: message.aiSummary,
-      })
-    );
+    const text = buildDeepSeekQuoteText({
+      body: message.body,
+      fileCount: message.files.length,
+      aiSummary: message.aiSummary,
+    });
+    setDsQuotes((current) => {
+      if (current.some((q) => q.id === message.id)) {
+        return current;
+      }
+      if (current.length >= MAX_DS_QUOTES) {
+        toast.error(`You can quote up to ${MAX_DS_QUOTES} messages at once.`);
+        return current;
+      }
+      if (current.length >= 1) {
+        toast.success(`Added (${current.length + 1} quoted)`);
+      }
+      return [...current, { id: message.id, text }];
+    });
     setChatMode("deepseek");
     void loadDeepSeek();
   }
 
+  function removeOneQuote(id: string) {
+    setDsQuotes((current) => current.filter((q) => q.id !== id));
+  }
+
   async function sendQuoteAction(action: DeepSeekQuoteAction) {
-    if (!dsQuote || dsSending) return;
-    const prompt = buildDeepSeekQuotePrompt(action, dsQuote, clientFirstName, DEEPSEEK_MAX_BODY);
+    if (dsQuotes.length === 0 || dsSending) return;
+    const combined = formatQuotedMessagesText(dsQuotes);
+    const prompt = buildDeepSeekQuotePrompt(action, combined, clientFirstName, DEEPSEEK_MAX_BODY);
     const sent = await sendDeepSeek(prompt);
-    if (sent) setDsQuote(null);
+    if (sent) setDsQuotes([]);
+  }
+
+  async function addQuotedToOpenItems() {
+    if (dsQuotes.length === 0 || addingQuotedTodo) return;
+    setAddingQuotedTodo(true);
+    try {
+      const { title, note } = buildTodoFromQuotes(dsQuotes, clientFirstName);
+      const payload: CreateOpenItemBody = { title, note };
+      const res = await fetch(`/api/apps/${appId}/client-requests/open-items`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const body = (await res.json().catch(() => null)) as { item?: OpenItemView; error?: string } | null;
+      if (!res.ok || !body?.item) {
+        setOpenItemsError(body?.error ?? "Couldn't add that item.");
+        toast.error(body?.error ?? "Couldn't add that item.");
+        return;
+      }
+      setOpenItemsError(null);
+      setOpenItems((current) => [body.item as OpenItemView, ...current]);
+      toast.success("Added to Open items ✓");
+    } finally {
+      setAddingQuotedTodo(false);
+    }
   }
 
   async function sendSuggestedReply(messageId: string, draft: string) {
@@ -990,14 +1033,31 @@ export function RequestsManager({
                       {message.archivedAt && !message.filesRemoved && message.files.length > 0 && (
                         <span>· On the Mac Studio</span>
                       )}
-                      <button
-                        type="button"
-                        onClick={() => quoteToDeepSeek(message)}
-                        aria-label={`Ask DeepSeek about this message from ${clientFirstName}`}
-                        className="inline-flex min-h-11 -my-2.5 items-center gap-1 rounded-full px-2 text-[11px] font-medium text-cyan-200 transition hover:bg-indigo-500/15 hover:text-cyan-200 active:scale-95"
-                      >
-                        <Sparkles className="h-3 w-3" /> Ask DeepSeek
-                      </button>
+                      {(() => {
+                        const isQuoted = dsQuotes.some((q) => q.id === message.id);
+                        if (isQuoted) {
+                          return (
+                            <button
+                              type="button"
+                              onClick={() => removeOneQuote(message.id)}
+                              aria-label={`Remove quote for this message from ${clientFirstName}`}
+                              className="inline-flex min-h-11 -my-2.5 items-center gap-1 rounded-full bg-emerald-500/15 px-2 text-[11px] font-medium text-emerald-200 ring-1 ring-emerald-300/30 transition hover:bg-emerald-500/25 active:scale-95"
+                            >
+                              <Check className="h-3 w-3 text-emerald-300" /> Quoted ({dsQuotes.length})
+                            </button>
+                          );
+                        }
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => quoteToDeepSeek(message)}
+                            aria-label={`Ask DeepSeek about this message from ${clientFirstName}`}
+                            className="inline-flex min-h-11 -my-2.5 items-center gap-1 rounded-full px-2 text-[11px] font-medium text-cyan-200 transition hover:bg-indigo-500/15 hover:text-cyan-200 active:scale-95"
+                          >
+                            <Sparkles className="h-3 w-3" /> Ask DeepSeek
+                          </button>
+                        );
+                      })()}
                     </div>
 
                     {message.change ? (
@@ -1078,11 +1138,11 @@ export function RequestsManager({
             if (chatMode === "deepseek") {
               const trimmed = dsDraft.trim();
               if (!trimmed) return;
-              const text = dsQuote
-                ? attachQuoteToDeepSeekBody(dsQuote, trimmed, clientFirstName, DEEPSEEK_MAX_BODY)
+              const text = dsQuotes.length > 0
+                ? attachQuoteToDeepSeekBody(formatQuotedMessagesText(dsQuotes), trimmed, clientFirstName, DEEPSEEK_MAX_BODY)
                 : trimmed;
               void sendDeepSeek(text).then((sent) => {
-                if (sent) setDsQuote(null);
+                if (sent) setDsQuotes([]);
               });
             } else {
               void sendReply(e);
@@ -1135,13 +1195,16 @@ export function RequestsManager({
                   : "bg-white/[0.09] ring-white/[0.18] focus-within:ring-purple-400/50"
               }`}
             >
-              {chatMode === "deepseek" && dsQuote && (
+              {chatMode === "deepseek" && dsQuotes.length > 0 && (
                 <QuotedMessageBar
                   clientFirstName={clientFirstName}
-                  quoteText={dsQuote}
+                  quotes={dsQuotes}
                   sending={dsSending}
+                  addingTodo={addingQuotedTodo}
                   onAction={(action) => void sendQuoteAction(action)}
-                  onDismiss={() => setDsQuote(null)}
+                  onRemoveOne={removeOneQuote}
+                  onAddTodo={() => void addQuotedToOpenItems()}
+                  onDismiss={() => setDsQuotes([])}
                 />
               )}
               <div className="flex items-end gap-1.5 p-1.5">
@@ -1195,7 +1258,7 @@ export function RequestsManager({
                     maxLength={DEEPSEEK_MAX_BODY}
                     rows={1}
                     aria-label="Ask DeepSeek"
-                    placeholder={dsQuote ? "Ask something about this message…" : "Ask DeepSeek (private — never sent)…"}
+                    placeholder={dsQuotes.length > 0 ? (dsQuotes.length > 1 ? "Ask about these messages…" : "Ask something about this message…") : "Ask DeepSeek (private — never sent)…"}
                     className="min-h-11 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 text-base leading-6 text-white outline-none placeholder:text-neutral-100"
                   />
                   <button
