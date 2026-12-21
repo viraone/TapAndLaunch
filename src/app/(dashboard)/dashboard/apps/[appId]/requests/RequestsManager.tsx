@@ -26,7 +26,8 @@ import DeepSeekPanel from "./DeepSeekPanel";
 import { DEEPSEEK_MAX_BODY, type OwnerAiMessageView, type SendDeepSeekMessageBody } from "@/lib/client-requests/deepseek-types";
 import { QuotedMessageBar } from "./QuotedMessageBar";
 import { QuickReplyModal } from "./QuickReplyModal";
-import { attachQuoteToDeepSeekBody, buildDeepSeekQuotePrompt, buildDeepSeekQuoteText, buildTodoFromQuotes, formatQuotedMessagesText, type DeepSeekQuoteAction, type QuotedMessageItem } from "@/lib/client-requests/deepseek-reply";
+import { attachQuoteToDeepSeekBody, buildDeepSeekQuotePrompt, buildDeepSeekQuoteText, buildTodoFromQuotes, formatQuotedMessagesText, type DeepSeekQuoteAction, type DeepSeekReplyTone, type QuotedMessageItem } from "@/lib/client-requests/deepseek-reply";
+import { DictationButton } from "@/components/builder/DictationButton";
 import { OpenItemsTray } from "./OpenItemsTray";
 import type { CreateOpenItemBody, OpenItemView, UpdateOpenItemBody } from "@/lib/client-requests/open-items";
 
@@ -507,6 +508,7 @@ export function RequestsManager({
       fileCount: message.files.length,
       aiSummary: message.aiSummary,
     });
+    const thumbUrl = !message.filesRemoved ? (message.files.find((f) => f.type.startsWith("image/") && f.url)?.url ?? null) : null;
     setDsQuotes((current) => {
       if (current.some((q) => q.id === message.id)) {
         return current;
@@ -518,7 +520,7 @@ export function RequestsManager({
       if (current.length >= 1) {
         toast.success(`Added (${current.length + 1} quoted)`);
       }
-      return [...current, { id: message.id, text }];
+      return [...current, { id: message.id, text, thumbUrl }];
     });
     setChatMode("deepseek");
     void loadDeepSeek();
@@ -528,10 +530,10 @@ export function RequestsManager({
     setDsQuotes((current) => current.filter((q) => q.id !== id));
   }
 
-  async function sendQuoteAction(action: DeepSeekQuoteAction) {
+  async function sendQuoteAction(action: DeepSeekQuoteAction, tone?: DeepSeekReplyTone) {
     if (dsQuotes.length === 0 || dsSending) return;
     const combined = formatQuotedMessagesText(dsQuotes);
-    const prompt = buildDeepSeekQuotePrompt(action, combined, clientFirstName, DEEPSEEK_MAX_BODY);
+    const prompt = buildDeepSeekQuotePrompt(action, combined, clientFirstName, DEEPSEEK_MAX_BODY, tone);
     const sent = await sendDeepSeek(prompt);
     if (sent) setDsQuotes([]);
   }
@@ -1201,7 +1203,7 @@ export function RequestsManager({
                   quotes={dsQuotes}
                   sending={dsSending}
                   addingTodo={addingQuotedTodo}
-                  onAction={(action) => void sendQuoteAction(action)}
+                  onAction={(action, tone) => void sendQuoteAction(action, tone)}
                   onRemoveOne={removeOneQuote}
                   onAddTodo={() => void addQuotedToOpenItems()}
                   onDismiss={() => setDsQuotes([])}
@@ -1261,6 +1263,7 @@ export function RequestsManager({
                     placeholder={dsQuotes.length > 0 ? (dsQuotes.length > 1 ? "Ask about these messages…" : "Ask something about this message…") : "Ask DeepSeek (private — never sent)…"}
                     className="min-h-11 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 text-base leading-6 text-white outline-none placeholder:text-neutral-100"
                   />
+                  <DictationButton value={dsDraft} onChange={setDsDraft} disabled={dsSending} maxLength={DEEPSEEK_MAX_BODY} />
                   <button
                     type="submit"
                     disabled={dsSending || !dsDraft.trim()}

@@ -122,6 +122,40 @@ describe("buildDeepSeekQuotePrompt", () => {
     expect(result.length).toBeLessThanOrEqual(50);
     expect(result).toContain("Mac Studio");
   });
+
+  it("formats clarify prompt correctly", () => {
+    const result = buildDeepSeekQuotePrompt("clarify", "Quote text", "John", 1000);
+    expect(result).toContain("clarifying questions");
+    expect(result).toContain("John");
+    expect(result).toContain("Quote text");
+  });
+
+  it("formats reply prompt with casual tone", () => {
+    const result = buildDeepSeekQuotePrompt("reply", "Quote text", "John", 1000, "casual");
+    expect(result).toContain("casual, relaxed, friendly reply");
+    expect(result).toContain("John");
+    expect(result).toContain("Quote text");
+  });
+
+  it("formats reply prompt with short tone", () => {
+    const result = buildDeepSeekQuotePrompt("reply", "Quote text", "John", 1000, "short");
+    expect(result).toContain("very short (1 sentence max) reply");
+    expect(result).toContain("John");
+    expect(result).toContain("Quote text");
+  });
+
+  it("formats reply prompt with firm tone", () => {
+    const result = buildDeepSeekQuotePrompt("reply", "Quote text", "John", 1000, "firm");
+    expect(result).toContain("polite, clear, firm reply");
+    expect(result).toContain("setting expectations");
+    expect(result).toContain("John");
+    expect(result).toContain("Quote text");
+  });
+
+  it("formats reply prompt with default tone when no tone arg provided", () => {
+    const result = buildDeepSeekQuotePrompt("reply", "Quote text", "John", 1000);
+    expect(result).toBe('Draft a short, friendly reply to John about this message:\n\n"Quote text"');
+  });
 });
 
 describe("formatQuotedMessagesText", () => {

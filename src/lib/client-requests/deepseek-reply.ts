@@ -3,11 +3,14 @@ export interface ParsedDeepSeekAnswer {
   reply: string | null;
 }
 
-export type DeepSeekQuoteAction = "scope" | "estimate" | "reply" | "qwen-spec";
+export type DeepSeekQuoteAction = "scope" | "estimate" | "reply" | "qwen-spec" | "clarify";
+
+export type DeepSeekReplyTone = "default" | "casual" | "short" | "firm";
 
 export interface QuotedMessageItem {
   id: string;
   text: string;
+  thumbUrl?: string | null;
 }
 
 export interface QuoteMessageInput {
@@ -44,7 +47,8 @@ export function buildDeepSeekQuotePrompt(
   action: DeepSeekQuoteAction,
   quotedText: string,
   clientFirstName: string,
-  maxLen: number
+  maxLen: number,
+  tone: DeepSeekReplyTone = "default"
 ): string {
   let lead: string;
 
@@ -54,6 +58,18 @@ export function buildDeepSeekQuotePrompt(
     lead = `Estimate effort and complexity for this request from ${clientFirstName} (small/medium/large, steps, risks):`;
   } else if (action === "qwen-spec") {
     lead = `Write a tight, copyable coding spec for Mac Studio Qwen3.8-Flash-Next-oQ4e-mtp to build this request from ${clientFirstName}. Split into small tasks (1-2 editable files per task, ~100-150 lines max per new React component), share Zod z.input request types, list real reference files to pass, flag nullable return types, check res.ok + body.error in UI, use min-h-11 controls, and specify vitest unit tests:`;
+  } else if (action === "clarify") {
+    lead = `Draft 1–2 short, friendly clarifying questions for ${clientFirstName} to remove ambiguity before building this request:`;
+  } else if (action === "reply") {
+    if (tone === "casual") {
+      lead = `Draft a casual, relaxed, friendly reply to ${clientFirstName} about this message:`;
+    } else if (tone === "short") {
+      lead = `Draft a very short (1 sentence max) reply to ${clientFirstName} about this message:`;
+    } else if (tone === "firm") {
+      lead = `Draft a polite, clear, firm reply to ${clientFirstName} setting expectations about this message:`;
+    } else {
+      lead = `Draft a short, friendly reply to ${clientFirstName} about this message:`;
+    }
   } else {
     lead = `Draft a short, friendly reply to ${clientFirstName} about this message:`;
   }
