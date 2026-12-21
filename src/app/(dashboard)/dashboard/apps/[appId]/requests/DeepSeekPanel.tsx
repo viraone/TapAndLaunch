@@ -24,7 +24,7 @@ function renderUserBody(body: string) {
       <>
         {lead && <span className="whitespace-pre-wrap break-words">{lead}</span>}
         {lead && <span>{"\n\n"}</span>}
-        <span className="block border-l-2 border-cyan-400/50 pl-3 text-[13px] text-neutral-100 whitespace-pre-wrap break-words">
+        <span className="block border-l-2 border-cyan-300/80 pl-3 text-[14px] text-white whitespace-pre-wrap break-words">
           {quoted}
         </span>
       </>
@@ -41,7 +41,7 @@ function renderUserBody(body: string) {
         <>
           {lead && <span className="whitespace-pre-wrap break-words">{lead}</span>}
           {lead && <span>{"\n"}</span>}
-          <span className="block border-l-2 border-cyan-400/50 pl-3 text-[13px] text-neutral-100 whitespace-pre-wrap break-words">
+          <span className="block border-l-2 border-cyan-300/80 pl-3 text-[14px] text-white whitespace-pre-wrap break-words">
             {quoted}
           </span>
           {rest && <span>{"\n\n"}</span>}
@@ -66,15 +66,15 @@ export default function DeepSeekPanel({
   return (
     <div className="flex flex-col">
       <div className="mb-5 flex items-center justify-between gap-2">
-        <div className="mx-auto inline-flex items-center gap-1.5 rounded-full bg-white/[0.04] px-3 py-1.5 text-[11px] font-medium text-neutral-200 ring-1 ring-white/[0.07]">
-          <Lock className="h-3 w-3 text-neutral-300" />
+        <div className="mx-auto inline-flex items-center gap-1.5 rounded-full bg-white/[0.08] px-3 py-1.5 text-[11px] font-medium text-white ring-1 ring-white/[0.07]">
+          <Lock className="h-3 w-3 text-white" />
           <span>Private · {clientFirstName} never sees this</span>
         </div>
         {messages.length > 0 && (
           <button
             type="button"
             onClick={onClear}
-            className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full px-3 text-xs font-medium text-neutral-300 transition hover:text-neutral-200"
+            className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full px-3 text-xs font-medium text-neutral-100 transition hover:text-neutral-200"
           >
             <Trash2 className="h-3.5 w-3.5" /> Clear
           </button>
@@ -95,7 +95,7 @@ export default function DeepSeekPanel({
           <h2 className="text-lg font-semibold tracking-tight text-white">
             Ask DeepSeek about {clientFirstName}
           </h2>
-          <p className="text-[13px] leading-relaxed text-neutral-200">
+          <p className="text-[13px] leading-relaxed text-white">
             Reads recent chat, live upcoming shows, feature requests, updates, and your Rickshaw knowledge base.
           </p>
           <div className="mt-4 flex flex-col gap-2">
@@ -128,7 +128,7 @@ export default function DeepSeekPanel({
         {messages.map((msg) =>
           msg.role === "user" ? (
             <li key={msg.id} className="flex flex-col items-end">
-              <div className="max-w-[82%] rounded-2xl rounded-br-sm bg-white/[0.08] px-4 py-3 text-[14px] leading-relaxed text-white ring-1 ring-white/[0.1] backdrop-blur-md whitespace-pre-wrap break-words">
+              <div className="max-w-[82%] rounded-2xl rounded-br-sm bg-white/[0.11] px-4 py-3 text-[15px] leading-relaxed text-white ring-1 ring-white/[0.16] backdrop-blur-md whitespace-pre-wrap break-words">
                 {renderUserBody(msg.body)}
               </div>
             </li>
@@ -142,17 +142,17 @@ export default function DeepSeekPanel({
                     <div className="flex items-center gap-1.5">
                       <Sparkles className="h-3.5 w-3.5 text-cyan-300" />
                       <span className="text-xs font-semibold text-white">DeepSeek</span>
-                      <span className="text-[11px] text-neutral-300">· private</span>
+                      <span className="text-[11px] text-neutral-100">· private</span>
                     </div>
                     {cleanNotes && (
-                      <p className="mt-2 whitespace-pre-wrap break-words text-[14px] leading-[1.65] text-neutral-100">
+                      <p className="mt-2 whitespace-pre-wrap break-words text-[15px] leading-[1.65] text-white">
                         {cleanNotes}
                       </p>
                     )}
                     {parsed.reply !== null && (
-                      <div className="mt-3.5 overflow-hidden rounded-2xl bg-white/[0.045] ring-1 ring-white/[0.12] backdrop-blur-md border-l-2 border-cyan-400/80">
+                      <div className="mt-3.5 overflow-hidden rounded-2xl bg-white/[0.08] ring-1 ring-white/[0.18] backdrop-blur-md border-l-2 border-cyan-300">
                         <div className="p-4">
-                          <p className="text-[11px] font-medium tracking-wide text-cyan-300/90">
+                          <p className="text-[11px] font-medium tracking-wide text-cyan-200">
                             Ready to send to {clientFirstName}
                           </p>
                           <p className="mt-2 whitespace-pre-wrap break-words text-[15px] leading-[1.6] text-white">
@@ -179,7 +179,7 @@ export default function DeepSeekPanel({
       </ul>
 
       {sending && (
-        <div className="flex items-center gap-2 py-2 text-xs text-neutral-200">
+        <div className="flex items-center gap-2 py-2 text-xs text-white">
           <Loader2 className="h-3.5 w-3.5 animate-spin text-cyan-300" /> Thinking…
         </div>
       )}

@@ -723,7 +723,7 @@ export function RequestsManager({
           </span>
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-[17px] font-semibold leading-tight tracking-tight">{title}</h1>
-            <p className="truncate text-xs text-neutral-200">
+            <p className="truncate text-xs text-white">
               {!link ? "No chat link yet" : chatMode === "deepseek" ? (
                 <>Private AI<span className="hidden sm:inline"> · never sent to client</span></>
               ) : newCount > 0 ? `${newCount} new` : "Private chat"}
@@ -881,7 +881,7 @@ export function RequestsManager({
                         )}
                         <MessageFiles files={message.files} removed={message.filesRemoved} from="owner" />
                       </div>
-                      <p className="mt-1.5 px-1 text-[11px] text-neutral-500/75 tabular-nums">
+                      <p className="mt-1.5 px-1 text-[11px] text-neutral-200 tabular-nums">
                         <LocalTime iso={message.at} />
                       </p>
                     </li>
@@ -899,7 +899,7 @@ export function RequestsManager({
                       )}
                       <MessageFiles files={message.files} removed={message.filesRemoved} from="client" />
                     </div>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-x-2 px-1.5 text-[11px] text-neutral-500/75 tabular-nums">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-2 px-1.5 text-[11px] text-neutral-200 tabular-nums">
                       <LocalTime iso={message.at} />
                       {message.archivedAt && !message.filesRemoved && message.files.length > 0 && (
                         <span>· On the Mac Studio</span>
@@ -908,7 +908,7 @@ export function RequestsManager({
                         type="button"
                         onClick={() => quoteToDeepSeek(message)}
                         aria-label={`Ask DeepSeek about this message from ${clientFirstName}`}
-                        className="inline-flex min-h-11 -my-2.5 items-center gap-1 rounded-full px-2 text-[11px] font-medium text-indigo-300/80 transition hover:bg-indigo-500/15 hover:text-cyan-200 active:scale-95"
+                        className="inline-flex min-h-11 -my-2.5 items-center gap-1 rounded-full px-2 text-[11px] font-medium text-cyan-200 transition hover:bg-indigo-500/15 hover:text-cyan-200 active:scale-95"
                       >
                         <Sparkles className="h-3 w-3" /> Ask DeepSeek
                       </button>
@@ -1045,8 +1045,8 @@ export function RequestsManager({
             <div
               className={`overflow-hidden rounded-[26px] backdrop-blur-xl ring-1 transition ${
                 chatMode === "deepseek"
-                  ? "bg-white/[0.05] ring-white/[0.12] focus-within:ring-cyan-400/50"
-                  : "bg-white/[0.05] ring-white/[0.1] focus-within:ring-purple-400/50"
+                  ? "bg-white/[0.09] ring-white/[0.2] focus-within:ring-cyan-400/50"
+                  : "bg-white/[0.09] ring-white/[0.18] focus-within:ring-purple-400/50"
               }`}
             >
               {chatMode === "deepseek" && dsQuote && (
@@ -1088,7 +1088,7 @@ export function RequestsManager({
                     rows={1}
                     aria-label={`Reply to ${link.clientName}`}
                     placeholder={`Message ${link.clientName.split(" ")[0]}…`}
-                    className="min-h-11 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 text-base leading-6 text-neutral-100 outline-none placeholder:text-neutral-500"
+                    className="min-h-11 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 text-base leading-6 text-neutral-100 outline-none placeholder:text-neutral-200"
                   />
                   <button
                     type="submit"
@@ -1110,7 +1110,7 @@ export function RequestsManager({
                     rows={1}
                     aria-label="Ask DeepSeek"
                     placeholder={dsQuote ? "Ask something about this message…" : "Ask DeepSeek (private — never sent)…"}
-                    className="min-h-11 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 text-base leading-6 text-white outline-none placeholder:text-neutral-300"
+                    className="min-h-11 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 text-base leading-6 text-white outline-none placeholder:text-neutral-100"
                   />
                   <button
                     type="submit"

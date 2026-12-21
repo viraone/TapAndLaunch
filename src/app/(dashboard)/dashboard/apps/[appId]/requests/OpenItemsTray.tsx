@@ -66,26 +66,26 @@ export function OpenItemsTray({
         >
           <div className="flex items-center gap-2">
             <ListTodo className="h-4 w-4 shrink-0 text-cyan-300" />
-            <span className="text-xs font-semibold text-neutral-100">Open items</span>
+            <span className="text-xs font-semibold text-white">Open items</span>
             <span
               className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
                 openList.length > 0
-                  ? "bg-indigo-500/25 text-cyan-200 ring-1 ring-indigo-400/30"
-                  : "bg-white/5 text-neutral-400"
+                  ? "bg-indigo-500/25 text-white ring-1 ring-indigo-400/30"
+                  : "bg-white/10 text-white"
               }`}
             >
               {openList.length}
             </span>
           </div>
           {!open && openList.length > 0 && (
-            <span className="hidden sm:inline min-w-0 flex-1 truncate text-xs text-neutral-400">
+            <span className="hidden sm:inline min-w-0 flex-1 truncate text-xs text-neutral-100">
               {openList[0].title}
             </span>
           )}
           {open ? (
-            <ChevronUp className="h-4 w-4 shrink-0 text-neutral-400" />
+            <ChevronUp className="h-4 w-4 shrink-0 text-neutral-100" />
           ) : (
-            <ChevronDown className="h-4 w-4 shrink-0 text-neutral-400" />
+            <ChevronDown className="h-4 w-4 shrink-0 text-neutral-100" />
           )}
         </button>
 
@@ -98,10 +98,10 @@ export function OpenItemsTray({
                 </p>
               )}
               {loading && items.length === 0 && (
-                <p className="px-2 py-2 text-xs text-neutral-400">Loading open items…</p>
+                <p className="px-2 py-2 text-xs text-neutral-100">Loading open items…</p>
               )}
               {!loading && openList.length === 0 && (
-                <p className="px-2 py-2 text-xs text-neutral-400">
+                <p className="px-2 py-2 text-xs text-neutral-100">
                   Nothing open right now. Add one below or let DeepSeek scan the chat.
                 </p>
               )}
@@ -114,27 +114,27 @@ export function OpenItemsTray({
                         onClick={() => handleToggle(item)}
                         disabled={busyId === item.id}
                         aria-label="Mark done"
-                        className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-lg text-neutral-400 hover:text-cyan-300"
+                        className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-lg text-neutral-200 hover:text-cyan-300"
                       >
                         <Circle className="h-4 w-4" />
                       </button>
                       <div className="min-w-0 flex-1 py-1">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <p className="text-sm text-neutral-100 break-words">{item.title}</p>
+                          <p className="text-sm text-white break-words">{item.title}</p>
                           {item.source === "deepseek" && (
                             <span className="inline-flex items-center gap-1 rounded-full bg-indigo-500/20 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-cyan-200">
                               AI
                             </span>
                           )}
                         </div>
-                        {item.note && <p className="text-xs text-neutral-400">{item.note}</p>}
+                        {item.note && <p className="text-xs text-neutral-100">{item.note}</p>}
                       </div>
                       <button
                         type="button"
                         onClick={() => handleDelete(item.id)}
                         disabled={busyId === item.id}
                         aria-label={`Remove ${item.title}`}
-                        className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-lg text-neutral-400 hover:text-red-300"
+                        className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-lg text-neutral-200 hover:text-red-300"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -150,7 +150,7 @@ export function OpenItemsTray({
                   maxLength={OPEN_ITEM_TITLE_MAX}
                   placeholder="Add an open item…"
                   aria-label="New open item"
-                  className="min-h-11 min-w-0 flex-1 rounded-full bg-black/40 px-3.5 text-sm text-white outline-none ring-1 ring-white/10 placeholder:text-neutral-500 focus:ring-indigo-400/60"
+                  className="min-h-11 min-w-0 flex-1 rounded-full bg-black/40 px-3.5 text-sm text-white outline-none ring-1 ring-white/10 placeholder:text-neutral-200 focus:ring-indigo-400/60"
                 />
                 <button
                   type="submit"
@@ -177,7 +177,7 @@ export function OpenItemsTray({
                   <button
                     type="button"
                     onClick={() => setShowDone((v) => !v)}
-                    className="min-h-11 rounded-full bg-white/5 px-3 text-xs text-neutral-300 hover:bg-white/10"
+                    className="min-h-11 rounded-full bg-white/5 px-3 text-xs text-white hover:bg-white/10"
                   >
                     Completed ({doneList.length})
                   </button>
@@ -192,19 +192,19 @@ export function OpenItemsTray({
                         onClick={() => handleToggle(item)}
                         disabled={busyId === item.id}
                         aria-label="Reopen"
-                        className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-lg text-neutral-400 hover:text-cyan-300"
+                        className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-lg text-neutral-200 hover:text-cyan-300"
                       >
                         <Check className="h-4 w-4" />
                       </button>
                       <div className="min-w-0 flex-1 py-1">
-                        <p className="text-sm text-neutral-400 line-through break-words">{item.title}</p>
+                        <p className="text-sm text-neutral-200 line-through break-words">{item.title}</p>
                       </div>
                       <button
                         type="button"
                         onClick={() => handleDelete(item.id)}
                         disabled={busyId === item.id}
                         aria-label={`Remove ${item.title}`}
-                        className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-lg text-neutral-400 hover:text-red-300"
+                        className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-lg text-neutral-200 hover:text-red-300"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
