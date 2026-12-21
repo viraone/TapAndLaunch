@@ -151,7 +151,7 @@ export default async function PublishedAppLayout({
 
   return (
     <div
-      className={`mx-auto flex min-h-svh w-full flex-col bg-background ${website ? "" : "max-w-md"} ${dark ? "dark text-foreground" : ""} ${tabs ? (website ? "pb-[calc(env(safe-area-inset-bottom)+7.5rem)] lg:pb-0" : "pb-[calc(env(safe-area-inset-bottom)+7.5rem)]") : ""}`}
+      className={`mx-auto flex min-h-svh w-full flex-col bg-background ${website ? "" : "max-w-md"} ${dark ? "dark text-foreground" : ""} ${tabs ? (website ? "pb-[calc(env(safe-area-inset-bottom)+7.5rem)] min-[512px]:pb-0" : "pb-[calc(env(safe-area-inset-bottom)+7.5rem)]") : ""}`}
       style={style}
       {...themeAttributes(theme)}
     >
@@ -174,7 +174,7 @@ export default async function PublishedAppLayout({
           <SiteFooter theme={theme} />
         </LookProvider>
       </div>
-      <div className={website ? "lg:hidden" : undefined}>
+      <div className={website ? "min-[512px]:hidden" : undefined}>
         <PublishedBottomNav
           items={theme.bottom_nav ?? []}
           variant={theme.bottom_nav_style === "capsule" ? "capsule" : tabs ? "tabs" : "compact"}
