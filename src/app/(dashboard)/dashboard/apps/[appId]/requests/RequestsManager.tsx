@@ -322,6 +322,14 @@ export function RequestsManager({
     if (sent) setDsQuote(null);
   }
 
+  async function sendQuoteCustom(question: string): Promise<boolean> {
+    if (!dsQuote || dsSending) return false;
+    const text = attachQuoteToDeepSeekBody(dsQuote, question, clientFirstName, DEEPSEEK_MAX_BODY);
+    const sent = await sendDeepSeek(text);
+    if (sent) setDsQuote(null);
+    return sent;
+  }
+
   async function sendSuggestedReply(messageId: string, draft: string) {
     if (sendingDraftRef.current !== null || sendingReply) return;
     const trimmed = draft.trim();
@@ -880,6 +888,8 @@ export function RequestsManager({
                 sending={dsSending}
                 onAction={(action) => void sendQuoteAction(action)}
                 onDismiss={() => setDsQuote(null)}
+                onCustomSubmit={sendQuoteCustom}
+                maxLen={DEEPSEEK_MAX_BODY}
               />
             )}
             {chatMode === "noah" && (
