@@ -10,6 +10,7 @@ import {
   Circle,
   Sparkles,
   Tv,
+  Clapperboard,
   type LucideIcon,
 } from "lucide-react";
 
@@ -26,6 +27,8 @@ const ICONS: Record<string, LucideIcon> = {
   mail: Mail,
   info: Info,
   remote: Tv,
+  clapperboard: Clapperboard,
+  tape: Clapperboard,
   ai: Sparkles,
 };
 
