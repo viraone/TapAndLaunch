@@ -4,6 +4,7 @@ import type {
   CanvaEmbedBlockConfig,
   ClassFinderBlockConfig,
   ContactFormBlockConfig,
+  TapeSubmissionBlockConfig,
   EventCalendarBlockConfig,
   FoodDirectoryBlockConfig,
   GasDirectoryBlockConfig,
@@ -41,6 +42,7 @@ import { ButtonBlockView, FaqBlockView, QuoteBlockView } from "@/components/pwa-
 import { AudioBlockView, ImageTextBlockView, MapBlockView, NewsletterBlockView, ShareBlockView } from "@/components/pwa-runtime/MoreBlocks";
 import { EditableImage, EditableText, PromoteHeading } from "@/components/pwa-runtime/Editable";
 import { ContactFormRuntime } from "@/components/pwa-runtime/ContactFormRuntime";
+import { TapeSubmissionRuntime } from "@/components/pwa-runtime/TapeSubmissionRuntime";
 import { StoreRuntime, type RuntimeProduct } from "@/components/pwa-runtime/ProductBuyRuntime";
 import { EventBookRuntime, type RuntimeEvent } from "@/components/pwa-runtime/EventBookRuntime";
 import { EventMonthView } from "@/components/pwa-runtime/EventMonthView";
@@ -155,6 +157,10 @@ function BlockBody({
       return <VideoBlockView config={block.config as VideoBlockConfig} live={live} />;
     case "contact_form":
       return <ContactFormRuntime config={block.config as ContactFormBlockConfig} pageId={pageId} />;
+    case "tape_submission": {
+      const tape = block.config as TapeSubmissionBlockConfig;
+      return <TapeSubmissionRuntime title={tape.title} intro={tape.intro} pageId={pageId} />;
+    }
     case "product_list":
       return <ProductListBlockView config={block.config as ProductListBlockConfig} products={products} />;
     case "event_calendar":

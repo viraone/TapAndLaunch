@@ -30,6 +30,7 @@ import {
   Music2,
   MessagesSquare,
   Languages,
+  Clapperboard,
   type LucideIcon,
 } from "lucide-react";
 import type { BlockType } from "@/types/database";
@@ -40,6 +41,7 @@ export const BLOCK_ICONS: Record<BlockType, LucideIcon> = {
   image: ImageIcon,
   video: Video,
   contact_form: ClipboardList,
+  tape_submission: Clapperboard,
   product_list: ShoppingBag,
   event_calendar: CalendarDays,
   zoom_meeting: ZoomIcon,
@@ -76,6 +78,7 @@ export const BLOCK_ACCENTS: Record<BlockType, string> = {
   image: "from-sky-400 to-blue-500 text-white",
   video: "from-rose-400 to-red-500 text-white",
   contact_form: "from-amber-400 to-orange-500 text-amber-950",
+  tape_submission: "from-red-400 to-rose-600 text-white",
   product_list: "from-emerald-400 to-green-500 text-emerald-950",
   event_calendar: "from-violet-400 to-purple-500 text-white",
   zoom_meeting: "from-blue-400 to-indigo-500 text-white",
@@ -110,6 +113,7 @@ export const BLOCK_DESCRIPTIONS: Record<BlockType, string> = {
   image: "A photo or graphic",
   video: "YouTube, Vimeo or a link",
   contact_form: "Collect messages and sign-ups",
+  tape_submission: "Performers send a tape, a headshot and their details",
   product_list: "Sell your products",
   event_calendar: "Upcoming events to book",
   zoom_meeting: "A join-the-meeting button",
@@ -142,7 +146,7 @@ export const BLOCK_DESCRIPTIONS: Record<BlockType, string> = {
 export const BLOCK_GROUPS: Array<{ label: string; types: BlockType[] }> = [
   { label: "Make it look good", types: ["hero", "stats", "gallery", "reviews"] },
   { label: "Words, pictures and prices", types: ["text", "image", "image_text", "video", "audio", "button", "quote", "faq", "files", "web_page", "price_list", "hours"] },
-  { label: "Hear from people", types: ["contact_form", "newsletter", "zoom_meeting", "canva_embed", "group_chat", "voice_chat"] },
+  { label: "Hear from people", types: ["contact_form", "tape_submission", "newsletter", "zoom_meeting", "canva_embed", "group_chat", "voice_chat"] },
   { label: "Sell and book", types: ["product_list", "event_calendar"] },
   { label: "Live, updated for you", types: ["listing_directory", "gas_directory", "food_directory", "open_mic_signup", "class_finder"] },
   { label: "Get found and shared", types: ["map", "share"] },

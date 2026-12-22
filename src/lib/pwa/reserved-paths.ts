@@ -26,6 +26,7 @@ export const RESERVED_PAGE_PATHS = new Set([
   "sitemap.xml",
   "unsubscribe",
   "voice-chat",
+  "tape-submission",
   "push",
   "report",
   "submit",

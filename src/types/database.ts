@@ -49,7 +49,8 @@ export type BlockType =
   | "map"
   | "audio"
   | "group_chat"
-  | "voice_chat";
+  | "voice_chat"
+  | "tape_submission";
 export type AnalyticsEventType =
   | "view"
   | "install"
@@ -239,6 +240,7 @@ export type BlockConfig =
   | GalleryBlockConfig
   | FilesBlockConfig
   | VoiceChatBlockConfig
+  | TapeSubmissionBlockConfig
   | WebPageBlockConfig
   | ButtonBlockConfig
   | QuoteBlockConfig
@@ -429,6 +431,12 @@ export interface ContactFormBlockConfig {
   title?: string;
   fields?: Array<{ name: string; label: string; type: "text" | "email" | "textarea"; required?: boolean }>;
   submit_label?: string;
+}
+
+/** Tape submissions: a performer sends a link to a set, a headshot and contact details; the app's notify list gets an email. */
+export interface TapeSubmissionBlockConfig {
+  title?: string;
+  intro?: string;
 }
 
 /** No product selection here — always shows every active product for the
@@ -977,6 +985,46 @@ export interface Database {
           app_id: string;
         };
         Update: Partial<Database["public"]["Tables"]["form_submissions"]["Row"]>;
+        Relationships: [];
+      };
+      tape_submissions: {
+        Row: {
+          id: string;
+          app_id: string;
+          page_id: string | null;
+          role: "feature" | "headline" | "either";
+          full_name: string;
+          stage_name: string;
+          email: string;
+          instagram: string;
+          city: string;
+          tape_url: string;
+          bio: string;
+          headshot_path: string;
+          created_at: string;
+        };
+        Insert: Partial<Database["public"]["Tables"]["tape_submissions"]["Row"]> & {
+          app_id: string;
+          role: "feature" | "headline" | "either";
+          full_name: string;
+          stage_name: string;
+          email: string;
+          instagram: string;
+          tape_url: string;
+          headshot_path: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["tape_submissions"]["Row"]>;
+        Relationships: [];
+      };
+      tape_submission_settings: {
+        Row: {
+          app_id: string;
+          notify_emails: string[];
+        };
+        Insert: Partial<Database["public"]["Tables"]["tape_submission_settings"]["Row"]> & {
+          app_id: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["tape_submission_settings"]["Row"]>;
         Relationships: [];
       };
       push_subscriptions: {

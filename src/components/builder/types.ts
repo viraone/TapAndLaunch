@@ -30,6 +30,7 @@ import type {
   AudioBlockConfig,
   GroupChatBlockConfig,
   VoiceChatBlockConfig,
+  TapeSubmissionBlockConfig,
 } from "@/types/database";
 
 /**
@@ -47,6 +48,7 @@ export type BuilderBlock =
   | { id: string; type: "image"; config: ImageBlockConfig; minTier: string | null }
   | { id: string; type: "video"; config: VideoBlockConfig; minTier: string | null }
   | { id: string; type: "contact_form"; config: ContactFormBlockConfig; minTier: string | null }
+  | { id: string; type: "tape_submission"; config: TapeSubmissionBlockConfig; minTier: string | null }
   | { id: string; type: "product_list"; config: ProductListBlockConfig; minTier: string | null }
   | { id: string; type: "event_calendar"; config: EventCalendarBlockConfig; minTier: string | null }
   | { id: string; type: "zoom_meeting"; config: ZoomMeetingBlockConfig; minTier: string | null }
