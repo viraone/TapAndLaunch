@@ -1,33 +1,13 @@
 import { Globe, Mail, Music2 } from "lucide-react";
-
-type IconProps = { className?: string; "aria-hidden"?: boolean | "true" };
-/** The brand marks, drawn here (the icon library carries no brand icons). */
-const Instagram = ({ className }: IconProps) => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
-    <rect x="3" y="3" width="18" height="18" rx="5" />
-    <circle cx="12" cy="12" r="4" />
-    <circle cx="17.5" cy="6.5" r="1" fill="currentColor" />
-  </svg>
-);
-const Youtube = ({ className }: IconProps) => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
-    <rect x="2.5" y="5" width="19" height="14" rx="4" />
-    <path d="M10 9.5v5l4.5-2.5L10 9.5Z" fill="currentColor" stroke="none" />
-  </svg>
-);
-const Facebook = ({ className }: IconProps) => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
-    <path d="M14 3h3v4h-3a1 1 0 0 0-1 1v3h4l-.5 4H13v7h-4v-7H6v-4h3V8a5 5 0 0 1 5-5Z" />
-  </svg>
-);
+import { FacebookMark, InstagramMark, YoutubeMark, type BrandIconProps } from "@/components/pwa-runtime/BrandIcons";
 import type { ThemeConfig } from "@/types/database";
 
-/** The places a site can point to from its footer, with the icon drawn for each (TikTok and X get their name). */
-export const SOCIAL_KINDS: Record<string, { label: string; icon?: (props: IconProps) => React.ReactNode }> = {
-  instagram: { label: "Instagram", icon: Instagram },
+/** The places a site can point to from its footer, with the icon for each: real brand marks where we have one (TikTok gets a note, X its letter). */
+export const SOCIAL_KINDS: Record<string, { label: string; icon?: (props: BrandIconProps) => React.ReactNode }> = {
+  instagram: { label: "Instagram", icon: InstagramMark },
   tiktok: { label: "TikTok", icon: Music2 },
-  youtube: { label: "YouTube", icon: Youtube },
-  facebook: { label: "Facebook", icon: Facebook },
+  youtube: { label: "YouTube", icon: YoutubeMark },
+  facebook: { label: "Facebook", icon: FacebookMark },
   x: { label: "X" },
   email: { label: "Email", icon: Mail },
   website: { label: "Website", icon: Globe },
@@ -52,7 +32,7 @@ export function SiteFooter({ theme }: { theme: ThemeConfig }) {
             return (
               <li key={i}>
                 <a href={href} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-muted/60 px-4 text-sm font-semibold ring-1 ring-border transition [&:hover]:bg-muted">
-                  {Icon ? <Icon className="h-4 w-4 text-primary" aria-hidden="true" /> : <span className="font-bold text-primary">𝕏</span>}
+                  {Icon ? <Icon className="h-[18px] w-[18px] shrink-0 text-primary" aria-hidden="true" /> : <span className="font-bold text-primary">𝕏</span>}
                   {kind.label}
                 </a>
               </li>
