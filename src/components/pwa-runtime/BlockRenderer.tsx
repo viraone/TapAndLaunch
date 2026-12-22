@@ -6,6 +6,7 @@ import type {
   ContactFormBlockConfig,
   TapeSubmissionBlockConfig,
   ContactCardBlockConfig,
+  ShowCardsBlockConfig,
   EventCalendarBlockConfig,
   FoodDirectoryBlockConfig,
   GasDirectoryBlockConfig,
@@ -45,6 +46,7 @@ import { EditableImage, EditableText, PromoteHeading } from "@/components/pwa-ru
 import { ContactFormRuntime } from "@/components/pwa-runtime/ContactFormRuntime";
 import { TapeSubmissionRuntime } from "@/components/pwa-runtime/TapeSubmissionRuntime";
 import { ContactCardBlockView } from "@/components/pwa-runtime/ContactRows";
+import { ShowCardsBlockView } from "@/components/pwa-runtime/ShowCards";
 import { StoreRuntime, type RuntimeProduct } from "@/components/pwa-runtime/ProductBuyRuntime";
 import { EventBookRuntime, type RuntimeEvent } from "@/components/pwa-runtime/EventBookRuntime";
 import { EventMonthView } from "@/components/pwa-runtime/EventMonthView";
@@ -247,6 +249,8 @@ function BlockBody({
       return <WebPageBlock config={block.config as WebPageBlockConfig} live={live} />;
     case "contact_card":
       return <ContactCardBlockView config={block.config as ContactCardBlockConfig} live={live} />;
+    case "show_cards":
+      return <ShowCardsBlockView config={block.config as ShowCardsBlockConfig} live={live} />;
     case "button":
       return <ButtonBlockView config={block.config as ButtonBlockConfig} live={live} />;
     case "quote":

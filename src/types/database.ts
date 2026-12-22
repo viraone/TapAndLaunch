@@ -51,7 +51,8 @@ export type BlockType =
   | "group_chat"
   | "voice_chat"
   | "tape_submission"
-  | "contact_card";
+  | "contact_card"
+  | "show_cards";
 export type AnalyticsEventType =
   | "view"
   | "install"
@@ -243,6 +244,7 @@ export type BlockConfig =
   | VoiceChatBlockConfig
   | TapeSubmissionBlockConfig
   | ContactCardBlockConfig
+  | ShowCardsBlockConfig
   | WebPageBlockConfig
   | ButtonBlockConfig
   | QuoteBlockConfig
@@ -451,6 +453,21 @@ export interface ContactCardBlockConfig {
   url?: string;
   links_title?: string;
   links?: Array<{ text?: string; label?: string; page?: string; icon?: string }>;
+}
+
+/** Show cards: one card per show (a night chip, time, name, text), each with an optional sign-up button and an optional note. */
+export interface ShowCardsBlockConfig {
+  title?: string;
+  intro?: string;
+  shows?: Array<{
+    tag?: string;
+    time?: string;
+    name?: string;
+    text?: string;
+    button_label?: string;
+    url?: string;
+    note?: string;
+  }>;
 }
 
 /** No product selection here — always shows every active product for the
