@@ -53,3 +53,14 @@ describe("SleekEventCard", () => {
     expect(html).not.toContain("Tickets");
   });
 });
+
+describe("SleekEventCard wide", () => {
+  it("adds the large-screen sizes only when wide", () => {
+    const wide = renderToStaticMarkup(createElement(SleekEventCard, { event, wide: true }));
+    expect(wide).toContain("@lg:w-44");
+    expect(wide).toContain("@lg:text-4xl");
+    const normal = renderToStaticMarkup(createElement(SleekEventCard, { event }));
+    expect(normal).not.toContain("@lg:w-44");
+    expect(normal).not.toContain("@lg:text-4xl");
+  });
+});

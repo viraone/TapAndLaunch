@@ -65,3 +65,14 @@ describe("ShowCardsBlockView with a compact title", () => {
     expect(html).not.toContain("h-1 w-16");
   });
 });
+
+describe("ShowCardsBlockView wide", () => {
+  it("uses the full-width, two-column layout only when wide", () => {
+    const wide = renderToStaticMarkup(createElement(ShowCardsBlockView, { config: { ...config, wide: true }, live: true }));
+    expect(wide).toContain("@lg:max-w-6xl");
+    expect(wide).toContain("@lg:grid-cols-2");
+    const normal = renderToStaticMarkup(createElement(ShowCardsBlockView, { config, live: true }));
+    expect(normal).not.toContain("@lg:max-w-6xl");
+    expect(normal).not.toContain("@lg:grid-cols-2");
+  });
+});

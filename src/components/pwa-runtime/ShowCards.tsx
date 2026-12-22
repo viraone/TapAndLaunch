@@ -14,7 +14,7 @@ export function ShowCardsBlockView({ config, live }: { config: ShowCardsBlockCon
   const shows = config.shows ?? [];
 
   return (
-    <section className={`mx-4 my-6 ${config.compact_title ? "space-y-4" : "space-y-6"} @lg:mx-auto @lg:my-12 @lg:w-full @lg:max-w-xl`}>
+    <section className={`mx-4 my-6 ${config.compact_title ? "space-y-4" : "space-y-6"} @lg:mx-auto @lg:my-12 @lg:w-full ${config.wide ? "@lg:max-w-6xl @lg:px-6" : "@lg:max-w-xl"}`}>
       {config.compact_title ? (
         <EditableText as="h2" path={["title"]} value={config.title} placeholder="Our shows" className="text-3xl uppercase tracking-wide text-[var(--accent)]" style={HEADING_FONT} />
       ) : (
@@ -24,7 +24,7 @@ export function ShowCardsBlockView({ config, live }: { config: ShowCardsBlockCon
           <EditableText as="p" path={["intro"]} value={config.intro} placeholder="A line about your shows" className="mt-4 text-base text-muted-foreground" />
         </div>
       )}
-      <div className="space-y-4">
+      <div className={config.wide ? "space-y-4 @lg:grid @lg:grid-cols-2 @lg:gap-5 @lg:space-y-0" : "space-y-4"}>
         {shows.map((show, i) => {
           const href = contactCardHref(show.url);
           const hasLabel = Boolean(show.button_label?.trim());
@@ -37,13 +37,13 @@ export function ShowCardsBlockView({ config, live }: { config: ShowCardsBlockCon
             </>
           );
           return (
-            <article key={i} className={`${CARD_CLASS} ${href && hasLabel ? "border-primary/40" : "border-foreground/10"}`}>
+            <article key={i} className={`${CARD_CLASS} ${config.wide ? "@lg:p-7" : ""} ${href && hasLabel ? "border-primary/40" : "border-foreground/10"}`}>
               <div className="flex items-center justify-between gap-3">
                 <EditableText as="span" path={["shows", i, "tag"]} value={show.tag} placeholder="Every Friday" className="rounded-full bg-foreground/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-[var(--accent)]" />
                 <EditableText as="span" path={["shows", i, "time"]} value={show.time} placeholder="7–9 PM" className="shrink-0 text-sm text-muted-foreground" />
               </div>
-              <EditableText as="h3" path={["shows", i, "name"]} value={show.name} placeholder="Show name" className="mt-3 text-3xl leading-none" style={HEADING_FONT} />
-              <EditableText as="p" path={["shows", i, "text"]} value={show.text} placeholder="What happens that night" className="mt-2 text-base text-muted-foreground" />
+              <EditableText as="h3" path={["shows", i, "name"]} value={show.name} placeholder="Show name" className={`mt-3 text-3xl leading-none ${config.wide ? "@lg:text-5xl" : ""}`} style={HEADING_FONT} />
+              <EditableText as="p" path={["shows", i, "text"]} value={show.text} placeholder="What happens that night" className={`mt-2 text-base text-muted-foreground ${config.wide ? "@lg:text-lg" : ""}`} />
               {live
                 ? href && hasLabel && (
                     <a href={href} target="_blank" rel="noreferrer" className={BUTTON_CLASS}>

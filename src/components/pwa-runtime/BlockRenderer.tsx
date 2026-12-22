@@ -389,7 +389,7 @@ function EventCalendarBlockView({
   const todayKey = dayKey(new Date(), DEFAULT_CALENDAR_TIME_ZONE) ?? "";
 
   return (
-    <div className={sleek || next ? "mx-4 my-6 @lg:mx-auto @lg:my-12 @lg:w-full @lg:max-w-xl" : "px-4 py-3 @lg:mx-auto @lg:max-w-4xl @lg:px-8 @lg:py-8"}>
+    <div className={next ? "mx-4 my-6 @lg:mx-auto @lg:my-12 @lg:w-full @lg:max-w-6xl @lg:px-6" : sleek ? "mx-4 my-6 @lg:mx-auto @lg:my-12 @lg:w-full @lg:max-w-xl" : "px-4 py-3 @lg:mx-auto @lg:max-w-4xl @lg:px-8 @lg:py-8"}>
       {next ? (
         <EditableText as="h2" path={["title"]} value={config.title} placeholder="Next show" className="mb-4 text-3xl uppercase tracking-wide text-[var(--accent)]" style={{ fontFamily: "var(--font-heading, inherit)" }} />
       ) : sleek ? (
@@ -405,7 +405,7 @@ function EventCalendarBlockView({
           Shows every upcoming event when published.
         </p>
       ) : next ? (
-        events[0] ? <SleekEventCard event={events[0]} /> : <p className="text-sm text-muted-foreground">No upcoming shows yet.</p>
+        events[0] ? <SleekEventCard event={events[0]} wide /> : <p className="text-sm text-muted-foreground">No upcoming shows yet.</p>
       ) : sleek ? (
         <EventMonthSleek events={events} todayKey={todayKey} />
       ) : config.view === "month" ? (

@@ -23,23 +23,23 @@ export function formatEventWhen(startsAt: string, endsAt: string | null): { day:
 }
 
 /** One show as a card. Display only: no booking. */
-export function SleekEventCard({ event }: { event: RuntimeEvent }) {
+export function SleekEventCard({ event, wide = false }: { event: RuntimeEvent; wide?: boolean }) {
   const when = formatEventWhen(event.starts_at, event.ends_at);
   const flyer = contactCardHref(event.image_url ?? undefined);
   const tickets = contactCardHref(event.ticket_url ?? undefined);
 
   return (
-    <article className="rounded-2xl border border-foreground/10 bg-foreground/[0.04] p-4">
-      <div className="flex gap-4">
+    <article className={`rounded-2xl border border-foreground/10 bg-foreground/[0.04] p-4 ${wide ? "@lg:p-7" : ""}`}>
+      <div className={`flex gap-4 ${wide ? "@lg:gap-8" : ""}`}>
         {flyer && (
-          <a href={flyer} target="_blank" rel="noreferrer" className="block w-24 shrink-0 self-start overflow-hidden rounded-xl border border-foreground/10">
+          <a href={flyer} target="_blank" rel="noreferrer" className={`block w-24 shrink-0 self-start overflow-hidden rounded-xl border border-foreground/10 ${wide ? "@lg:w-44" : ""}`}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={flyer} alt={`${event.title} flyer`} className="block h-auto w-full bg-foreground/[0.04]" />
           </a>
         )}
         <div className="min-w-0 flex-1">
           <span className="inline-block rounded-full bg-foreground/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-[var(--accent)]">{when.day}</span>
-          <h3 className="mt-2 text-2xl leading-tight" style={HEADING_FONT}>{event.title}</h3>
+          <h3 className={`mt-2 text-2xl leading-tight ${wide ? "@lg:text-4xl" : ""}`} style={HEADING_FONT}>{event.title}</h3>
           <p className="mt-2 flex items-start gap-2 text-sm text-muted-foreground">
             <Clock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
             <time dateTime={event.starts_at}>{when.time}</time>
@@ -52,7 +52,7 @@ export function SleekEventCard({ event }: { event: RuntimeEvent }) {
           )}
         </div>
       </div>
-      {event.description && <p className="mt-4 text-sm">{event.description}</p>}
+      {event.description && <p className={`mt-4 text-sm ${wide ? "@lg:text-base" : ""}`}>{event.description}</p>}
       {tickets && (
         <a href={tickets} target="_blank" rel="noreferrer" className={BUTTON_CLASS}>
           <span>Tickets</span>

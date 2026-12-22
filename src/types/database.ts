@@ -470,6 +470,8 @@ export interface ShowCardsBlockConfig {
     url?: string;
     note?: string;
   }>;
+  /** true: on wide screens the section spans the full page width with the cards in two columns. */
+  wide?: boolean;
 }
 
 /** No product selection here — always shows every active product for the
