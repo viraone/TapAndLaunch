@@ -40,6 +40,12 @@ export function contactCardHref(url: string | undefined): string | undefined {
   return trimmed && /^https?:\/\//i.test(trimmed) ? trimmed : undefined;
 }
 
+/** A quick link's `page` is an app page name, or a full web address that opens in a new tab. */
+export function quickLinkTarget(page: string | undefined): { href: string; external: boolean } {
+  const trimmed = (page ?? "").trim();
+  return /^https?:\/\//i.test(trimmed) ? { href: trimmed, external: true } : { href: `/${trimmed}`, external: false };
+}
+
 /** A contact page in one section: a title, one row that opens a message (the whole row is the link), then quick-link rows to the app's own pages. */
 export function ContactCardBlockView({ config, live }: { config: ContactCardBlockConfig; live: boolean }) {
   const href = contactCardHref(config.url);
@@ -95,7 +101,11 @@ export function ContactCardBlockView({ config, live }: { config: ContactCardBloc
               return (
                 <li key={i}>
                   {live ? (
-                    <a href={`/${link.page?.trim()}`} className={`${ROW_CLASS} border-foreground/10`}>
+                    <a
+                      href={quickLinkTarget(link.page).href}
+                      {...(quickLinkTarget(link.page).external ? { target: "_blank", rel: "noreferrer" } : {})}
+                      className={`${ROW_CLASS} border-foreground/10`}
+                    >
                       {row}
                     </a>
                   ) : (

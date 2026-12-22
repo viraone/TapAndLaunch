@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { ContactCardBlockView, contactCardHref } from "./ContactRows";
+import { ContactCardBlockView, contactCardHref, quickLinkTarget } from "./ContactRows";
 
 const config = {
   title: "Contact",
@@ -50,5 +50,28 @@ describe("ContactCardBlockView", () => {
     const html = renderToStaticMarkup(createElement(ContactCardBlockView, { config: { ...config, url: "javascript:alert(1)" }, live: true }));
     expect(html).not.toContain("javascript:");
     expect(html).not.toContain("Message us on Instagram");
+  });
+});
+
+describe("quickLinkTarget", () => {
+  it("keeps an app page name as a path on the same site", () => {
+    expect(quickLinkTarget(" perform ")).toEqual({ href: "/perform", external: false });
+  });
+
+  it("takes a full web address and marks it as external", () => {
+    expect(quickLinkTarget("https://stagetimepnw.tapandlaunch.com/")).toEqual({ href: "https://stagetimepnw.tapandlaunch.com/", external: true });
+  });
+});
+
+describe("ContactCardBlockView with a web address as a quick link", () => {
+  it("opens it in a new tab", () => {
+    const html = renderToStaticMarkup(
+      createElement(ContactCardBlockView, {
+        config: { ...config, links: [{ label: "Open Mic", text: "Want stage time?", page: "https://stagetimepnw.tapandlaunch.com/", icon: "mic" }] },
+        live: true,
+      }),
+    );
+    expect(html).toContain('href="https://stagetimepnw.tapandlaunch.com/"');
+    expect(html).toContain('target="_blank"');
   });
 });
