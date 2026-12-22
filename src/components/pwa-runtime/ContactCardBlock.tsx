@@ -5,7 +5,7 @@ import { EditableText } from "@/components/pwa-runtime/Editable";
 const HEADING_FONT = { fontFamily: "var(--font-heading, inherit)" };
 
 const BUTTON_CLASS =
-  "group mt-5 flex h-16 w-full items-center justify-center gap-3 rounded-[var(--button-radius,0.75rem)] bg-primary px-4 text-2xl uppercase tracking-wide text-primary-foreground shadow-[0_14px_36px_-14px_var(--primary)] transition hover:brightness-110 active:scale-[0.99]";
+  "group mt-5 flex min-h-16 w-full items-center justify-center gap-3 rounded-[var(--button-radius,0.75rem)] bg-primary px-4 py-3 text-center text-xl uppercase leading-tight @lg:text-2xl tracking-wide text-primary-foreground shadow-[0_14px_36px_-14px_var(--primary)] transition hover:brightness-110 active:scale-[0.99]";
 
 const LINK_CLASS = "inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap text-lg font-semibold text-primary";
 
@@ -52,13 +52,13 @@ export function ContactCardBlockView({ config, live }: { config: ContactCardBloc
           href && (
             <a href={href} target="_blank" rel="noreferrer" className={BUTTON_CLASS} style={HEADING_FONT}>
               {config.button_label?.trim() || "Message us"}
-              <ArrowRight aria-hidden="true" className="size-6 transition group-hover:translate-x-1" />
+              <ArrowRight aria-hidden="true" className="size-6 shrink-0 transition group-hover:translate-x-1" />
             </a>
           )
         ) : (
           <div className={BUTTON_CLASS} style={HEADING_FONT}>
             <EditableText path={["button_label"]} value={config.button_label} placeholder="Message us" />
-            <ArrowRight aria-hidden="true" className="size-6" />
+            <ArrowRight aria-hidden="true" className="size-6 shrink-0" />
           </div>
         )}
       </div>
