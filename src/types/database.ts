@@ -483,6 +483,8 @@ export interface EventCalendarBlockConfig {
   view?: "list" | "month";
   /** false hides the Book button/form, the Tickets link and the "Fully booked" text; missing means booking is on. */
   booking?: boolean;
+  /** "sleek" restyles the month view (round days, one rich card per show). It only applies with view "month" and booking false. */
+  look?: "sleek";
 }
 
 export interface ZoomMeetingBlockConfig {
