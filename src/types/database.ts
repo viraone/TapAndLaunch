@@ -457,6 +457,8 @@ export interface ContactCardBlockConfig {
 
 /** Show cards: one card per show (a night chip, time, name, text), each with an optional sign-up button and an optional note. */
 export interface ShowCardsBlockConfig {
+  /** true: the title is a small gold heading with no red bar and no intro, for a section that sits among other small headings. */
+  compact_title?: boolean;
   title?: string;
   intro?: string;
   shows?: Array<{
@@ -479,8 +481,8 @@ export interface ProductListBlockConfig {
 /** No event selection either, same reasoning as `ProductListBlockConfig`. */
 export interface EventCalendarBlockConfig {
   title?: string;
-  /** "month" draws a month grid and one selected day's events; missing means the plain list. */
-  view?: "list" | "month";
+  /** "month" draws a month grid and one selected day's events; "next" shows only the next upcoming show as one card (display only, no booking); missing means the plain list. */
+  view?: "list" | "month" | "next";
   /** false hides the Book button/form, the Tickets link and the "Fully booked" text; missing means booking is on. */
   booking?: boolean;
   /** "sleek" restyles the month view (round days, one rich card per show). It only applies with view "month" and booking false. */

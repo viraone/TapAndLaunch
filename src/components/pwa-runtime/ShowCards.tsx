@@ -14,12 +14,16 @@ export function ShowCardsBlockView({ config, live }: { config: ShowCardsBlockCon
   const shows = config.shows ?? [];
 
   return (
-    <section className="mx-4 my-6 space-y-6 @lg:mx-auto @lg:my-12 @lg:w-full @lg:max-w-xl">
-      <div>
-        <EditableText as="h2" path={["title"]} value={config.title} placeholder="Our shows" className="text-5xl leading-none @lg:text-6xl" style={HEADING_FONT} />
-        <span aria-hidden="true" className="mt-4 block h-1 w-16 rounded-full bg-primary" />
-        <EditableText as="p" path={["intro"]} value={config.intro} placeholder="A line about your shows" className="mt-4 text-base text-muted-foreground" />
-      </div>
+    <section className={`mx-4 my-6 ${config.compact_title ? "space-y-4" : "space-y-6"} @lg:mx-auto @lg:my-12 @lg:w-full @lg:max-w-xl`}>
+      {config.compact_title ? (
+        <EditableText as="h2" path={["title"]} value={config.title} placeholder="Our shows" className="text-3xl uppercase tracking-wide text-[var(--accent)]" style={HEADING_FONT} />
+      ) : (
+        <div>
+          <EditableText as="h2" path={["title"]} value={config.title} placeholder="Our shows" className="text-5xl leading-none @lg:text-6xl" style={HEADING_FONT} />
+          <span aria-hidden="true" className="mt-4 block h-1 w-16 rounded-full bg-primary" />
+          <EditableText as="p" path={["intro"]} value={config.intro} placeholder="A line about your shows" className="mt-4 text-base text-muted-foreground" />
+        </div>
+      )}
       <div className="space-y-4">
         {shows.map((show, i) => {
           const href = contactCardHref(show.url);

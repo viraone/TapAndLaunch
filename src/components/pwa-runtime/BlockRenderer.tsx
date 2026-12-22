@@ -51,6 +51,7 @@ import { StoreRuntime, type RuntimeProduct } from "@/components/pwa-runtime/Prod
 import { EventBookRuntime, type RuntimeEvent } from "@/components/pwa-runtime/EventBookRuntime";
 import { EventMonthView } from "@/components/pwa-runtime/EventMonthView";
 import { EventMonthSleek } from "@/components/pwa-runtime/EventMonthSleek";
+import { SleekEventCard } from "@/components/pwa-runtime/SleekEventCard";
 import { DEFAULT_CALENDAR_TIME_ZONE, dayKey } from "@/lib/calendar/month-grid";
 import { GasDirectoryRuntime } from "@/components/pwa-runtime/GasDirectoryRuntime";
 import { FoodDirectoryPreview, FoodDirectoryRuntime } from "@/components/pwa-runtime/FoodDirectoryRuntime";
@@ -384,11 +385,14 @@ function EventCalendarBlockView({
 }) {
   const hideBooking = config.booking === false;
   const sleek = config.look === "sleek" && config.view === "month" && hideBooking;
+  const next = config.view === "next";
   const todayKey = dayKey(new Date(), DEFAULT_CALENDAR_TIME_ZONE) ?? "";
 
   return (
-    <div className={sleek ? "mx-4 my-6 @lg:mx-auto @lg:my-12 @lg:w-full @lg:max-w-xl" : "px-4 py-3 @lg:mx-auto @lg:max-w-4xl @lg:px-8 @lg:py-8"}>
-      {sleek ? (
+    <div className={sleek || next ? "mx-4 my-6 @lg:mx-auto @lg:my-12 @lg:w-full @lg:max-w-xl" : "px-4 py-3 @lg:mx-auto @lg:max-w-4xl @lg:px-8 @lg:py-8"}>
+      {next ? (
+        <EditableText as="h2" path={["title"]} value={config.title} placeholder="Next show" className="mb-4 text-3xl uppercase tracking-wide text-[var(--accent)]" style={{ fontFamily: "var(--font-heading, inherit)" }} />
+      ) : sleek ? (
         <>
           <EditableText as="h2" path={["title"]} value={config.title} placeholder="Calendar" className="text-5xl leading-none @lg:text-6xl" style={{ fontFamily: "var(--font-heading, inherit)" }} />
           <span aria-hidden="true" className="mb-6 mt-4 block h-1 w-16 rounded-full bg-primary" />
@@ -400,6 +404,8 @@ function EventCalendarBlockView({
         <p className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
           Shows every upcoming event when published.
         </p>
+      ) : next ? (
+        events[0] ? <SleekEventCard event={events[0]} /> : <p className="text-sm text-muted-foreground">No upcoming shows yet.</p>
       ) : sleek ? (
         <EventMonthSleek events={events} todayKey={todayKey} />
       ) : config.view === "month" ? (

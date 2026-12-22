@@ -31,7 +31,7 @@ export function EventCalendarBlockEditor({
         <Label>View</Label>
         <Select
           value={config.view ?? "list"}
-          items={{ list: "List", month: "Month" }}
+          items={{ list: "List", month: "Month", next: "Next show" }}
           onValueChange={(value) => onChange({ ...config, view: value as EventCalendarBlockConfig["view"] })}
         >
           <SelectTrigger className="w-full">
@@ -40,6 +40,7 @@ export function EventCalendarBlockEditor({
           <SelectContent>
             <SelectItem value="list">List</SelectItem>
             <SelectItem value="month">Month</SelectItem>
+            <SelectItem value="next">Next show</SelectItem>
           </SelectContent>
         </Select>
       </div>

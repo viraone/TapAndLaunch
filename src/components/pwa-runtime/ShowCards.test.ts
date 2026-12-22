@@ -55,3 +55,13 @@ describe("ShowCardsBlockView", () => {
     expect(html).not.toContain("Request a Friday spot");
   });
 });
+
+describe("ShowCardsBlockView with a compact title", () => {
+  it("shows the title as a small heading with no intro", () => {
+    const html = renderToStaticMarkup(createElement(ShowCardsBlockView, { config: { ...config, compact_title: true, intro: "Hidden line" }, live: true }));
+    expect(html).toContain("Want to perform?");
+    expect(html).toContain("uppercase tracking-wide");
+    expect(html).not.toContain("Hidden line");
+    expect(html).not.toContain("h-1 w-16");
+  });
+});
