@@ -59,6 +59,7 @@ describe("SleekEventCard wide", () => {
     const wide = renderToStaticMarkup(createElement(SleekEventCard, { event, wide: true }));
     expect(wide).toContain("@lg:w-44");
     expect(wide).toContain("@lg:text-4xl");
+    expect(wide).toContain("@lg:w-72");
     const normal = renderToStaticMarkup(createElement(SleekEventCard, { event }));
     expect(normal).not.toContain("@lg:w-44");
     expect(normal).not.toContain("@lg:text-4xl");

@@ -54,7 +54,7 @@ export function SleekEventCard({ event, wide = false }: { event: RuntimeEvent; w
       </div>
       {event.description && <p className={`mt-4 text-sm ${wide ? "@lg:text-base" : ""}`}>{event.description}</p>}
       {tickets && (
-        <a href={tickets} target="_blank" rel="noreferrer" className={BUTTON_CLASS}>
+        <a href={tickets} target="_blank" rel="noreferrer" className={`${BUTTON_CLASS} ${wide ? "@lg:w-72" : ""}`}>
           <span>Tickets</span>
           <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/20 transition group-hover:translate-x-0.5">
             <ArrowRight className="size-5" />
