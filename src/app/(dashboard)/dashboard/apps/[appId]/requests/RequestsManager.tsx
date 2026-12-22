@@ -25,7 +25,10 @@ import { OwnerAlerts } from "./OwnerAlerts";
 import DeepSeekPanel from "./DeepSeekPanel";
 import { DEEPSEEK_MAX_BODY, type OwnerAiMessageView, type SendDeepSeekMessageBody } from "@/lib/client-requests/deepseek-types";
 import { QuotedMessageBar } from "./QuotedMessageBar";
-import { QuickReplyModal, type QuickReplyLink } from "./QuickReplyModal";
+import { QuickReplyModal, type QuickReplyLink, type QuickReplySendOptions } from "./QuickReplyModal";
+import { ScheduledRepliesNote } from "./ScheduledRepliesNote";
+import { sendOwnerReply } from "@/lib/client-requests/send-owner-reply";
+import { formatScheduledTime } from "@/lib/client-requests/reply-polish";
 import { attachQuoteToDeepSeekBody, buildDeepSeekQuotePrompt, buildDeepSeekQuoteText, buildTodoFromQuotes, formatQuotedMessagesText, type DeepSeekQuoteAction, type DeepSeekReplyTone, type QuotedMessageItem } from "@/lib/client-requests/deepseek-reply";
 import { DictationButton } from "@/components/builder/DictationButton";
 import { OpenItemsTray } from "./OpenItemsTray";
@@ -124,6 +127,8 @@ export function RequestsManager({
   const [quickReply, setQuickReply] = useState<{ text: string; messageId: string | null } | null>(null);
   const [quickReplySending, setQuickReplySending] = useState(false);
   const [quickReplyError, setQuickReplyError] = useState<string | null>(null);
+  const [quickReplyProgress, setQuickReplyProgress] = useState<string | null>(null);
+  const [scheduledRefreshKey, setScheduledRefreshKey] = useState(0);
   const [sentDsIds, setSentDsIds] = useState<Set<string>>(() => new Set());
   const [openItems, setOpenItems] = useState<OpenItemView[]>([]);
   const [openItemsLoading, setOpenItemsLoading] = useState(false);
@@ -377,34 +382,51 @@ export function RequestsManager({
     toast.success(`Copied to ${clientFirstName}’s message box`);
   }
 
-  async function sendQuickReply(text: string) {
+  async function sendQuickReply(text: string, options: QuickReplySendOptions) {
     const trimmed = text.trim();
-    if (!trimmed || quickReplySending) return;
+    if ((!trimmed && options.files.length === 0) || quickReplySending) return;
     setQuickReplySending(true);
     setQuickReplyError(null);
+    setQuickReplyProgress(null);
     try {
-      const res = await fetch(`/api/apps/${appId}/client-requests/replies`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ body: text, files: [] }),
+      const result = await sendOwnerReply({
+        appId,
+        body: trimmed,
+        files: options.files,
+        scheduledFor: options.scheduledFor,
+        uploadFile: async (slot, file, contentType) => {
+          const { error: uploadError } = await supabase.storage
+            .from(CLIENT_REQUEST_BUCKET)
+            .uploadToSignedUrl(slot.path, slot.token, file, { contentType, upsert: false });
+          return !uploadError;
+        },
+        onProgress: setQuickReplyProgress,
       });
-      const result = (await res.json().catch(() => null)) as RepliesResponse | null;
-      if (!res.ok || !result?.reply) {
-        setQuickReplyError(result?.error ?? "Couldn't send that reply. Try again.");
+      if (!result.ok) {
+        setQuickReplyError(result.error);
+        return;
+      }
+      if (result.kind === "scheduled") {
+        // Scheduled: nothing was sent yet, so no chat bubble and no "Sent" badge. The scheduled list shows it.
+        setQuickReply(null);
+        setScheduledRefreshKey((current) => current + 1);
+        toast.success(`Scheduled for ${formatScheduledTime(result.scheduled.scheduledFor)}`);
         return;
       }
       const sent = result.reply;
-      setMessages((current) => [
-        ...current,
-        {
-          id: sent.id,
-          from: "owner",
-          at: sent.createdAt,
-          body: sent.body,
-          files: [],
-          filesRemoved: false,
-        },
-      ]);
+      if (sent) {
+        setMessages((current) => [
+          ...current,
+          {
+            id: sent.id,
+            from: "owner",
+            at: sent.createdAt,
+            body: sent.body,
+            files: [],
+            filesRemoved: false,
+          },
+        ]);
+      }
       if (quickReply?.messageId) {
         const messageId = quickReply.messageId;
         setSentDsIds((current) => {
@@ -425,6 +447,7 @@ export function RequestsManager({
       setQuickReplyError("Couldn't send that reply. Try again.");
     } finally {
       setQuickReplySending(false);
+      setQuickReplyProgress(null);
     }
   }
 
@@ -922,6 +945,12 @@ export function RequestsManager({
         />
       )}
 
+      {link && (
+        <div className="px-3 pt-2 empty:hidden">
+          <ScheduledRepliesNote appId={appId} clientFirstName={clientFirstName} refreshKey={scheduledRefreshKey} />
+        </div>
+      )}
+
       <div
         className="relative z-0 min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4"
         onScroll={(event) => {
@@ -1333,11 +1362,13 @@ export function RequestsManager({
       {link && quickReply && (
         <QuickReplyModal
           key={`${quickReply.messageId ?? "draft"}-${quickReply.text.length}`}
+          appId={appId}
           clientName={link.clientName}
           clientFirstName={clientFirstName}
           initialText={quickReply.text}
           sending={quickReplySending}
           error={quickReplyError}
+          progress={quickReplyProgress}
           onSend={sendQuickReply}
           onOpenInChat={openQuickReplyInChat}
           quickLinks={quickLinks}

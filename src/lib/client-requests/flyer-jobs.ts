@@ -346,7 +346,8 @@ export async function listQueuedFlyerJobs(
       admin
         .from("client_replies")
         .select("id, body, files, created_at")
-        .eq("link_id", linkId),
+        .eq("link_id", linkId)
+        .eq("status", "sent"),
     ]);
     if (lrErr) throw new Error(lrErr.message);
     if (lpErr) throw new Error(lpErr.message);

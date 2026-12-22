@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { runAutomationSender } from "@/lib/automation/sender";
+import { runScheduledReplySender } from "@/lib/client-requests/scheduled-replies";
 import { runReminderSender } from "@/lib/reminders/sender";
 
 export const dynamic = "force-dynamic";
@@ -28,5 +29,6 @@ export async function GET(request: Request) {
 
   const summary = await runReminderSender();
   const automation = await runAutomationSender();
-  return Response.json({ ok: true, ...summary, automation });
+  const scheduledReplies = await runScheduledReplySender();
+  return Response.json({ ok: true, ...summary, automation, scheduledReplies });
 }

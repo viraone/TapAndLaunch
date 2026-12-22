@@ -173,3 +173,70 @@ describe("resolveClientRequestType", () => {
     expect(resolveClientRequestType(".jpg", "")).toBeNull();
   });
 });
+
+const SCHEDULE_NOW = new Date("2026-12-21T18:00:00.000Z");
+
+describe("validateOwnerReply scheduledFor", () => {
+  it("leaves scheduledFor off when none is given", () => {
+    const result = validateOwnerReply({ body: "Hi", files: [] }, SCHEDULE_NOW);
+    expect(result).toEqual({ ok: true, body: "Hi", files: [] });
+    expect("scheduledFor" in result).toBe(false);
+
+    const nullResult = validateOwnerReply({ body: "Hi", files: [], scheduledFor: null }, SCHEDULE_NOW);
+    expect(nullResult).toEqual({ ok: true, body: "Hi", files: [] });
+    expect("scheduledFor" in nullResult).toBe(false);
+  });
+
+  it("accepts a future time", () => {
+    expect(validateOwnerReply({ body: "Hi", files: [], scheduledFor: "2026-12-21T19:00:00.000Z" }, SCHEDULE_NOW)).toEqual({
+      ok: true,
+      body: "Hi",
+      files: [],
+      scheduledFor: "2026-12-21T19:00:00.000Z",
+    });
+  });
+
+  it("returns the time as a UTC ISO string", () => {
+    expect(validateOwnerReply({ body: "Hi", files: [], scheduledFor: "2026-12-21T12:00:00-08:00" }, SCHEDULE_NOW)).toEqual({
+      ok: true,
+      body: "Hi",
+      files: [],
+      scheduledFor: "2026-12-21T20:00:00.000Z",
+    });
+  });
+
+  it("rejects now or the past", () => {
+    expect(validateOwnerReply({ body: "Hi", files: [], scheduledFor: "2026-12-21T18:00:00.000Z" }, SCHEDULE_NOW)).toEqual({
+      ok: false,
+      error: "Pick a send time in the future.",
+    });
+    expect(validateOwnerReply({ body: "Hi", files: [], scheduledFor: "2026-12-21T17:00:00.000Z" }, SCHEDULE_NOW)).toEqual({
+      ok: false,
+      error: "Pick a send time in the future.",
+    });
+  });
+
+  it("allows exactly seven days ahead and rejects later", () => {
+    expect(validateOwnerReply({ body: "Hi", files: [], scheduledFor: "2026-12-28T18:00:00.000Z" }, SCHEDULE_NOW)).toEqual({
+      ok: true,
+      body: "Hi",
+      files: [],
+      scheduledFor: "2026-12-28T18:00:00.000Z",
+    });
+    expect(validateOwnerReply({ body: "Hi", files: [], scheduledFor: "2026-12-28T18:00:01.000Z" }, SCHEDULE_NOW)).toEqual({
+      ok: false,
+      error: "Schedule a reply within the next 7 days.",
+    });
+  });
+
+  it("rejects a value that is not a real time", () => {
+    expect(validateOwnerReply({ body: "Hi", files: [], scheduledFor: 123 }, SCHEDULE_NOW)).toEqual({
+      ok: false,
+      error: "That send time didn't look right. Please pick it again.",
+    });
+    expect(validateOwnerReply({ body: "Hi", files: [], scheduledFor: "not a date" }, SCHEDULE_NOW)).toEqual({
+      ok: false,
+      error: "That send time didn't look right. Please pick it again.",
+    });
+  });
+});

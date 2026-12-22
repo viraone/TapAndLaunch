@@ -1,41 +1,60 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link2, Loader2, Send, X } from "lucide-react";
+import { Eye, Link2, Loader2, Pencil, Send, X } from "lucide-react";
 import { CLIENT_REPLY_MAX_BODY } from "@/lib/client-requests/config";
 import { fillDraftPlaceholder, findDraftPlaceholders, insertSnippetAtCursor } from "@/lib/client-requests/deepseek-reply";
 import { PlaceholderFillBar } from "./PlaceholderFillBar";
 import { DictationButton } from "@/components/builder/DictationButton";
+import { formatScheduledTime, resolveScheduleChoice, type ScheduleChoice } from "@/lib/client-requests/reply-polish";
+import { NoahPreviewBubble } from "./NoahPreviewBubble";
+import { PolishChips } from "./PolishChips";
+import { ReplyAttachButton, ReplyAttachedFiles } from "./ReplyAttachButton";
+import { ScheduleSendMenu } from "./ScheduleSendMenu";
 
 export interface QuickReplyLink {
   label: string;
   url: string;
 }
 
+/** What goes out with the text: attached files, and a send time (null means send now). */
+export interface QuickReplySendOptions {
+  files: File[];
+  scheduledFor: string | null;
+}
+
 export interface QuickReplyModalProps {
+  appId: string;
   clientName: string;
   clientFirstName: string;
   initialText: string;
   sending: boolean;
   error: string | null;
-  onSend: (text: string) => Promise<void>;
+  progress?: string | null;
+  onSend: (text: string, options: QuickReplySendOptions) => Promise<void>;
   onOpenInChat: (text: string) => void;
   onClose: () => void;
   quickLinks?: QuickReplyLink[];
 }
 
 export function QuickReplyModal({
+  appId,
   clientName,
   clientFirstName,
   initialText,
   sending,
   error,
+  progress,
   onSend,
   onOpenInChat,
   onClose,
   quickLinks,
 }: QuickReplyModalProps) {
   const [text, setText] = useState(initialText);
+  const [files, setFiles] = useState<File[]>([]);
+  const [schedule, setSchedule] = useState<ScheduleChoice>("now");
+  const [preview, setPreview] = useState(false);
+  const [fileError, setFileError] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const placeholders = useMemo(() => findDraftPlaceholders(text), [text]);
@@ -56,7 +75,7 @@ export function QuickReplyModal({
     el.style.height = "auto";
     const maxPx = Math.min(window.innerHeight * 0.48, 380);
     el.style.height = `${Math.min(el.scrollHeight, maxPx)}px`;
-  }, [text]);
+  }, [text, preview]);
 
   const selectPlaceholder = (ph: string) => {
     const idx = text.indexOf(ph);
@@ -83,14 +102,14 @@ export function QuickReplyModal({
   };
 
   const handleSend = () => {
-    if (!text.trim() || sending) return;
+    if ((!text.trim() && files.length === 0) || sending) return;
     if (placeholders.length > 0) {
       const confirmed = window.confirm(
         `This still has ${placeholders.join(", ")}. Send anyway?`
       );
       if (!confirmed) return;
     }
-    void onSend(text);
+    void onSend(text, { files, scheduledFor: resolveScheduleChoice(schedule) });
   };
 
   return (
@@ -146,7 +165,25 @@ export function QuickReplyModal({
           maxLength={CLIENT_REPLY_MAX_BODY}
           disabled={sending}
           aria-label={`Message to ${clientName}`}
+          hidden={preview}
           className="mt-3.5 w-full min-h-[140px] max-h-[48vh] resize-none overflow-y-auto rounded-2xl bg-white/[0.08] p-3.5 text-[15px] leading-relaxed text-white outline-none ring-1 ring-white/[0.18] placeholder:text-neutral-200 focus:ring-fuchsia-400/70"
+        />
+
+        {preview && (
+          <NoahPreviewBubble
+            text={text}
+            clientFirstName={clientFirstName}
+            files={files}
+            whenLabel={schedule === "now" ? "now" : formatScheduledTime(resolveScheduleChoice(schedule) ?? "")}
+          />
+        )}
+
+        <PolishChips
+          appId={appId}
+          text={text}
+          clientName={clientName}
+          disabled={sending}
+          onChange={(next) => setText(next.slice(0, CLIENT_REPLY_MAX_BODY))}
         />
 
         <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
@@ -165,6 +202,16 @@ export function QuickReplyModal({
             ))}
           </div>
           <div className="ml-auto flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setPreview((current) => !current)}
+              aria-pressed={preview}
+              className="min-h-11 inline-flex items-center gap-1 rounded-full bg-white/[0.08] px-3 text-xs font-medium text-white ring-1 ring-white/[0.16] hover:bg-white hover:text-neutral-950 active:scale-95"
+            >
+              {preview ? <Pencil className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
+              {preview ? "Edit" : "Preview"}
+            </button>
+            <ReplyAttachButton files={files} onChange={setFiles} onError={setFileError} disabled={sending} />
             {text.length >= 250 && (
               <span className="text-xs text-neutral-100 tabular-nums">
                 {text.length.toLocaleString("en-US")} / {CLIENT_REPLY_MAX_BODY.toLocaleString("en-US")}
@@ -178,6 +225,20 @@ export function QuickReplyModal({
             />
           </div>
         </div>
+
+        <ReplyAttachedFiles
+          files={files}
+          onRemove={(index) => setFiles((current) => current.filter((_, i) => i !== index))}
+          disabled={sending}
+        />
+
+        {fileError && (
+          <div className="mt-2.5 rounded-2xl bg-red-500/15 px-3.5 py-2.5 text-sm text-red-100 ring-1 ring-red-400/30">
+            {fileError}
+          </div>
+        )}
+
+        {sending && progress && <p className="mt-2.5 text-xs text-fuchsia-200">{progress}</p>}
 
         {error && (
           <div className="mt-2.5 rounded-2xl bg-red-500/15 px-3.5 py-2.5 text-sm text-red-100 ring-1 ring-red-400/30">
@@ -204,15 +265,18 @@ export function QuickReplyModal({
               Open in {clientFirstName} chat
             </button>
           </div>
-          <button
-            type="button"
-            onClick={handleSend}
-            disabled={sending || !text.trim()}
-            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500 px-5 text-sm font-semibold text-white shadow-lg shadow-fuchsia-500/25 transition hover:brightness-110 active:scale-95 disabled:opacity-45"
-          >
-            {sending && <Loader2 className="h-4 w-4 animate-spin" />}
-            Send to {clientFirstName}
-          </button>
+          <div className="flex flex-wrap items-start justify-end gap-2">
+            <ScheduleSendMenu value={schedule} onChange={setSchedule} disabled={sending} />
+            <button
+              type="button"
+              onClick={handleSend}
+              disabled={sending || (!text.trim() && files.length === 0)}
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500 px-5 text-sm font-semibold text-white shadow-lg shadow-fuchsia-500/25 transition hover:brightness-110 active:scale-95 disabled:opacity-45"
+            >
+              {sending && <Loader2 className="h-4 w-4 animate-spin" />}
+              {schedule === "now" ? `Send to ${clientFirstName}` : "Schedule send"}
+            </button>
+          </div>
         </div>
       </div>
     </div>

@@ -69,7 +69,7 @@ export async function GET(_request: Request, context: { params: Params }) {
  * A text-only reply is saved as `sent` and returned in this one call. A reply with files is saved as `uploading` with
  * server-chosen paths, and the response carries one signed upload URL per file; the browser uploads straight to
  * Supabase, then calls the submit route, which verifies the objects, flips the row to `sent` and only then emails the
- * client. The client is emailed at most once per ten-minute window; a failed email never fails the reply.
+ * client. The client is emailed at most once per ten-minute window; a failed email never fails the reply. A reply with a `scheduledFor` time is saved as `scheduled` (or `uploading` first, when it has files) and nobody is emailed until the cron sends it.
  */
 export async function POST(request: Request, context: { params: Params }) {
   const { appId } = await context.params;
@@ -105,11 +105,12 @@ export async function POST(request: Request, context: { params: Params }) {
     type: file.type,
     size: file.size,
   }));
-  const status = files.length > 0 ? "uploading" : "sent";
+  const scheduledFor = parsed.scheduledFor ?? null;
+  const status = files.length > 0 ? "uploading" : scheduledFor ? "scheduled" : "sent";
 
   const { data: reply, error: insertError } = await admin
     .from("client_replies")
-    .insert({ id: replyId, app_id: appId, link_id: link.id, body: parsed.body, files, status })
+    .insert({ id: replyId, app_id: appId, link_id: link.id, body: parsed.body, files, status, scheduled_for: scheduledFor })
     .select("id, body, created_at")
     .single();
   if (insertError || !reply) {
@@ -118,6 +119,10 @@ export async function POST(request: Request, context: { params: Params }) {
   }
 
   if (files.length === 0) {
+    if (scheduledFor) {
+      // Scheduled: saved but hidden from both chats until the cron sends it, so no email yet.
+      return Response.json({ scheduled: { id: reply.id, body: reply.body, scheduledFor, fileCount: 0 } });
+    }
     await emailClientReplyOnce(admin, appId, link, reply.id);
     return Response.json({
       reply: { id: reply.id, body: reply.body, createdAt: reply.created_at, files: [] },

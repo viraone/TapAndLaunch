@@ -3,8 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({
   calls: 0,
   automationCalls: 0,
+  scheduledCalls: 0,
   summary: { apps: 1, sent: 2, failed: 0, skipped: 1, limited: false },
   automation: { reminders: 1, sent: 3, failed: 0, limited: false },
+  scheduledReplies: { due: 1, sent: 1, failed: 0 },
 }));
 
 vi.mock("@/lib/reminders/sender", () => ({
@@ -18,6 +20,13 @@ vi.mock("@/lib/automation/sender", () => ({
   runAutomationSender: async () => {
     state.automationCalls += 1;
     return state.automation;
+  },
+}));
+
+vi.mock("@/lib/client-requests/scheduled-replies", () => ({
+  runScheduledReplySender: async () => {
+    state.scheduledCalls += 1;
+    return state.scheduledReplies;
   },
 }));
 
@@ -36,6 +45,7 @@ function get(authorization?: string) {
 beforeEach(() => {
   state.calls = 0;
   state.automationCalls = 0;
+  state.scheduledCalls = 0;
 });
 
 afterEach(() => {
@@ -53,6 +63,7 @@ describe("GET /api/cron/send-reminders", () => {
     await expect(response.json()).resolves.toEqual({ error: "Not configured" });
     expect(state.calls).toBe(0);
     expect(state.automationCalls).toBe(0);
+    expect(state.scheduledCalls).toBe(0);
   });
 
   it.each([
@@ -82,8 +93,10 @@ describe("GET /api/cron/send-reminders", () => {
       ok: true,
       ...state.summary,
       automation: state.automation,
+      scheduledReplies: state.scheduledReplies,
     });
     expect(state.calls).toBe(1);
     expect(state.automationCalls).toBe(1);
+    expect(state.scheduledCalls).toBe(1);
   });
 });

@@ -22,7 +22,7 @@ function invalidFile(error: string) {
  * Finishes one owner reply with files. The only files it will accept are the exact server-chosen paths stored on that
  * reply row; each object must really exist in the private bucket with the declared size and an allowed type. The row
  * is then flipped from `uploading` to `sent` with a single conditional update, so a repeated submit cannot send a
- * second email, and only after that is the client emailed (a failed send never fails the reply).
+ * second email, and only after that is the client emailed (a failed send never fails the reply). A reply that carries a `scheduled_for` time is flipped to `scheduled` instead, and the cron sends and emails it later.
  */
 export async function POST(_request: Request, context: { params: Params }) {
   const { appId, replyId } = await context.params;
@@ -98,7 +98,7 @@ export async function POST(_request: Request, context: { params: Params }) {
   // One conditional update: whichever submit gets here first flips it; every other one sees no row and sends nothing.
   const { data: flipped, error: flipError } = await admin
     .from("client_replies")
-    .update({ status: "sent" })
+    .update({ status: row.scheduled_for ? "scheduled" : "sent" })
     .eq("id", row.id)
     .eq("app_id", appId)
     .eq("link_id", link.id)
@@ -111,8 +111,16 @@ export async function POST(_request: Request, context: { params: Params }) {
   }
   if (!flipped) {
     const { data: current } = await admin.from("client_replies").select("status").eq("id", row.id).maybeSingle();
-    if (current?.status === "sent") return Response.json({ ok: true, already: true });
+    if (current?.status === "sent" || current?.status === "scheduled") return Response.json({ ok: true, already: true });
     return Response.json({ error: "Not found" }, { status: 404 });
+  }
+
+  if (row.scheduled_for) {
+    // Scheduled: hidden from both chats until the cron sends it, so no email yet.
+    return Response.json({
+      ok: true,
+      scheduled: { id: flipped.id, body: flipped.body, scheduledFor: row.scheduled_for, fileCount: files.length },
+    });
   }
 
   await emailClientReplyOnce(admin, appId, link, row.id);

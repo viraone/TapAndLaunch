@@ -441,7 +441,8 @@ export async function saveRequestNote(
         admin
           .from("client_replies")
           .select("id, body, files, created_at")
-          .eq("link_id", row.link_id),
+          .eq("link_id", row.link_id)
+          .eq("status", "sent"),
       ]);
       const thread: CaptionCandidateMessage[] = [
         ...(reqRows ?? []).map((r) => ({

@@ -225,4 +225,29 @@ describe("POST /api/apps/[appId]/client-requests/replies/[replyId]/submit", () =
     expect(body).toEqual({ ok: true, already: true });
     expect(state.emails).toHaveLength(0);
   });
+
+  it("flips an uploading reply with a send time to scheduled and sends no email", async () => {
+    state.replyRow = replyRow({ scheduled_for: "2026-12-22T17:00:00.000Z" });
+    const response = await post();
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body).toEqual({
+      ok: true,
+      scheduled: { id: REPLY_ID, body: "", scheduledFor: "2026-12-22T17:00:00.000Z", fileCount: 1 },
+    });
+    expect(state.updated).toEqual([{ status: "scheduled" }]);
+    expect(state.emails).toHaveLength(0);
+  });
+
+  it("treats a reply another submit already scheduled as a success", async () => {
+    state.flipped = null;
+    state.currentStatus = "scheduled";
+    const response = await post();
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body).toEqual({ ok: true, already: true });
+    expect(state.emails).toHaveLength(0);
+  });
 });

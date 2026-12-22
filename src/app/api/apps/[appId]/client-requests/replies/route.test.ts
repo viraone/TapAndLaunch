@@ -261,4 +261,41 @@ describe("POST /api/apps/[appId]/client-requests/replies", () => {
     expect(response.status).toBe(200);
     expect(state.notified).toHaveLength(0);
   });
+
+  it("saves a text-only reply with a send time as scheduled and sends no email", async () => {
+    const at = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+
+    const response = await post({ body: "Later", scheduledFor: at });
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({ scheduled: { id: "reply-1", body: "Thanks!", scheduledFor: at, fileCount: 0 } });
+    expect(state.inserted[0]).toMatchObject({ status: "scheduled", scheduled_for: at, files: [] });
+    expect(state.notified).toHaveLength(0);
+  });
+
+  it("keeps a reply with files as uploading and stores its send time", async () => {
+    const at = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+
+    await post({ body: "", files: [file()], scheduledFor: at });
+
+    expect(state.inserted[0]).toMatchObject({ status: "uploading", scheduled_for: at });
+    expect(state.uploadPaths).toHaveLength(1);
+    expect(state.notified).toHaveLength(0);
+  });
+
+  it("400s a send time in the past", async () => {
+    const response = await post({ body: "Later", scheduledFor: "2020-01-01T00:00:00.000Z" });
+
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toEqual({ error: "Pick a send time in the future." });
+    expect(state.inserted).toHaveLength(0);
+  });
+
+  it("stores no send time for a reply sent now", async () => {
+    const response = await post({ body: "Thanks!" });
+
+    expect(response.status).toBe(200);
+    expect(state.inserted[0].scheduled_for).toBeNull();
+    expect(state.inserted[0]).toMatchObject({ status: "sent" });
+  });
 });

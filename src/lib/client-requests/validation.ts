@@ -136,20 +136,35 @@ export function validateClientRequest(input: unknown): RequestValidation {
   return { ok: true, message, files: checked.files };
 }
 
+/** How far ahead an owner reply can be scheduled (seven days). */
+export const CLIENT_REPLY_MAX_SCHEDULE_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** What the dashboard posts to the replies route. `scheduledFor` is an ISO time; leave it out to send now. */
+export interface OwnerReplyBody {
+  body: string;
+  files: RequestFileInput[];
+  scheduledFor?: string | null;
+}
+
 export type OwnerReplyValidation =
-  | { ok: true; body: string; files: RequestFileInput[] }
+  | { ok: true; body: string; files: RequestFileInput[]; scheduledFor?: string }
   | { ok: false; error: string };
 
 /**
  * Checks one owner reply, with the same file rules as the client's form. An attachment-only reply is allowed; the
- * body may be empty exactly when at least one file is attached.
+ * body may be empty exactly when at least one file is attached. An optional `scheduledFor` must be a real time in the
+ * future, at most seven days ahead; it comes back as a UTC ISO string.
  */
-export function validateOwnerReply(input: unknown): OwnerReplyValidation {
+export function validateOwnerReply(input: unknown, now: Date = new Date()): OwnerReplyValidation {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
     return { ok: false, error: "That didn't look right. Please try again." };
   }
 
-  const { body: rawBody, files: rawFiles } = input as { body?: unknown; files?: unknown };
+  const { body: rawBody, files: rawFiles, scheduledFor: rawScheduledFor } = input as {
+    body?: unknown;
+    files?: unknown;
+    scheduledFor?: unknown;
+  };
   if (rawBody !== undefined && rawBody !== null && typeof rawBody !== "string") {
     return { ok: false, error: "That reply didn't look right. Please try again." };
   }
@@ -159,11 +174,26 @@ export function validateOwnerReply(input: unknown): OwnerReplyValidation {
     return { ok: false, error: `Keep the reply under ${CLIENT_REPLY_MAX_BODY.toLocaleString("en-US")} characters.` };
   }
 
+  let scheduledFor: string | undefined;
+  if (rawScheduledFor !== undefined && rawScheduledFor !== null) {
+    const at = typeof rawScheduledFor === "string" ? Date.parse(rawScheduledFor) : Number.NaN;
+    if (Number.isNaN(at)) {
+      return { ok: false, error: "That send time didn't look right. Please pick it again." };
+    }
+    if (at <= now.getTime()) return { ok: false, error: "Pick a send time in the future." };
+    if (at > now.getTime() + CLIENT_REPLY_MAX_SCHEDULE_MS) {
+      return { ok: false, error: "Schedule a reply within the next 7 days." };
+    }
+    scheduledFor = new Date(at).toISOString();
+  }
+
   const checked = validateFiles(rawFiles);
   if (!checked.ok) return checked;
   if (body === "" && checked.files.length === 0) {
     return { ok: false, error: "Write a reply or attach at least one file." };
   }
 
-  return { ok: true, body, files: checked.files };
+  return scheduledFor
+    ? { ok: true, body, files: checked.files, scheduledFor }
+    : { ok: true, body, files: checked.files };
 }

@@ -111,7 +111,7 @@ export interface ClientRequestFile {
 export type ClientRequestStatus = "uploading" | "new" | "done";
 
 /** Where one owner reply stands (migration 0066). Only `sent` rows are ever shown to either side. */
-export type ClientReplyStatus = "uploading" | "sent";
+export type ClientReplyStatus = "uploading" | "scheduled" | "sent";
 
 export type CustomDomainStatus = "pending" | "verified" | "error";
 /** A domain bought through the Domain tab: see migration 0045 and `lib/domains/purchase.ts`. */
@@ -1968,6 +1968,7 @@ export interface Database {
           created_at: string;
           /** When the cleanup removed the owner's files 30 days after sending (migration 0066). */
           files_removed_at: string | null;
+          scheduled_for: string | null;
         };
         Insert: Partial<Database["public"]["Tables"]["client_replies"]["Row"]> & {
           app_id: string;
