@@ -201,6 +201,8 @@ export interface ThemeConfig {
   /** Shown on the home page first, then the browser goes on to `home_redirect` after `seconds` (10) or the button
    * (components/pwa-runtime/HomeRedirectNotice.tsx). Unset, the browser leaves at once. */
   home_redirect_notice?: HomeRedirectNotice;
+  /** The venue for search engines (JSON-LD: a local business and its shows). Set by SQL; App settings keeps it as it is. */
+  seo_business?: import("@/lib/pwa/seo-structured").SeoBusiness;
 }
 
 export interface HomeRedirectNotice {
@@ -259,6 +261,8 @@ export type BlockConfig =
 /** A full-width photo with a headline and an optional button that opens another page of the app. */
 export interface HeroBlockConfig {
   image_url?: string;
+  /** What the photo shows, for screen readers and search engines; empty means decorative. */
+  image_alt?: string;
   eyebrow?: string;
   headline?: string;
   subtext?: string;

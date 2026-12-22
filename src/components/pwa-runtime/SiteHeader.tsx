@@ -1,6 +1,7 @@
 import type { ThemeConfig } from "@/types/database";
 import { hasAppHeader } from "@/components/pwa-runtime/AppHeader";
 import { lookOf } from "@/lib/pwa/look";
+import { imageSources } from "@/lib/pwa/optimized-image";
 
 /**
  * The header of an app laid out as a website (`theme.layout === "website"`): the logo and name on the left and, on a
@@ -63,7 +64,7 @@ export function SiteHeader({
         <div className={`flex min-w-0 items-center gap-3 ${look === "editorial" ? "flex-col gap-1" : ""}`}>
           {logo && (
             // eslint-disable-next-line @next/next/no-img-element -- tenant-provided storage URL
-            <img src={logo} alt="" className="h-11 w-11 shrink-0 rounded-xl bg-white object-cover shadow-sm ring-1 ring-black/10 @lg:h-12 @lg:w-12" />
+            <img {...imageSources(logo, [48, 96, 128], "48px")} alt={title ? `${title} logo` : ""} className="h-11 w-11 shrink-0 rounded-xl bg-white object-cover shadow-sm ring-1 ring-black/10 @lg:h-12 @lg:w-12" />
           )}
           {(title || tagline) && (
             <div className="min-w-0">

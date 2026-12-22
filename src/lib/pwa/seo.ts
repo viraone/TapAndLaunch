@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { pageTitle } from "@/lib/pwa/page-title";
 import type { BlockType } from "@/types/database";
+import type { RuntimeEvent } from "@/components/pwa-runtime/EventBookRuntime";
+import { businessJsonLd, eventsJsonLd, type SeoBusiness } from "@/lib/pwa/seo-structured";
 
 /**
  * What a published app tells search engines and link previews, worked out from what the owner already wrote: the
@@ -13,7 +15,7 @@ export interface SeoApp {
   custom_domain: string | null;
   custom_domain_status: string | null;
   manifest: { name?: string | null; description?: string | null; icon_url?: string | null };
-  theme: { header_tagline?: string | null; header_logo_url?: string | null };
+  theme: { header_tagline?: string | null; header_logo_url?: string | null; seo_business?: SeoBusiness | null };
 }
 
 export interface SeoPage {
@@ -55,6 +57,8 @@ const HEADING_FIELD: Partial<Record<string, string>> = {
   map: "title",
   product_list: "title",
   event_calendar: "title",
+  show_cards: "title",
+  contact_card: "title",
 };
 
 /** The first section with words under its heading, in the order a reader meets them. */
@@ -146,14 +150,17 @@ export function publishedPageMetadata(app: SeoApp, page: SeoPage, blocks: SeoBlo
 /**
  * Structured data for one page: the site, who runs it, this page, and the questions and answers when the page has a
  * FAQ section. Enough for a search engine to show the site's name and a richer result; nothing that is not on the page.
+ * The venue as a local business when the app has `theme.seo_business`, and one event per upcoming show when the page lists shows.
  */
-export function pageJsonLd(app: SeoApp, page: SeoPage, blocks: SeoBlock[], origin: string): Record<string, unknown> {
+export function pageJsonLd(app: SeoApp, page: SeoPage, blocks: SeoBlock[], origin: string, events?: RuntimeEvent[]): Record<string, unknown> {
   const name = app.manifest.name?.trim() || app.name;
   const url = `${origin}${pagePath(page)}`;
   const logo = app.manifest.icon_url?.trim() || app.theme.header_logo_url?.trim() || `${origin}/app-icon?size=512`;
+  const orgId = `${origin}/#org`;
+  const business = app.theme.seo_business ?? undefined;
   const graph: Array<Record<string, unknown>> = [
-    { "@type": "WebSite", "@id": `${origin}/#website`, url: `${origin}/`, name, publisher: { "@id": `${origin}/#org` } },
-    { "@type": "Organization", "@id": `${origin}/#org`, name, url: `${origin}/`, logo: absolute(logo, origin) },
+    { "@type": "WebSite", "@id": `${origin}/#website`, url: `${origin}/`, name, publisher: { "@id": orgId } },
+    business ? businessJsonLd(business, { origin, orgId, logo: absolute(logo, origin) }) : { "@type": "Organization", "@id": orgId, name, url: `${origin}/`, logo: absolute(logo, origin) },
     {
       "@type": "WebPage",
       "@id": url,
@@ -174,5 +181,6 @@ export function pageJsonLd(app: SeoApp, page: SeoPage, blocks: SeoBlock[], origi
       mainEntity: questions.map((q) => ({ "@type": "Question", name: q.question!.trim(), acceptedAnswer: { "@type": "Answer", text: plainWords(q.answer!) } })),
     });
   }
+  if (events && events.length > 0) graph.push(...eventsJsonLd(events, business, { origin, orgId, pageUrl: url, fallbackImage: shareImageUrl(page, origin) }));
   return { "@context": "https://schema.org", "@graph": graph };
 }

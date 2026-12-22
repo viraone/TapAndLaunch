@@ -36,6 +36,10 @@ describe("firstHeadedBlockIndex", () => {
   it("is -1 when no section has one", () => {
     expect(firstHeadedBlockIndex([{ type: "gallery", config: { images: [] } }])).toBe(-1);
   });
+  it("recognizes show_cards and contact_card headings", () => {
+    expect(firstHeadedBlockIndex([{ type: "show_cards", config: { title: "Want to perform?" } }])).toBe(0);
+    expect(firstHeadedBlockIndex([{ type: "contact_card", config: { title: "Contact" } }])).toBe(0);
+  });
 });
 
 describe("plainWords and excerpt", () => {
@@ -100,5 +104,30 @@ describe("pageJsonLd", () => {
   it("leaves the FAQ out when the page has none", () => {
     const graph = pageJsonLd(app, about, [], "https://maple.com")["@graph"] as unknown[];
     expect(graph).toHaveLength(3);
+  });
+  it("uses the business type for the organization when seo_business is set", () => {
+    const club = { ...app, theme: { ...app.theme, seo_business: { type: "ComedyClub", name: "Maple Room", street: "1 Main St", city: "Seattle", region: "WA", postal_code: "98101", events_free: true } } };
+    const graph = pageJsonLd(club, home, [], "https://maple.com")["@graph"] as Array<Record<string, unknown>>;
+    expect(graph.some((n) => n["@type"] === "ComedyClub" && n["@id"] === "https://maple.com/#org")).toBe(true);
+    expect(graph.some((n) => n["@type"] === "Organization")).toBe(false);
+  });
+  it("adds event nodes when events are provided", () => {
+    const club = { ...app, theme: { ...app.theme, seo_business: { type: "ComedyClub", name: "Maple Room", street: "1 Main St", city: "Seattle", region: "WA", postal_code: "98101", events_free: true } } };
+    const show = { id: "e1", title: "Friday Show", description: null, location: null, starts_at: "2026-12-26T03:00:00+00:00", ends_at: "2026-12-26T05:00:00+00:00", capacity: null, bookedCount: 0 };
+    const graph = pageJsonLd(club, home, [], "https://maple.com", [show])["@graph"] as Array<Record<string, unknown>>;
+    const eventNode = graph.find((n) => n["@type"] === "ComedyEvent");
+    expect(eventNode).toBeDefined();
+    expect(eventNode?.["@id"]).toBe("https://maple.com/#event-e1");
+    expect(eventNode?.startDate).toBe("2026-12-25T19:00:00-08:00");
+    expect(eventNode?.organizer).toEqual({ "@id": "https://maple.com/#org" });
+  });
+  it("does not add event nodes when events are empty or missing", () => {
+    const graphEmpty = pageJsonLd(app, home, [], "https://maple.com", [])["@graph"] as Array<Record<string, unknown>>;
+    expect(graphEmpty.some((n) => n["@type"] === "ComedyEvent")).toBe(false);
+    expect(graphEmpty.some((n) => n["@type"] === "Organization")).toBe(true);
+
+    const graphMissing = pageJsonLd(app, home, [], "https://maple.com")["@graph"] as Array<Record<string, unknown>>;
+    expect(graphMissing.some((n) => n["@type"] === "ComedyEvent")).toBe(false);
+    expect(graphMissing.some((n) => n["@type"] === "Organization")).toBe(true);
   });
 });

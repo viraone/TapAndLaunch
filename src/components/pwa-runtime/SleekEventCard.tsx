@@ -2,6 +2,7 @@ import { ArrowRight, Clock, MapPin } from "lucide-react";
 import type { RuntimeEvent } from "@/components/pwa-runtime/EventBookRuntime";
 import { contactCardHref } from "@/components/pwa-runtime/ContactRows";
 import { DEFAULT_CALENDAR_TIME_ZONE } from "@/lib/calendar/month-grid";
+import { imageSources } from "@/lib/pwa/optimized-image";
 
 const HEADING_FONT = { fontFamily: "var(--font-heading, inherit)" };
 
@@ -34,7 +35,7 @@ export function SleekEventCard({ event, wide = false }: { event: RuntimeEvent; w
         {flyer && (
           <a href={flyer} target="_blank" rel="noreferrer" className={`block w-24 shrink-0 self-start overflow-hidden rounded-xl border border-foreground/10 ${wide ? "@lg:w-44" : ""}`}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={flyer} alt={`${event.title} flyer`} className="block h-auto w-full bg-foreground/[0.04]" />
+            <img {...imageSources(flyer, [96, 256, 384], wide ? "(min-width: 640px) 176px, 96px" : "96px")} alt={`${event.title} flyer`} className="block h-auto w-full bg-foreground/[0.04]" />
           </a>
         )}
         <div className="min-w-0 flex-1">

@@ -1,5 +1,6 @@
 import type { ThemeConfig } from "@/types/database";
 import { isHeaderBannerActive } from "@/lib/pwa/header-banner";
+import { imageSources } from "@/lib/pwa/optimized-image";
 import { HeaderBanner } from "./HeaderBanner";
 import { HeaderCornerLink } from "./HeaderCornerLink";
 import { HeaderClock } from "./HeaderClock";
@@ -28,7 +29,7 @@ export function AppHeader({ theme, hideBanner = false }: { theme: ThemeConfig; h
     <header className="flex items-center gap-4 border-b border-border/70 bg-background px-4 py-4">
       {logo && (
         // eslint-disable-next-line @next/next/no-img-element -- tenant-provided storage URL
-        <img src={logo} alt="" className="h-16 w-16 shrink-0 rounded-2xl bg-white object-cover shadow-sm ring-1 ring-black/10" />
+        <img {...imageSources(logo, [64, 128, 256], "64px")} alt={title ? `${title} logo` : ""} className="h-16 w-16 shrink-0 rounded-2xl bg-white object-cover shadow-sm ring-1 ring-black/10" />
       )}
       <div className="min-w-0">
         {title && <p className="truncate text-2xl font-extrabold leading-tight tracking-tight">{title}</p>}

@@ -116,7 +116,7 @@ export default async function PublishedAppPage({ params, searchParams }: { param
       {homeRedirect && published.app.theme?.home_redirect_notice && (
         <HomeRedirectNotice target={homeRedirect} unlessFlag={published.app.theme.home_redirect_unless} notice={published.app.theme.home_redirect_notice} />
       )}
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(pageJsonLd(published.app, page, blocks, origin)) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(pageJsonLd(published.app, page, blocks, origin, events)) }} />
       {mainHeadingAt < 0 && <h1 className="sr-only">{pageTitle(published.app, page)}</h1>}
       {blocks.length === 0 ? (
         <p className="p-6 text-center text-sm text-muted-foreground">

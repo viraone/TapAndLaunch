@@ -10,6 +10,18 @@ const nextConfig: NextConfig = {
   ...(process.env.NEXT_OUTPUT_STANDALONE ? { output: "standalone" as const } : {}),
   // The "check my site" audit engine is ESM and uses node:dns; keep it out of the bundle and require it at runtime.
   serverExternalPackages: ["seositetuneup"],
+  // Only our own Supabase public storage is allowed so the optimizer is not an open proxy.
+  images: {
+    remotePatterns: process.env.NEXT_PUBLIC_SUPABASE_URL?.startsWith("https://")
+      ? [
+          {
+            protocol: "https" as const,
+            hostname: new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).hostname,
+            pathname: "/storage/v1/object/public/**",
+          },
+        ]
+      : [],
+  },
 };
 
 export default nextConfig;

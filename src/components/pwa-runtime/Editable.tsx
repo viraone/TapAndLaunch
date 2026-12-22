@@ -7,6 +7,7 @@ import { RichText } from "@/components/pwa-runtime/RichText";
 import { linkHref, richTextFromDom } from "@/lib/rich-text";
 import { cn } from "@/lib/utils";
 import { announceField, fieldKey, FIELD_FOCUS_EVENT, FIELD_HOT_ATTR, FIELD_HOT_MS, type FieldFocusDetail } from "@/lib/builder/field-link";
+import { imageSources } from "@/lib/pwa/optimized-image";
 
 /**
  * In-place editing of a block's words, Squarespace-style: in the builder, the text of a section is the thing you
@@ -221,6 +222,7 @@ export function EditableImage({
   imgClassName,
   label = "Replace this photo",
   style,
+  sizes,
 }: {
   path: Array<string | number>;
   src: string;
@@ -232,11 +234,13 @@ export function EditableImage({
   label?: string;
   /** Inline style for the picture itself (the image block's focal point). */
   style?: React.CSSProperties;
+  /** How wide the picture is shown, for the browser to pick a file size (the <img sizes> value). */
+  sizes?: string;
 }) {
   const editing = useContext(BlockEditContext);
   if (!editing?.upload) {
     // eslint-disable-next-line @next/next/no-img-element -- tenant uploads and template photos, any host
-    return <img src={src} alt={alt} className={className} loading="lazy" style={style} />;
+    return <img {...imageSources(src, [384, 640, 828, 1080], sizes ?? "(min-width: 1024px) 50vw, 100vw")} alt={alt} className={className} loading="lazy" style={style} />;
   }
   const upload = editing.upload;
   return (

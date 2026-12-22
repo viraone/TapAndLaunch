@@ -4,6 +4,7 @@ import { ArrowRight, Clock, MapPin, Phone, Star } from "lucide-react";
 import { EditableImage, EditableText, ReplacePhotoButton } from "@/components/pwa-runtime/Editable";
 import { useLook } from "@/components/pwa-runtime/Look";
 import { heroBackground, heroLayout } from "@/lib/pwa/look";
+import { imageSources } from "@/lib/pwa/optimized-image";
 import type { GalleryBlockConfig, HeroBlockConfig, HoursBlockConfig, PriceListBlockConfig, ReviewsBlockConfig, StatsBlockConfig } from "@/types/database";
 
 /**
@@ -17,10 +18,10 @@ import type { GalleryBlockConfig, HeroBlockConfig, HoursBlockConfig, PriceListBl
 const HEADING_FONT = { fontFamily: "var(--font-heading, inherit)" } as const;
 
 /** What the banner is painted with when it has no photo: the look's choice, or the banner's own. */
-function HeroBackdrop({ image, background }: { image?: string; background: ReturnType<typeof heroBackground> }) {
+function HeroBackdrop({ image, alt, background }: { image?: string; alt?: string; background: ReturnType<typeof heroBackground> }) {
   if (image) {
     // eslint-disable-next-line @next/next/no-img-element -- template photos and tenant uploads, any host
-    return <img src={image} alt="" className="absolute inset-0 -z-20 h-full w-full object-cover" />;
+    return <img {...imageSources(image, [640, 750, 828, 1080, 1200, 1920], "100vw")} alt={alt?.trim() ?? ""} fetchPriority="high" decoding="async" className="absolute inset-0 -z-20 h-full w-full object-cover" />;
   }
   const paint = { solid: "bg-primary", gradient: "hero-gradient", mesh: "hero-mesh", grain: "hero-gradient hero-grain" }[background];
   return <div className={`absolute inset-0 -z-20 ${paint}`} />;
@@ -93,7 +94,7 @@ export function HeroBlockView({ config, live }: { config: HeroBlockConfig; live:
           {linked}
         </div>
         <div className="relative isolate min-h-[16rem] overflow-hidden @lg:min-h-[28rem]">
-          <HeroBackdrop image={config.image_url} background={background} />
+          <HeroBackdrop image={config.image_url} alt={config.image_alt} background={background} />
           {replace}
         </div>
       </section>
@@ -104,7 +105,7 @@ export function HeroBlockView({ config, live }: { config: HeroBlockConfig; live:
   const dim = background === "mesh" ? "from-black/70 via-black/20 to-transparent" : "from-black/90 via-black/45 to-black/10";
   return (
     <section className="relative isolate overflow-hidden @lg:mx-6 @lg:my-6 @lg:rounded-3xl">
-      <HeroBackdrop image={config.image_url} background={background} />
+      <HeroBackdrop image={config.image_url} alt={config.image_alt} background={background} />
       <div className={`absolute inset-0 -z-10 bg-gradient-to-t ${dim}`} />
       {replace}
       {/* The tall box (words at the bottom) is room for the photo to show; without one it would be empty colour, so the
