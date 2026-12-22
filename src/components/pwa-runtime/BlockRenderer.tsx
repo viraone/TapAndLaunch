@@ -44,7 +44,7 @@ import { AudioBlockView, ImageTextBlockView, MapBlockView, NewsletterBlockView, 
 import { EditableImage, EditableText, PromoteHeading } from "@/components/pwa-runtime/Editable";
 import { ContactFormRuntime } from "@/components/pwa-runtime/ContactFormRuntime";
 import { TapeSubmissionRuntime } from "@/components/pwa-runtime/TapeSubmissionRuntime";
-import { ContactCardBlockView } from "@/components/pwa-runtime/ContactCardBlock";
+import { ContactCardBlockView } from "@/components/pwa-runtime/ContactRows";
 import { StoreRuntime, type RuntimeProduct } from "@/components/pwa-runtime/ProductBuyRuntime";
 import { EventBookRuntime, type RuntimeEvent } from "@/components/pwa-runtime/EventBookRuntime";
 import { EventMonthView } from "@/components/pwa-runtime/EventMonthView";

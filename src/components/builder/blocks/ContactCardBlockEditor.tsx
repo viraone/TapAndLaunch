@@ -3,15 +3,14 @@ import { Input } from "@/components/ui/input";
 import type { ContactCardBlockConfig } from "@/types/database";
 import { linked } from "@/lib/builder/field-link";
 
-type TextField = "title" | "intro" | "handle" | "note" | "button_label" | "url" | "links_title";
+type TextField = "title" | "intro" | "button_label" | "handle" | "url" | "links_title";
 
 const FIELDS: Array<{ key: TextField; label: string; placeholder?: string }> = [
   { key: "title", label: "Title" },
   { key: "intro", label: "Line under the title" },
-  { key: "handle", label: "Handle", placeholder: "@yourname" },
-  { key: "note", label: "Line under the handle" },
-  { key: "button_label", label: "Button words" },
-  { key: "url", label: "Button link", placeholder: "https://ig.me/m/yourname" },
+  { key: "button_label", label: "Message row words" },
+  { key: "handle", label: "Handle under them", placeholder: "@yourname" },
+  { key: "url", label: "Message row link", placeholder: "https://ig.me/m/yourname" },
   { key: "links_title", label: "Heading above the quick links" },
 ];
 
@@ -36,7 +35,7 @@ export function ContactCardBlockEditor({
           />
         </div>
       ))}
-      <p className="text-xs text-muted-foreground">The button link must start with https://. Change the quick links by clicking their words on the page.</p>
+      <p className="text-xs text-muted-foreground">The link must start with https://. Change the quick links by clicking their words on the page.</p>
     </div>
   );
 }

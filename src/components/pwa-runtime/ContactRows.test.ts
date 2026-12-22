@@ -1,18 +1,16 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { ContactCardBlockView, contactCardHref } from "./ContactCardBlock";
+import { ContactCardBlockView, contactCardHref } from "./ContactRows";
 
 const config = {
   title: "Contact",
-  intro: "Message us.",
   handle: "@testclub",
-  note: "Opens a chat with us",
   button_label: "Message us on Instagram",
   url: "https://ig.me/m/testclub",
   links_title: "Comics",
   links: [
-    { text: "Want stage time?", label: "Perform", page: "perform" },
+    { text: "Want stage time?", label: "Perform", page: "perform", icon: "mic" },
     { text: "No page here", label: "Broken", page: "" },
   ],
 };
@@ -32,12 +30,13 @@ describe("contactCardHref", () => {
 });
 
 describe("ContactCardBlockView", () => {
-  it("shows the handle and a button that opens the link in a new tab", () => {
+  it("makes the whole message row a link that opens in a new tab, with the logo and the handle", () => {
     const html = renderToStaticMarkup(createElement(ContactCardBlockView, { config, live: true }));
     expect(html).toContain("@testclub");
     expect(html).toContain('href="https://ig.me/m/testclub"');
     expect(html).toContain('target="_blank"');
     expect(html).toContain("Message us on Instagram");
+    expect(html).toContain("contact-card-ig");
   });
 
   it("links to the app's own pages and drops a link with no page", () => {
@@ -47,7 +46,7 @@ describe("ContactCardBlockView", () => {
     expect(html).not.toContain("Broken");
   });
 
-  it("shows no button on the live site when the link is not a web address", () => {
+  it("shows no message row on the live site when the link is not a web address", () => {
     const html = renderToStaticMarkup(createElement(ContactCardBlockView, { config: { ...config, url: "javascript:alert(1)" }, live: true }));
     expect(html).not.toContain("javascript:");
     expect(html).not.toContain("Message us on Instagram");

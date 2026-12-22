@@ -450,7 +450,7 @@ export interface ContactCardBlockConfig {
   button_label?: string;
   url?: string;
   links_title?: string;
-  links?: Array<{ text?: string; label?: string; page?: string }>;
+  links?: Array<{ text?: string; label?: string; page?: string; icon?: string }>;
 }
 
 /** No product selection here — always shows every active product for the
