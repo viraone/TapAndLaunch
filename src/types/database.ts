@@ -50,7 +50,8 @@ export type BlockType =
   | "audio"
   | "group_chat"
   | "voice_chat"
-  | "tape_submission";
+  | "tape_submission"
+  | "contact_card";
 export type AnalyticsEventType =
   | "view"
   | "install"
@@ -241,6 +242,7 @@ export type BlockConfig =
   | FilesBlockConfig
   | VoiceChatBlockConfig
   | TapeSubmissionBlockConfig
+  | ContactCardBlockConfig
   | WebPageBlockConfig
   | ButtonBlockConfig
   | QuoteBlockConfig
@@ -437,6 +439,18 @@ export interface ContactFormBlockConfig {
 export interface TapeSubmissionBlockConfig {
   title?: string;
   intro?: string;
+}
+
+/** Contact card: one big message button (for example an Instagram message link) under a handle, plus quick links to the app's own pages. */
+export interface ContactCardBlockConfig {
+  title?: string;
+  intro?: string;
+  handle?: string;
+  note?: string;
+  button_label?: string;
+  url?: string;
+  links_title?: string;
+  links?: Array<{ text?: string; label?: string; page?: string }>;
 }
 
 /** No product selection here — always shows every active product for the

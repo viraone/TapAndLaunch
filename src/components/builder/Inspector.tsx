@@ -3,6 +3,7 @@ import { ImageBlockEditor } from "@/components/builder/blocks/ImageBlockEditor";
 import { VideoBlockEditor } from "@/components/builder/blocks/VideoBlockEditor";
 import { ContactFormBlockEditor } from "@/components/builder/blocks/ContactFormBlockEditor";
 import { TapeSubmissionBlockEditor } from "@/components/builder/blocks/TapeSubmissionBlockEditor";
+import { ContactCardBlockEditor } from "@/components/builder/blocks/ContactCardBlockEditor";
 import { ProductListBlockEditor } from "@/components/builder/blocks/ProductListBlockEditor";
 import { EventCalendarBlockEditor } from "@/components/builder/blocks/EventCalendarBlockEditor";
 import { ZoomMeetingBlockEditor } from "@/components/builder/blocks/ZoomMeetingBlockEditor";
@@ -184,6 +185,9 @@ export function Inspector({
       )}
       {block.type === "tape_submission" && (
         <TapeSubmissionBlockEditor config={block.config} onChange={onChange} />
+      )}
+      {block.type === "contact_card" && (
+        <ContactCardBlockEditor config={block.config} onChange={onChange} />
       )}
       {block.type === "product_list" && (
         <ProductListBlockEditor config={block.config} appId={appId} onChange={onChange} />

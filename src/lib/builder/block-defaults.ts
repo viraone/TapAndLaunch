@@ -84,6 +84,8 @@ export function defaultConfigFor(type: BlockType): BlockConfig {
       return { title: "Files", intro: "", items: [] };
     case "tape_submission":
       return { title: "Submit a tape", intro: "Want a spot on our stage? Send us your set." };
+    case "contact_card":
+      return { title: "Contact", intro: "The fastest way to reach us is a message.", handle: "", note: "", button_label: "Message us", url: "", links_title: "", links: [] };
     case "voice_chat":
       return { title: "Talk in Lao", intro: "Tap the button, speak Lao, and hear the answer in Lao.", greeting: "ສະບາຍດີ! ກົດປຸ່ມແລ້ວເວົ້າພາສາລາວໄດ້ເລີຍ.", voice: "keomany" };
     case "web_page":
@@ -129,6 +131,7 @@ export const BLOCK_TYPE_LABELS: Record<BlockType, string> = {
   video: "Video",
   contact_form: "Contact form",
   tape_submission: "Tape submissions",
+  contact_card: "Contact card",
   product_list: "Product list",
   event_calendar: "Event calendar",
   zoom_meeting: "Zoom meeting",
@@ -174,6 +177,7 @@ export const BLOCK_TYPES: BlockType[] = [
   "share",
   "contact_form",
   "tape_submission",
+  "contact_card",
   "newsletter",
   "product_list",
   "event_calendar",
