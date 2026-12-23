@@ -15,6 +15,7 @@ const eslintConfig = defineConfig([
     // Local, gitignored working folders ESLint would otherwise crawl: agent worktrees, the phone/dev build output,
     // and the Supabase CLI's temp folder.
     ".claude/**",
+    ".qwen/**",
     ".next-phone/**",
     ".next-test/**",
     "supabase/.temp/**",
