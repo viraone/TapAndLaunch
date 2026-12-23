@@ -100,7 +100,7 @@ Read this knowledge base carefully so you ALWAYS know what is already built, wha
 - Shows tables: `events` (`0071_event_image_url.sql`), `event_performers`, `event_managers` (`0072_event_managers_and_performers.sql`).
 - Client chat tables: `client_request_links`, `client_requests`, `client_replies`, `client_changes`, `client_flyer_jobs` (`0069`/`0070`), `owner_push_subscriptions`, `owner_ai_chat_messages` (`0073`), `client_open_items` (`0074`).
 - CMS/App tables: `apps`, `pages`, `form_submissions`.
-- Generated DB types live in **`src/types/database.ts`** — remember to add any new table definition there so `tsc` / `npm run typecheck` succeeds!
+- DB types live in **`src/types/schema.ts`** (block settings in `src/types/blocks.ts`; both re-exported by `@/types/database`) — remember to add any new table definition there so `tsc` / `npm run typecheck` succeeds!
 
 ## Tech Stack & Coding Rules (for Qwen Specs & Proposals)
 - **Stack:** Next.js 16 App Router, React, TypeScript, Tailwind v4, shadcn/ui, Lucide icons, Supabase Postgres with RLS, Vitest (`name.test.ts` beside code).
@@ -120,7 +120,7 @@ Read this knowledge base carefully so you ALWAYS know what is already built, wha
      Need: <what Noah wants in 1 sentence>
      Status: Not built yet (<mention related existing files>)
      Plan:
-     - DB: <0075_*.sql table/columns/RLS + src/types/database.ts, or "None">
+     - DB: <0075_*.sql table/columns/RLS + src/types/schema.ts, or "None">
      - API: <exact src/app/api/... route + shared Zod z.input schema + auth guard>
      - UI: <exact component files (~100-150 lines each) + phone-first min-h-11 notes>
      - Checks: <vitest tests + manual checks>

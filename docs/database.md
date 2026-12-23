@@ -51,7 +51,7 @@ Applied in order from `supabase/migrations/`. Production has every one of these 
 - Next number, short name: `supabase/migrations/0032_something.sql`. Explain *why* in a comment at the top.
 - Prefer additive changes (new tables, nullable columns). `/push` **stops** if a pending migration contains `drop table`,
   `drop column`, `drop schema`, `truncate` or `delete from`, so a person reviews it first.
-- Update `src/types/database.ts` by hand to match (it is hand-written; see the README section on regenerating types).
+- Update `src/types/schema.ts` (tables) by hand to match, or `src/types/blocks.ts` for a block's settings (hand-written; see the README section on regenerating types). Code still imports from `@/types/database`, which re-exports both.
 - Test locally first: `supabase migration up` against the local database.
 
 ## Access rules (row-level security)
