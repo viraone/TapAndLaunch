@@ -9,7 +9,7 @@ import { navFlagCookieName } from "@/lib/pwa/nav-flags";
 import { getActiveProducts, getUpcomingEvents } from "@/lib/pwa/commerce";
 import { getActiveListings } from "@/lib/pwa/listings";
 import { fetchInstagramHandles } from "@/lib/openmic/instagram-sheet";
-import type { OpenMicSignupBlockConfig } from "@/types/database";
+import type { HeroBlockConfig, OpenMicSignupBlockConfig } from "@/types/database";
 import { BlockRenderer } from "@/components/pwa-runtime/BlockRenderer";
 import { GatedPlaceholder } from "@/components/pwa-runtime/GatedPlaceholder";
 import { recordAnalyticsEvent } from "@/lib/pwa/analytics";
@@ -90,7 +90,7 @@ export default async function PublishedAppPage({ params, searchParams }: { param
   // set anyway (see BlockRenderer's comment), and most pages have none of
   // either, so skip the query entirely when there's nothing to feed it.
   const needsProducts = blocks.some((b) => b.type === "product_list");
-  const needsEvents = blocks.some((b) => b.type === "event_calendar");
+  const needsEvents = blocks.some((b) => b.type === "event_calendar") || blocks.some((b) => b.type === "hero" && (b.config as HeroBlockConfig).next_show_label?.trim());
   const needsListings = blocks.some((b) => b.type === "listing_directory");
   const [products, events, listings] = await Promise.all([
     needsProducts ? getActiveProducts(published.app.id, published.app.organization_id) : Promise.resolve(undefined),

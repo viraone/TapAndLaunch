@@ -6,6 +6,8 @@ import { useLook } from "@/components/pwa-runtime/Look";
 import { heroBackground, heroLayout } from "@/lib/pwa/look";
 import { imageSources } from "@/lib/pwa/optimized-image";
 import type { GalleryBlockConfig, HeroBlockConfig, HoursBlockConfig, PriceListBlockConfig, ReviewsBlockConfig, StatsBlockConfig } from "@/types/database";
+import type { RuntimeEvent } from "@/components/pwa-runtime/EventBookRuntime";
+import { contactCardHref } from "@/components/pwa-runtime/ContactRows";
 
 /**
  * The "showcase" blocks: the ones that make a starter look like a real business on first open. They use the app's
@@ -27,19 +29,27 @@ function HeroBackdrop({ image, alt, background }: { image?: string; alt?: string
   return <div className={`absolute inset-0 -z-20 ${paint}`} />;
 }
 
-export function HeroBlockView({ config, live }: { config: HeroBlockConfig; live: boolean }) {
+export function HeroBlockView({ config, live, nextShow }: { config: HeroBlockConfig; live: boolean; nextShow?: RuntimeEvent }) {
   const look = useLook();
   const layout = heroLayout(config, look);
   const background = heroBackground(config, look);
   const label = config.button_label?.trim();
   // On a dark site a dark brand colour makes a dim button; the look's lightened accent reads as the light source.
   const fill = look === "cinematic" ? "bg-[var(--accent)] text-neutral-950" : "bg-primary text-primary-foreground";
-  const button = label ? (
+  const rsvpLabel = config.next_show_label?.trim();
+  const rsvpUrl = rsvpLabel ? contactCardHref(nextShow?.ticket_url ?? undefined) : undefined;
+  const button = rsvpUrl ? (
+    <span className={`mt-6 inline-flex min-h-12 items-center gap-2 rounded-[var(--button-radius,9999px)] px-6 text-[15px] font-bold shadow-lg shadow-black/20 ${fill}`}>
+      {rsvpLabel} <ArrowRight className="h-4 w-4" />
+    </span>
+  ) : label ? (
     <span className={`mt-6 inline-flex min-h-12 items-center gap-2 rounded-[var(--button-radius,9999px)] px-6 text-[15px] font-bold shadow-lg shadow-black/20 ${fill}`}>
       <EditableText path={["button_label"]} value={label} placeholder="Button" /> <ArrowRight className="h-4 w-4" />
     </span>
   ) : null;
-  const linked = button && (live && config.button_page ? <a href={`/${config.button_page}`} className="w-fit">{button}</a> : <span className="w-fit">{button}</span>);
+  const linked = rsvpUrl
+    ? button && (live ? <a href={rsvpUrl} target="_blank" rel="noreferrer" className="w-fit">{button}</a> : <span className="w-fit">{button}</span>)
+    : button && (live && config.button_page ? <a href={`/${config.button_page}`} className="w-fit">{button}</a> : <span className="w-fit">{button}</span>);
   const replace = <ReplacePhotoButton path={["image_url"]} label={config.image_url ? "Replace the photo" : "Add a photo"} className="absolute bottom-4 right-4 z-10" />;
 
   if (layout === "centered") {

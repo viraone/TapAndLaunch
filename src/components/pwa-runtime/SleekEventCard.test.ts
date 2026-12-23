@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { RuntimeEvent } from "@/components/pwa-runtime/EventBookRuntime";
-import { SleekEventCard, formatEventWhen } from "./SleekEventCard";
+import { SleekEventCard, formatEventWhen, splitPerformSignup } from "./SleekEventCard";
 
 const event: RuntimeEvent = {
   id: "e1",
@@ -63,5 +63,38 @@ describe("SleekEventCard wide", () => {
     const normal = renderToStaticMarkup(createElement(SleekEventCard, { event }));
     expect(normal).not.toContain("@lg:w-44");
     expect(normal).not.toContain("@lg:text-4xl");
+  });
+});
+
+describe("splitPerformSignup", () => {
+  it("splits a sign-up sentence out of the description", () => {
+    expect(splitPerformSignup("Free show. Sign up to perform at stagetimepnw.tapandlaunch.com.")).toEqual({ text: "Free show.", url: "https://stagetimepnw.tapandlaunch.com" });
+  });
+
+  it("keeps an explicit https address and returns empty text when the sentence is all there is", () => {
+    expect(splitPerformSignup("Sign up to perform at https://example.com/signup.")).toEqual({ text: "", url: "https://example.com/signup" });
+  });
+
+  it("leaves the rest of the sentence in place", () => {
+    expect(splitPerformSignup("A. Sign up to perform at a.example.com. B.")).toEqual({ text: "A. B.", url: "https://a.example.com" });
+  });
+
+  it("ignores text that only looks like a sign-up sentence", () => {
+    expect(splitPerformSignup("Show up, go up: sign-up at 6:30 at the door.")).toEqual({ text: "Show up, go up: sign-up at 6:30 at the door.", url: null });
+  });
+});
+
+describe("SleekEventCard buttons", () => {
+  it("uses the given ticket label instead of Tickets", () => {
+    const html = renderToStaticMarkup(createElement(SleekEventCard, { event, ticketLabel: "Free RSVP" }));
+    expect(html).toContain(">Free RSVP<");
+    expect(html).not.toContain(">Tickets<");
+  });
+
+  it("shows a Sign up to perform button and drops the sentence from the description", () => {
+    const signupEvent = { ...event, description: "Free show. Sign up to perform at stagetimepnw.tapandlaunch.com." };
+    const html = renderToStaticMarkup(createElement(SleekEventCard, { event: signupEvent }));
+    expect(html).toContain(">Sign up to perform<");
+    expect(html).not.toContain("Sign up to perform at");
   });
 });

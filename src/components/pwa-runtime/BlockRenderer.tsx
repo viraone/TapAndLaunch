@@ -239,7 +239,7 @@ function BlockBody({
     case "class_finder":
       return live ? <ClassFinderRuntime config={block.config as ClassFinderBlockConfig} /> : <ClassFinderBlockView config={block.config as ClassFinderBlockConfig} />;
     case "hero":
-      return <HeroBlockView config={block.config as HeroBlockConfig} live={live} />;
+      return <HeroBlockView config={block.config as HeroBlockConfig} live={live} nextShow={events?.[0]} />;
     case "price_list":
       return <PriceListBlockView config={block.config as PriceListBlockConfig} live={live} />;
     case "hours":
@@ -412,9 +412,9 @@ function EventCalendarBlockView({
           Shows every upcoming event when published.
         </p>
       ) : next ? (
-        events[0] ? <SleekEventCard event={events[0]} wide /> : <p className="text-sm text-muted-foreground">No upcoming shows yet.</p>
+        events[0] ? <SleekEventCard event={events[0]} wide ticketLabel={config.ticket_label} /> : <p className="text-sm text-muted-foreground">No upcoming shows yet.</p>
       ) : sleek ? (
-        <EventMonthSleek events={events} todayKey={todayKey} />
+        <EventMonthSleek events={events} todayKey={todayKey} ticketLabel={config.ticket_label} />
       ) : config.view === "month" ? (
         <EventMonthView
           events={events}

@@ -58,7 +58,7 @@ function initialSelectedDay(events: RuntimeEvent[], timeZone: string, todayKey: 
 }
 
 /** The sleek look of the month calendar: display only, no booking. Same logic as EventMonthView, so the server and first client render still start from `todayKey`. */
-export function EventMonthSleek({ events, todayKey, timeZone = DEFAULT_CALENDAR_TIME_ZONE }: { events: RuntimeEvent[]; todayKey: string; timeZone?: string }) {
+export function EventMonthSleek({ events, todayKey, timeZone = DEFAULT_CALENDAR_TIME_ZONE, ticketLabel }: { events: RuntimeEvent[]; todayKey: string; timeZone?: string; ticketLabel?: string }) {
   const [cursor, setCursor] = useState<Month>(() => initialMonth(events, timeZone, todayKey));
   const [selectedDay, setSelectedDay] = useState<string>(() => initialSelectedDay(events, timeZone, todayKey));
 
@@ -134,7 +134,7 @@ export function EventMonthSleek({ events, todayKey, timeZone = DEFAULT_CALENDAR_
         ) : selectedEvents.length === 0 ? (
           <p className="text-sm text-muted-foreground">No events on this day.</p>
         ) : (
-          selectedEvents.map((event) => <SleekEventCard key={event.id} event={event} />)
+          selectedEvents.map((event) => <SleekEventCard key={event.id} event={event} ticketLabel={ticketLabel} />)
         )}
       </div>
     </div>

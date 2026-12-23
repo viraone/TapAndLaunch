@@ -269,6 +269,8 @@ export interface HeroBlockConfig {
   button_label?: string;
   /** Path of the page the button opens, e.g. "classes". Empty hides the button. */
   button_page?: string;
+  /** When set and the next upcoming show has a web ticket address, the banner button shows this text and opens that address instead of button_page. */
+  next_show_label?: string;
   /** How the banner is laid out; unset follows the site's look (lib/pwa/look.ts). */
   layout?: "full" | "centered" | "split" | "minimal";
   /** How the banner is painted when it has no photo (and the panel of a split banner); unset follows the look. */
@@ -500,6 +502,8 @@ export interface EventCalendarBlockConfig {
   booking?: boolean;
   /** "sleek" restyles the month view (round days, one rich card per show). It only applies with view "month" and booking false. */
   look?: "sleek";
+  /** Text of the ticket button on the show cards; empty means "Tickets". */
+  ticket_label?: string;
 }
 
 export interface ZoomMeetingBlockConfig {
