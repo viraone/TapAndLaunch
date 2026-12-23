@@ -17,6 +17,8 @@ import { todayHeaderLine } from "@/lib/schedule/portal";
 import { CopyButton } from "@/components/dashboard/CopyButton";
 import { SchedulingPortal } from "./SchedulingPortal";
 import { SchedulingShell } from "./SchedulingShell";
+import { cookies } from "next/headers";
+import { parseSeen, seenCookieName } from "@/lib/client-requests/seen";
 
 type Params = Promise<{ appId: string }>;
 
@@ -79,13 +81,15 @@ export default async function AppHomePage({ params }: { params: Params }) {
       .is("revoked_at", null)
       .maybeSingle();
     if (liveLink) {
-      newRequestCount =
-        (await admin
-          .from("client_requests")
-          .select("id", { count: "exact", head: true })
-          .eq("app_id", appId)
-          .eq("link_id", liveLink.id)
-          .eq("status", "new")).count ?? 0;
+      const seen = parseSeen((await cookies()).get(seenCookieName(appId))?.value);
+      let newQuery = admin
+        .from("client_requests")
+        .select("id", { count: "exact", head: true })
+        .eq("app_id", appId)
+        .eq("link_id", liveLink.id)
+        .eq("status", "new");
+      if (seen) newQuery = newQuery.gt("submitted_at", seen);
+      newRequestCount = (await newQuery).count ?? 0;
     }
   }
   const manage: ManageEntry[] = [

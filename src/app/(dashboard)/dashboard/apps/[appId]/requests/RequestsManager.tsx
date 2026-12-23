@@ -1,11 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import { createClient } from "@supabase/supabase-js";
-import { ArrowUp, Check, ChevronLeft, Copy, Link2, Loader2, Paperclip, RefreshCw, Sparkles, X } from "lucide-react";
+import { Check, Copy, Loader2, Lock, Plus, RefreshCw, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
-import { LocalTime } from "@/components/dashboard/LocalTime";
+import { ChatDaySeparator, ChatTime } from "@/components/dashboard/ChatStamp";
 import {
   CLIENT_REPLY_MAX_BODY,
   CLIENT_REQUEST_ACCEPT,
@@ -32,7 +31,9 @@ import { formatScheduledTime } from "@/lib/client-requests/reply-polish";
 import { attachQuoteToDeepSeekBody, buildDeepSeekQuotePrompt, buildDeepSeekQuoteText, buildTodoFromQuotes, formatQuotedMessagesText, type DeepSeekQuoteAction, type DeepSeekReplyTone, type QuotedMessageItem } from "@/lib/client-requests/deepseek-reply";
 import { DictationButton } from "@/components/builder/DictationButton";
 import { OpenItemsTray } from "./OpenItemsTray";
+import { ChatHeader } from "./ChatHeader";
 import type { CreateOpenItemBody, OpenItemView, UpdateOpenItemBody } from "@/lib/client-requests/open-items";
+import { seenCookie } from "@/lib/client-requests/seen";
 
 export interface ClientRequestLinkView {
   id: string;
@@ -113,6 +114,7 @@ export function RequestsManager({
   // just-changed status.
   const latestRequest = useRef(0);
   const latestOwnerReplyAt = useMemo(() => getLatestOwnerReplyAt(messages), [messages]);
+  const latestClientId = [...messages].reverse().find((message) => message.from === "client")?.id;
 
   const clientFirstName = link?.clientName.split(" ")[0] || "Client";
   const [chatMode, setChatMode] = useState<"noah" | "deepseek">("noah");
@@ -247,7 +249,9 @@ export function RequestsManager({
     };
   }, [refresh, hasPendingFlyerScan]);
 
-  const newCount = messages.filter((message) => message.from === "client" && message.status === "new").length;
+  useEffect(() => {
+    if (document.visibilityState === "visible") document.cookie = seenCookie(appId, new Date().toISOString());
+  }, [appId, messages]);
 
   const [showLink, setShowLink] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -299,13 +303,13 @@ export function RequestsManager({
       const res = await fetch(`/api/apps/${appId}/client-requests/deepseek`, { cache: "no-store" });
       const body = (await res.json().catch(() => null)) as { messages?: OwnerAiMessageView[]; error?: string } | null;
       if (!res.ok) {
-        setDsError(body?.error ?? "Couldn't load DeepSeek chat.");
+        setDsError(body?.error ?? "Couldn't load AI chat.");
         return;
       }
       setDsMessages(body?.messages ?? []);
       setDsLoaded(true);
     } catch {
-      setDsError("Couldn't load DeepSeek chat.");
+      setDsError("Couldn't load AI chat.");
     } finally {
       setDsLoading(false);
     }
@@ -331,7 +335,7 @@ export function RequestsManager({
         openItems?: OpenItemView[];
       } | null;
       if (!res.ok) {
-        setDsError(body?.error ?? "Couldn't reach DeepSeek.");
+        setDsError(body?.error ?? "Couldn't reach AI.");
         return false;
       }
       const appended: OwnerAiMessageView[] = [];
@@ -347,7 +351,7 @@ export function RequestsManager({
       setDsDraft("");
       return true;
     } catch {
-      setDsError("Couldn't reach DeepSeek.");
+      setDsError("Couldn't reach AI.");
       return false;
     } finally {
       setDsSending(false);
@@ -355,17 +359,17 @@ export function RequestsManager({
   }
 
   async function clearDeepSeek() {
-    if (!window.confirm("Clear your private DeepSeek chat history?")) return;
+    if (!window.confirm("Clear your private AI chat history?")) return;
     try {
       const res = await fetch(`/api/apps/${appId}/client-requests/deepseek`, { method: "DELETE" });
       const body = (await res.json().catch(() => null)) as { error?: string } | null;
       if (!res.ok) {
-        setDsError(body?.error ?? "Couldn't clear DeepSeek chat.");
+        setDsError(body?.error ?? "Couldn't clear AI chat.");
         return;
       }
       setDsMessages([]);
     } catch {
-      setDsError("Couldn't clear DeepSeek chat.");
+      setDsError("Couldn't clear AI chat.");
     }
   }
 
@@ -860,76 +864,21 @@ export function RequestsManager({
             : "bg-[radial-gradient(ellipse_75%_40%_at_50%_-10%,rgba(168,85,247,0.10),transparent_70%)]"
         }`}
       />
-      <header className="relative z-10 shrink-0 border-b border-white/[0.07] bg-[#09090c]/75 px-3 pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] backdrop-blur-2xl">
-        <div className="mx-auto flex w-full max-w-3xl items-center gap-3">
-          <Link
-            href={`/dashboard/apps/${appId}`}
-            aria-label="Back to app"
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-neutral-300 transition hover:bg-white/10"
-          >
-            <ChevronLeft className="h-6 w-6" />
-          </Link>
-          <span
-            aria-hidden
-            className="hidden sm:grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-indigo-500 to-pink-500 text-sm font-bold text-white"
-          >
-            {initials}
-          </span>
-          <div className="min-w-0 flex-1">
-            <h1 className="truncate text-[17px] font-semibold leading-tight tracking-tight">{title}</h1>
-            <p className="truncate text-xs text-white">
-              {!link ? "No chat link yet" : chatMode === "deepseek" ? (
-                <>Private AI<span className="hidden sm:inline"> · never sent to client</span></>
-              ) : newCount > 0 ? `${newCount} new` : "Private chat"}
-            </p>
-          </div>
-          {link && (
-            <div
-              role="group"
-              aria-label="Chat target"
-              className="inline-flex shrink-0 items-center rounded-full bg-white/[0.06] p-0.5 ring-1 ring-white/10"
-            >
-              <button
-                type="button"
-                onClick={() => {
-                  setChatMode("deepseek");
-                  void loadDeepSeek();
-                }}
-                aria-pressed={chatMode === "deepseek"}
-                className={`min-h-11 rounded-full px-3 text-xs font-semibold transition ${
-                  chatMode === "deepseek"
-                    ? "bg-white text-neutral-950 shadow-sm"
-                    : "text-neutral-300 hover:text-white"
-                }`}
-              >
-                DeepSeek
-              </button>
-              <button
-                type="button"
-                onClick={() => setChatMode("noah")}
-                aria-pressed={chatMode === "noah"}
-                className={`min-h-11 rounded-full px-3 text-xs font-semibold transition ${
-                  chatMode === "noah"
-                    ? "bg-gradient-to-r from-violet-500 to-fuchsia-500 text-white shadow-sm"
-                    : "text-neutral-300 hover:text-white"
-                }`}
-              >
-                {clientFirstName}
-              </button>
-            </div>
-          )}
-          {link && (
-            <button
-              type="button"
-              onClick={() => setShowLink(true)}
-              aria-label="Client link"
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/[0.06] text-neutral-200 ring-1 ring-white/10 transition hover:bg-white/12"
-            >
-              <Link2 className="h-5 w-5" />
-            </button>
-          )}
-        </div>
-      </header>
+      <ChatHeader
+        appId={appId}
+        title={title}
+        initials={initials}
+        subtitle={!link ? "No chat link yet" : chatMode === "deepseek" ? "Private AI" : appName}
+        hasLink={Boolean(link)}
+        mode={chatMode}
+        clientFirstName={clientFirstName}
+        onShowChat={() => setChatMode("noah")}
+        onShowAi={() => {
+          setChatMode("deepseek");
+          void loadDeepSeek();
+        }}
+        onShareLink={() => setShowLink(true)}
+      />
 
       {approveOn && <OwnerAlerts appId={appId} />}
 
@@ -1033,19 +982,19 @@ export function RequestsManager({
             </div>
           ) : (
             <ol className="space-y-5">
-              {messages.map((message) => {
+              {messages.map((message, index) => {
+                const previousIso = index > 0 ? messages[index - 1].at : null;
                 if (message.from === "owner") {
                   return (
                     <li key={`owner-${message.id}`} className="flex flex-col items-end">
+                      <ChatDaySeparator iso={message.at} previousIso={previousIso} />
                       <div className="max-w-[85%] rounded-[22px] rounded-br-md bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 px-4 py-2.5 text-white shadow-sm shadow-fuchsia-950/40">
                         {message.body && (
                           <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{message.body}</p>
                         )}
                         <MessageFiles files={message.files} removed={message.filesRemoved} from="owner" />
                       </div>
-                      <p className="mt-1.5 px-1 text-[11px] text-neutral-200 tabular-nums">
-                        <LocalTime iso={message.at} />
-                      </p>
+                      <p className="mt-1.5 flex items-center gap-1 px-1 text-[11px] text-neutral-400 tabular-nums"><ChatTime iso={message.at} /> · Sent <Check className="h-3 w-3" /></p>
                     </li>
                   );
                 }
@@ -1055,6 +1004,7 @@ export function RequestsManager({
                 const isNew = (message.status ?? "new") === "new";
                 return (
                   <li key={`client-${message.id}`} className="flex flex-col items-start">
+                    <ChatDaySeparator iso={message.at} previousIso={previousIso} />
                     <div className={`${message.files.length > 0 && !message.filesRemoved ? "max-w-[92%]" : "max-w-[85%]"} rounded-[22px] rounded-bl-md bg-neutral-800/90 px-3.5 py-2.5 ring-1 ring-white/[0.06]`}>
                       {message.body && (
                         <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{message.body}</p>
@@ -1062,7 +1012,7 @@ export function RequestsManager({
                       <MessageFiles files={message.files} removed={message.filesRemoved} from="client" />
                     </div>
                     <div className="mt-1.5 flex flex-wrap items-center gap-x-2 px-1.5 text-[11px] text-neutral-200 tabular-nums">
-                      <LocalTime iso={message.at} />
+                      <ChatTime iso={message.at} />
                       {message.archivedAt && !message.filesRemoved && message.files.length > 0 && (
                         <span>· On the Mac Studio</span>
                       )}
@@ -1080,14 +1030,29 @@ export function RequestsManager({
                             </button>
                           );
                         }
+                        if (message.id === latestClientId) {
+                          return (
+                            <>
+                              <span aria-hidden className="h-0 basis-full" />
+                              <button
+                                type="button"
+                                onClick={() => quoteToDeepSeek(message)}
+                                aria-label={`Ask AI about this message from ${clientFirstName}`}
+                                className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-cyan-400/30 px-3.5 text-[13px] font-semibold text-cyan-200 transition hover:bg-cyan-500/10 active:scale-95"
+                              >
+                                <Sparkles className="h-3 w-3" /> Ask AI about this
+                              </button>
+                            </>
+                          );
+                        }
                         return (
                           <button
                             type="button"
                             onClick={() => quoteToDeepSeek(message)}
-                            aria-label={`Ask DeepSeek about this message from ${clientFirstName}`}
+                            aria-label={`Ask AI about this message from ${clientFirstName}`}
                             className="inline-flex min-h-11 -my-2.5 items-center gap-1 rounded-full px-2 text-[11px] font-medium text-cyan-200 transition hover:bg-indigo-500/15 hover:text-cyan-200 active:scale-95"
                           >
-                            <Sparkles className="h-3 w-3" /> Ask DeepSeek
+                            <Sparkles className="h-3 w-3" /> Ask AI
                           </button>
                         );
                       })()}
@@ -1119,9 +1084,9 @@ export function RequestsManager({
                     )}
 
                     {(message.aiSummary || showDraft) && (
-                      <div className="mt-2.5 w-full max-w-[92%] rounded-2xl bg-gradient-to-br from-violet-500/[0.12] via-violet-500/[0.06] to-fuchsia-500/[0.08] p-3.5 ring-1 ring-violet-400/20 backdrop-blur-sm">
+                      <div className="mt-2.5 w-full max-w-[92%] rounded-2xl border border-dashed border-violet-400/50 bg-violet-500/[0.07] p-3.5">
                         <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-violet-300/90">
-                          <Sparkles className="h-3.5 w-3.5" /> Qwen · only you see this
+                          <Lock className="h-3.5 w-3.5" /> Note for you · {clientFirstName} can&apos;t see this
                         </p>
                         {message.aiSummary && (
                           <p className="mt-1.5 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-violet-100/90">
@@ -1143,12 +1108,12 @@ export function RequestsManager({
                                 onClick={() => void sendSuggestedReply(message.id, aiDraft)}
                                 disabled={sendingDraftId !== null || sendingReply}
                                 aria-label="Send suggested reply"
-                                className="grid h-11 w-11 shrink-0 touch-manipulation place-items-center rounded-full bg-gradient-to-br from-indigo-500 to-pink-500 text-white shadow-lg shadow-fuchsia-500/20 transition active:scale-95 disabled:opacity-35"
+                                className="flex min-h-11 shrink-0 touch-manipulation items-center rounded-full bg-gradient-to-br from-indigo-500 to-pink-500 px-4 text-sm font-bold text-white shadow-lg shadow-fuchsia-500/20 transition active:scale-95 disabled:opacity-35"
                               >
                                 {sendingDraftId === message.id ? (
                                   <Loader2 className="h-5 w-5 animate-spin" />
                                 ) : (
-                                  <ArrowUp className="h-5 w-5" strokeWidth={2.5} />
+                                  "Send"
                                 )}
                               </button>
                             </div>
@@ -1256,11 +1221,11 @@ export function RequestsManager({
                   />
                   <label
                     htmlFor="owner-chat-files"
-                    className={`grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full text-neutral-300 transition hover:bg-white/10 hover:text-white ${
+                    className={`grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full bg-white/[0.06] text-neutral-300 ring-1 ring-white/10 transition hover:bg-white/10 hover:text-white ${
                       sendingReply ? "pointer-events-none opacity-40" : ""
                     }`}
                   >
-                    <Paperclip className="h-5 w-5" />
+                    <Plus className="h-6 w-6" />
                   </label>
                   <textarea
                     ref={replyRef}
@@ -1276,9 +1241,9 @@ export function RequestsManager({
                     type="submit"
                     disabled={sendingReply || (!reply.trim() && files.length === 0)}
                     aria-label="Send reply"
-                    className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 text-white shadow-md shadow-fuchsia-500/25 transition hover:brightness-110 active:scale-95 disabled:opacity-35 disabled:shadow-none"
+                    className="flex min-h-11 shrink-0 items-center justify-center px-4 text-sm font-bold rounded-full bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 text-white shadow-md shadow-fuchsia-500/25 transition hover:brightness-110 active:scale-95 disabled:opacity-35 disabled:shadow-none"
                   >
-                    {sendingReply ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowUp className="h-5 w-5" strokeWidth={2.5} />}
+                    {sendingReply ? <Loader2 className="h-5 w-5 animate-spin" /> : "Send"}
                   </button>
                 </>
               )}
@@ -1290,18 +1255,18 @@ export function RequestsManager({
                     onChange={(event) => setDsDraft(event.target.value)}
                     maxLength={DEEPSEEK_MAX_BODY}
                     rows={1}
-                    aria-label="Ask DeepSeek"
-                    placeholder={dsQuotes.length > 0 ? (dsQuotes.length > 1 ? "Ask about these messages…" : "Ask something about this message…") : "Ask DeepSeek (private — never sent)…"}
+                    aria-label="Ask AI"
+                    placeholder={dsQuotes.length > 0 ? (dsQuotes.length > 1 ? "Ask about these messages…" : "Ask something about this message…") : "Ask AI (private)…"}
                     className="min-h-11 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 text-base leading-6 text-white outline-none placeholder:text-neutral-100"
                   />
                   <DictationButton value={dsDraft} onChange={setDsDraft} disabled={dsSending} maxLength={DEEPSEEK_MAX_BODY} />
                   <button
                     type="submit"
                     disabled={dsSending || !dsDraft.trim()}
-                    aria-label="Ask DeepSeek"
-                    className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white text-neutral-950 hover:bg-neutral-200 transition active:scale-95 disabled:opacity-35"
+                    aria-label="Ask AI"
+                    className="flex min-h-11 shrink-0 items-center justify-center px-4 text-sm font-bold rounded-full bg-white text-neutral-950 hover:bg-neutral-200 transition active:scale-95 disabled:opacity-35"
                   >
-                    {dsSending ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowUp className="h-5 w-5" strokeWidth={2.5} />}
+                    {dsSending ? <Loader2 className="h-5 w-5 animate-spin" /> : "Send"}
                   </button>
                 </>
               )}

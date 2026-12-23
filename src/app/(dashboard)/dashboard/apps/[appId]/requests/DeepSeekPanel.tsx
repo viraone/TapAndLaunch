@@ -110,7 +110,7 @@ export default function DeepSeekPanel({
             <Sparkles className="h-6 w-6" />
           </div>
           <h2 className="text-lg font-semibold tracking-tight text-white">
-            Ask DeepSeek about {clientFirstName}
+            Ask AI about {clientFirstName}
           </h2>
           <p className="text-[13px] leading-relaxed text-white">
             Reads recent chat, live upcoming shows, feature requests, updates, and your Rickshaw knowledge base.
@@ -159,14 +159,14 @@ export default function DeepSeekPanel({
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5">
                         <Sparkles className="h-3.5 w-3.5 text-cyan-300" />
-                        <span className="text-xs font-semibold text-white">DeepSeek</span>
+                        <span className="text-xs font-semibold text-white">AI</span>
                         <span className="text-[11px] text-neutral-100">· private</span>
                       </div>
                       {cleanNotes && (
                         <button
                           type="button"
                           onClick={() => void copyNotes(msg.id, cleanNotes)}
-                          aria-label="Copy DeepSeek note"
+                          aria-label="Copy AI note"
                           className="inline-flex min-h-11 -my-2.5 items-center gap-1 rounded-full px-2.5 text-[11px] font-medium text-neutral-100 transition hover:bg-white/10 hover:text-white active:scale-95"
                         >
                           {copiedId === msg.id ? (
