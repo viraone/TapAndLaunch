@@ -14,7 +14,7 @@ export function ShowCardsBlockView({ config, live }: { config: ShowCardsBlockCon
   const shows = config.shows ?? [];
 
   return (
-    <section className={`mx-4 my-6 ${config.compact_title ? "space-y-4" : "space-y-6"} @lg:mx-auto @lg:my-12 @lg:w-full ${config.wide ? "@lg:max-w-6xl @lg:px-6" : "@lg:max-w-xl"}`}>
+    <section className={`mx-4 my-6 ${config.compact_title ? "space-y-4" : "space-y-6"} @lg:mx-auto @lg:my-12 @lg:w-full ${config.wide ? "@lg:max-w-6xl @lg:px-6" : "@lg:max-w-4xl @lg:px-8"}`}>
       {config.compact_title ? (
         <EditableText as="h2" path={["title"]} value={config.title} placeholder="Our shows" className="text-3xl uppercase tracking-wide text-[var(--accent)]" style={HEADING_FONT} />
       ) : (
