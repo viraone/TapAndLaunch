@@ -436,7 +436,7 @@ export interface VideoBlockConfig {
   /** "spotlight": tall phone videos, one big in the middle and two beside it. */
   layout?: "spotlight";
   heading?: string;
-  /** The first clip is the big one. Up to three are shown. */
+  /** The first clip starts in the middle. Up to twelve are shown. */
   clips?: Array<{ url?: string; poster?: string }>;
 }
 
