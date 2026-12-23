@@ -46,10 +46,71 @@ export function quickLinkTarget(page: string | undefined): { href: string; exter
   return /^https?:\/\//i.test(trimmed) ? { href: trimmed, external: true } : { href: `/${trimmed}`, external: false };
 }
 
+export function visibleContactLinks(links: ContactCardBlockConfig["links"], live: boolean): NonNullable<ContactCardBlockConfig["links"]> {
+  if (!links) return [];
+  if (!live) return links;
+  return links.filter((link) => link.label?.trim() && link.page?.trim());
+}
+
+function LinkGroup({
+  titleKey,
+  linksKey,
+  title,
+  placeholder,
+  links,
+  live,
+}: {
+  titleKey: "links_title" | "audience_title";
+  linksKey: "links" | "audience_links";
+  title: string | undefined;
+  placeholder: string;
+  links: NonNullable<ContactCardBlockConfig["links"]>;
+  live: boolean;
+}) {
+  return (
+    <div className="space-y-3">
+      <EditableText as="h3" path={[titleKey]} value={title} placeholder={placeholder} className="text-2xl uppercase tracking-wide text-[var(--accent)]" style={HEADING_FONT} />
+      <ul className="space-y-2.5">
+        {links.map((link, i) => {
+          const Icon = LINK_ICONS[link.icon ?? ""] ?? Link2;
+          const row = (
+            <>
+              <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
+                <Icon className="size-5" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <EditableText as="span" path={[linksKey, i, "label"]} value={link.label} placeholder="What to do" className={ROW_TITLE_CLASS} />
+                <EditableText as="span" path={[linksKey, i, "text"]} value={link.text} placeholder="Who it is for" className={ROW_NOTE_CLASS} />
+              </span>
+              <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-primary transition group-hover:translate-x-0.5" />
+            </>
+          );
+          return (
+            <li key={i}>
+              {live ? (
+                <a
+                  href={quickLinkTarget(link.page).href}
+                  {...(quickLinkTarget(link.page).external ? { target: "_blank", rel: "noreferrer" } : {})}
+                  className={`${ROW_CLASS} border-foreground/10`}
+                >
+                  {row}
+                </a>
+              ) : (
+                <div className={`${ROW_CLASS} border-foreground/10`}>{row}</div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
 /** A contact page in one section: a title, one row that opens a message (the whole row is the link), then quick-link rows to the app's own pages. */
 export function ContactCardBlockView({ config, live }: { config: ContactCardBlockConfig; live: boolean }) {
   const href = contactCardHref(config.url);
-  const links = (config.links ?? []).filter((link) => !live || (link.label?.trim() && link.page?.trim()));
+  const links = visibleContactLinks(config.links, live);
+  const audienceLinks = visibleContactLinks(config.audience_links, live);
 
   const messageRow = (
     <>
@@ -80,42 +141,11 @@ export function ContactCardBlockView({ config, live }: { config: ContactCardBloc
       ) : (
         <div className={`${ROW_CLASS} border-primary/40`}>{messageRow}</div>
       )}
+      {audienceLinks.length > 0 && (
+        <LinkGroup titleKey="audience_title" linksKey="audience_links" title={config.audience_title} placeholder="See a show" links={audienceLinks} live={live} />
+      )}
       {(links.length > 0 || !live) && (
-        <div className="space-y-3">
-          <EditableText as="h3" path={["links_title"]} value={config.links_title} placeholder="Quick links" className="text-2xl uppercase tracking-wide text-[var(--accent)]" style={HEADING_FONT} />
-          <ul className="space-y-2.5">
-            {links.map((link, i) => {
-              const Icon = LINK_ICONS[link.icon ?? ""] ?? Link2;
-              const row = (
-                <>
-                  <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
-                    <Icon className="size-5" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <EditableText as="span" path={["links", i, "label"]} value={link.label} placeholder="What to do" className={ROW_TITLE_CLASS} />
-                    <EditableText as="span" path={["links", i, "text"]} value={link.text} placeholder="Who it is for" className={ROW_NOTE_CLASS} />
-                  </span>
-                  <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-primary transition group-hover:translate-x-0.5" />
-                </>
-              );
-              return (
-                <li key={i}>
-                  {live ? (
-                    <a
-                      href={quickLinkTarget(link.page).href}
-                      {...(quickLinkTarget(link.page).external ? { target: "_blank", rel: "noreferrer" } : {})}
-                      className={`${ROW_CLASS} border-foreground/10`}
-                    >
-                      {row}
-                    </a>
-                  ) : (
-                    <div className={`${ROW_CLASS} border-foreground/10`}>{row}</div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </div>
+        <LinkGroup titleKey="links_title" linksKey="links" title={config.links_title} placeholder="Quick links" links={links} live={live} />
       )}
     </section>
   );

@@ -457,6 +457,8 @@ export interface ContactCardBlockConfig {
   url?: string;
   links_title?: string;
   links?: Array<{ text?: string; label?: string; page?: string; icon?: string }>;
+  audience_title?: string;
+  audience_links?: Array<{ text?: string; label?: string; page?: string; icon?: string }>;
 }
 
 /** Show cards: one card per show (a night chip, time, name, text), each with an optional sign-up button and an optional note. */

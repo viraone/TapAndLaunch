@@ -3,7 +3,7 @@ import { Input } from "@/components/ui/input";
 import type { ContactCardBlockConfig } from "@/types/database";
 import { linked } from "@/lib/builder/field-link";
 
-type TextField = "title" | "intro" | "button_label" | "handle" | "url" | "links_title";
+type TextField = "title" | "intro" | "button_label" | "handle" | "url" | "audience_title" | "links_title";
 
 const FIELDS: Array<{ key: TextField; label: string; placeholder?: string }> = [
   { key: "title", label: "Title" },
@@ -11,6 +11,7 @@ const FIELDS: Array<{ key: TextField; label: string; placeholder?: string }> = [
   { key: "button_label", label: "Message row words" },
   { key: "handle", label: "Handle under them", placeholder: "@yourname" },
   { key: "url", label: "Message row link", placeholder: "https://ig.me/m/yourname" },
+  { key: "audience_title", label: "Heading above the show links" },
   { key: "links_title", label: "Heading above the quick links" },
 ];
 

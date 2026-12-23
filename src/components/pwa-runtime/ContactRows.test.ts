@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { ContactCardBlockView, contactCardHref, quickLinkTarget } from "./ContactRows";
+import { ContactCardBlockView, contactCardHref, quickLinkTarget, visibleContactLinks } from "./ContactRows";
 
 const config = {
   title: "Contact",
@@ -73,5 +73,33 @@ describe("ContactCardBlockView with a web address as a quick link", () => {
     );
     expect(html).toContain('href="https://stagetimepnw.tapandlaunch.com/"');
     expect(html).toContain('target="_blank"');
+  });
+});
+
+describe("visibleContactLinks", () => {
+  it("returns an empty array for undefined", () => {
+    expect(visibleContactLinks(undefined, true)).toEqual([]);
+    expect(visibleContactLinks(undefined, false)).toEqual([]);
+  });
+
+  it("drops links with a blank label or blank page when live", () => {
+    const links = [
+      { label: "Perform", page: "perform" },
+      { label: "", page: "perform" },
+      { label: "Broken", page: "" },
+    ];
+    const result = visibleContactLinks(links, true);
+    expect(result).toHaveLength(1);
+    expect(result![0].label).toBe("Perform");
+  });
+
+  it("keeps all links when not live", () => {
+    const links = [
+      { label: "Perform", page: "perform" },
+      { label: "", page: "perform" },
+      { label: "Broken", page: "" },
+    ];
+    const result = visibleContactLinks(links, false);
+    expect(result).toHaveLength(3);
   });
 });
