@@ -42,6 +42,8 @@ You are the architect and reviewer. The worker does the typing: since 2026-12-22
 - After each delegated task, say in one line whether it passed first time, after a retry, or failed.
 
 ## What this repo expects (put it in every spec)
+- Block settings types are in `src/types/blocks.ts` and tables in `src/types/schema.ts`; list those for the worker, not all of `database.ts` (which re-exports both).
+- `npm run screens` (add a base URL, paths or `--widths=360,390,440`) screenshots key pages and flags sideways scrolling and JavaScript errors; the Google map stays blank in its pictures.
 - Tests live next to the code as `name.test.ts` and import it as `./name` (no `.js` suffix). The `@/` alias points at `src/`. Use `import { describe, expect, it } from "vitest"`. Test environment is node, not jsdom.
 - The gate is `npm run lint`, `npm run typecheck`, `npm test`, in that order. Lint has a few old warnings; only errors fail it.
 - Never list `.env.local`, `.env*`, `supabase/` secrets or anything under `node_modules` as a file for the worker.

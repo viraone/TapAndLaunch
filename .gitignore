@@ -49,6 +49,7 @@ next-env.d.ts
 /tools/menu-ingest/node_modules
 /tools/menu-ingest/out
 /tools/menu-ingest/.env
+/tools/screens/out
 
 # Private operations notes (account IDs, security notes) - never committed
 /docs/private/

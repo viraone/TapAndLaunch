@@ -10,7 +10,8 @@
     "test": "vitest run",
     "typecheck": "next typegen && tsc --noEmit",
     "dev:phone": "IP=$(ipconfig getifaddr en0); DEV_APP_SLUG=${DEV_APP_SLUG:-stagetimepnw} DEV_ORIGINS=$IP NEXT_DIST_DIR=.next-phone next dev -p 3101",
-    "deploy:vps": "bash scripts/deploy-vps.sh"
+    "deploy:vps": "bash scripts/deploy-vps.sh",
+    "screens": "node --experimental-websocket tools/screens/screens.mjs"
   },
   "dependencies": {
     "@babel/parser": "^7.29.9",
