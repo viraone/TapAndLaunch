@@ -47,7 +47,7 @@ export function TapeSubmissionRuntime({ title, intro, pageId }: { title?: string
 
   if (status === "submitted") {
     return (
-      <div role="status" className="mx-4 my-10 rounded-2xl border border-foreground/10 bg-foreground/[0.04] p-8 text-center @lg:mx-auto @lg:w-full @lg:max-w-2xl">
+      <div role="status" className="mx-4 my-10 rounded-2xl border border-foreground/10 bg-foreground/[0.04] p-8 text-center @lg:mx-auto @lg:w-full @lg:max-w-[52rem]">
         <span aria-hidden="true" className="mx-auto flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground">
           <Check className="size-7" />
         </span>
@@ -60,7 +60,7 @@ export function TapeSubmissionRuntime({ title, intro, pageId }: { title?: string
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mx-4 my-6 space-y-8 @lg:mx-auto @lg:my-12 @lg:w-full @lg:max-w-2xl">
+    <form onSubmit={handleSubmit} className="mx-4 my-6 space-y-8 @lg:mx-auto @lg:my-12 @lg:w-full @lg:max-w-4xl @lg:px-8">
       <div>
         <EditableText as="h2" path={["title"]} value={title} placeholder="Submit a tape" className="text-5xl leading-none @lg:text-6xl" style={TAPE_HEADING_FONT} />
         <span aria-hidden="true" className="mt-4 block h-1 w-16 rounded-full bg-primary" />
