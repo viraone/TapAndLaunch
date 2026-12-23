@@ -65,7 +65,7 @@ export function ContactCardBlockView({ config, live }: { config: ContactCardBloc
   );
 
   return (
-    <section className="mx-4 my-6 space-y-6 @lg:mx-auto @lg:my-12 @lg:w-full @lg:max-w-xl">
+    <section className="mx-4 my-6 space-y-6 @lg:mx-auto @lg:mt-12 @lg:mb-4 @lg:w-full @lg:max-w-4xl @lg:px-8">
       <div>
         <EditableText as="h2" path={["title"]} value={config.title} placeholder="Contact" className="text-5xl leading-none @lg:text-6xl" style={HEADING_FONT} />
         <span aria-hidden="true" className="mt-4 block h-1 w-16 rounded-full bg-primary" />
