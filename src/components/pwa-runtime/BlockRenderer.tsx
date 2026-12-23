@@ -71,6 +71,7 @@ import { OpenMicAutomationBlockView } from "@/components/pwa-runtime/OpenMicAuto
 import { ClassFinderRuntime } from "@/components/pwa-runtime/ClassFinderRuntime";
 import { GroupChatRuntime } from "@/components/pwa-runtime/GroupChatRuntime";
 import { GroupChatBlockView } from "@/components/pwa-runtime/GroupChatBlockView";
+import { ReelSpotlight } from "@/components/pwa-runtime/ReelSpotlight";
 import type { RuntimeListing } from "@/lib/pwa/listings";
 
 /**
@@ -159,8 +160,14 @@ function BlockBody({
       return <TextBlockView config={block.config as TextBlockConfig} live={live} />;
     case "image":
       return <ImageBlockView config={block.config as ImageBlockConfig} live={live} />;
-    case "video":
-      return <VideoBlockView config={block.config as VideoBlockConfig} live={live} />;
+    case "video": {
+      const video = block.config as VideoBlockConfig;
+      return video.layout === "spotlight" ? (
+        <ReelSpotlight config={video} live={live} />
+      ) : (
+        <VideoBlockView config={video} live={live} />
+      );
+    }
     case "contact_form":
       return <ContactFormRuntime config={block.config as ContactFormBlockConfig} pageId={pageId} />;
     case "tape_submission": {

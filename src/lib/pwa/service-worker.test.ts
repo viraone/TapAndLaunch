@@ -38,6 +38,15 @@ describe("deployId / the service worker text", () => {
     expect(script).toContain('addEventListener("notificationclick"'); // push handling is kept
     expect(script).toContain('addEventListener("push"');
   });
+
+  it("leaves streamed video and audio (Range requests) to the browser, before any respondWith", () => {
+    const script = buildServiceWorkerScript("a", "b");
+    const rangeCheck = script.indexOf('event.request.headers.has("range")');
+    const firstRespondWith = script.indexOf("event.respondWith(");
+    expect(rangeCheck).toBeGreaterThan(-1);
+    expect(firstRespondWith).toBeGreaterThan(-1);
+    expect(rangeCheck).toBeLessThan(firstRespondWith);
+  });
 });
 
 describe("decideOnControllerChange", () => {

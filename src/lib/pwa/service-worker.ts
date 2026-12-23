@@ -55,6 +55,9 @@ function networkFirst(request, fallback) {
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
 
+  // Video and audio are streamed in pieces: leave them to the browser (iPhones are picky here).
+  if (event.request.headers.has("range")) return;
+
   if (event.request.mode === "navigate") {
     event.respondWith(networkFirst(event.request, OFFLINE_URL));
     return;

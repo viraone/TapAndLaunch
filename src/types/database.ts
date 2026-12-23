@@ -433,6 +433,11 @@ export interface ImageBlockConfig {
 export interface VideoBlockConfig {
   provider?: "youtube" | "vimeo" | "embed";
   url?: string;
+  /** "spotlight": tall phone videos, one big in the middle and two beside it. */
+  layout?: "spotlight";
+  heading?: string;
+  /** The first clip is the big one. Up to three are shown. */
+  clips?: Array<{ url?: string; poster?: string }>;
 }
 
 export interface ContactFormBlockConfig {
