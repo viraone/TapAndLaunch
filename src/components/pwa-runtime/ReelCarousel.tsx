@@ -10,12 +10,14 @@ import {
   spotlightClips,
   stepIndex,
   swipeStep,
+  wrapsAround,
 } from "@/components/pwa-runtime/reel-carousel";
 
 export function ReelCarousel({ config, live }: { config: VideoBlockConfig; live: boolean }) {
   const clips = spotlightClips(config.clips);
   const count = clips.length;
   const [active, setActive] = useState(0);
+  const [lastStep, setLastStep] = useState(0);
   const [started, setStarted] = useState<number[]>([]);
   const [swiped, setSwiped] = useState(false);
   const videoRefs = useRef<(HTMLVideoElement | null)[]>([]);
@@ -29,6 +31,7 @@ export function ReelCarousel({ config, live }: { config: VideoBlockConfig; live:
       if (count < 2) return;
       videoRefs.current.forEach((v) => v?.pause());
       setActive((a) => stepIndex(a, step, count));
+      setLastStep(step);
       setSwiped(true);
     },
     [count],
@@ -109,7 +112,11 @@ export function ReelCarousel({ config, live }: { config: VideoBlockConfig; live:
             <div
               key={clip.url + index}
               className={
-                "relative [grid-area:1/1] justify-self-center aspect-[9/16] w-[70%] max-w-[17rem] overflow-hidden rounded-2xl bg-black transition-[transform,opacity] duration-500 ease-out motion-reduce:transition-none @lg:w-[20rem] @lg:max-w-none " +
+                "relative [grid-area:1/1] justify-self-center aspect-[9/16] w-[70%] max-w-[17rem] overflow-hidden rounded-2xl bg-black " +
+                (wrapsAround(index, active, lastStep, count)
+                  ? "transition-none"
+                  : "transition-[transform,opacity] duration-500 ease-out motion-reduce:transition-none") +
+                " @lg:w-[20rem] @lg:max-w-none " +
                 offsetClass(offset)
               }
             >

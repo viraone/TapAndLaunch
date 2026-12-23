@@ -6,6 +6,7 @@ import {
   swipeStep,
   countLabel,
   offsetClass,
+  wrapsAround,
 } from "./reel-carousel";
 
 describe("spotlightClips", () => {
@@ -141,5 +142,31 @@ describe("offsetClass", () => {
 
   it("offsetClass(1) contains translateX(99%)", () => {
     expect(offsetClass(1)).toContain("translateX(99%)");
+  });
+});
+
+describe("wrapsAround", () => {
+  it("wrapsAround(3, 1, 1, 5) -> true", () => {
+    expect(wrapsAround(3, 1, 1, 5)).toBe(true);
+  });
+
+  it("wrapsAround(0, 1, 1, 5) -> false", () => {
+    expect(wrapsAround(0, 1, 1, 5)).toBe(false);
+  });
+
+  it("wrapsAround(2, 4, -1, 5) -> true", () => {
+    expect(wrapsAround(2, 4, -1, 5)).toBe(true);
+  });
+
+  it("wrapsAround(0, 4, -1, 5) -> false", () => {
+    expect(wrapsAround(0, 4, -1, 5)).toBe(false);
+  });
+
+  it("wrapsAround(0, 0, 0, 5) -> false", () => {
+    expect(wrapsAround(0, 0, 0, 5)).toBe(false);
+  });
+
+  it("wrapsAround(0, 0, 1, 0) -> false", () => {
+    expect(wrapsAround(0, 0, 1, 0)).toBe(false);
   });
 });

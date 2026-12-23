@@ -64,3 +64,9 @@ export function offsetClass(offset: number): string {
     return "z-0 opacity-0 pointer-events-none [transform:translateX(-260%)_scale(0.75)]";
   return "z-0 opacity-0 pointer-events-none [transform:translateX(260%)_scale(0.75)]";
 }
+
+// True when the last move of `step` places carried this clip from one end of the row to the other.
+export function wrapsAround(index: number, active: number, step: number, count: number): boolean {
+  if (step === 0 || count <= 0) return false;
+  return clipOffset(index, active - step, count) - clipOffset(index, active, count) !== step;
+}
