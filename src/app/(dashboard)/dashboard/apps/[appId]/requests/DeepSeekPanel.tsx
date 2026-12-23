@@ -187,15 +187,31 @@ export default function DeepSeekPanel({
                       </p>
                     )}
                     {parsed.reply !== null && (
-                      <div className="mt-3.5 overflow-hidden rounded-2xl bg-white/[0.08] ring-1 ring-white/[0.18] backdrop-blur-md border-l-2 border-cyan-300">
-                        <div className="p-4">
-                          <p className="text-[11px] font-medium tracking-wide text-cyan-200">
+                      <div className="mt-3.5 rounded-3xl bg-gradient-to-br from-cyan-400/75 via-violet-500/45 to-white/5 p-[1.5px] shadow-[0_18px_50px_rgba(34,211,238,0.10)]">
+                        <div className="rounded-[22.5px] bg-[#111116] p-4">
+                          <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-cyan-300">
+                            <Sparkles className="h-3.5 w-3.5" />
                             Ready to send to {clientFirstName}
                           </p>
                           <p className="mt-2 whitespace-pre-wrap break-words text-[15px] leading-[1.6] text-white">
                             {parsed.reply}
                           </p>
-                          <div className="mt-3.5 flex justify-end">
+                          <div className="mt-3.5 flex flex-wrap justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => void copyNotes(`${msg.id}:reply`, parsed.reply!)}
+                              className="inline-flex min-h-11 items-center gap-2 rounded-full bg-white/[0.06] px-4 text-sm font-bold text-white ring-1 ring-white/10 active:scale-95"
+                            >
+                              {copiedId === `${msg.id}:reply` ? (
+                                <>
+                                  <Check className="h-3.5 w-3.5" /> Copied
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="h-3.5 w-3.5" /> Copy
+                                </>
+                              )}
+                            </button>
                             {(() => {
                               const isSent = Boolean(sentMessageIds?.has(msg.id) || sentReplyTexts?.has(parsed.reply!.trim()));
                               if (isSent) {
@@ -209,7 +225,7 @@ export default function DeepSeekPanel({
                                 <button
                                   type="button"
                                   onClick={() => onCopyToNoah(parsed.reply!, msg.id)}
-                                  className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-white px-4 text-xs font-semibold text-neutral-950 shadow-sm transition hover:bg-neutral-200 active:scale-95"
+                                  className="inline-flex min-h-11 items-center gap-2 rounded-full bg-gradient-to-r from-cyan-500 via-indigo-500 to-purple-500 px-4 text-sm font-bold text-white shadow-lg shadow-indigo-500/40 transition hover:brightness-110 active:scale-95"
                                 >
                                   <Send className="h-3.5 w-3.5" /> Review &amp; send
                                 </button>

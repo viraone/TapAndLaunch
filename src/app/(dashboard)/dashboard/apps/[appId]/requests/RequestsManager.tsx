@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@supabase/supabase-js";
-import { Check, Copy, Loader2, Lock, Plus, RefreshCw, Sparkles, X } from "lucide-react";
+import { ArrowUp, Check, Copy, Loader2, Lock, Plus, RefreshCw, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { ChatDaySeparator, ChatTime } from "@/components/dashboard/ChatStamp";
 import {
@@ -23,7 +23,7 @@ import { FlyerButton, isImageWaitingForScan } from "./FlyerButton";
 import { OwnerAlerts } from "./OwnerAlerts";
 import DeepSeekPanel from "./DeepSeekPanel";
 import { DEEPSEEK_MAX_BODY, type OwnerAiMessageView, type SendDeepSeekMessageBody } from "@/lib/client-requests/deepseek-types";
-import { QuotedMessageBar } from "./QuotedMessageBar";
+import { QuoteDock } from "./QuoteDock";
 import { QuickReplyModal, type QuickReplyLink, type QuickReplySendOptions } from "./QuickReplyModal";
 import { ScheduledRepliesNote } from "./ScheduledRepliesNote";
 import { sendOwnerReply } from "@/lib/client-requests/send-owner-reply";
@@ -860,7 +860,7 @@ export function RequestsManager({
         aria-hidden
         className={`pointer-events-none absolute inset-0 transition-opacity duration-500 ${
           chatMode === "deepseek"
-            ? "bg-[radial-gradient(ellipse_75%_40%_at_50%_-10%,rgba(56,189,248,0.10),transparent_70%)]"
+            ? "bg-[radial-gradient(90%_45%_at_100%_0%,rgba(124,58,237,0.28),transparent_70%),radial-gradient(70%_40%_at_0%_100%,rgba(6,182,212,0.18),transparent_70%)]"
             : "bg-[radial-gradient(ellipse_75%_40%_at_50%_-10%,rgba(168,85,247,0.10),transparent_70%)]"
         }`}
       />
@@ -891,6 +891,7 @@ export function RequestsManager({
           onToggle={toggleOpenItem}
           onDelete={deleteOpenItem}
           onAskDeepSeekScan={askDeepSeekScanOpenItems}
+          compact={chatMode === "deepseek"}
         />
       )}
 
@@ -1189,12 +1190,12 @@ export function RequestsManager({
             <div
               className={`overflow-hidden rounded-[26px] backdrop-blur-xl ring-1 transition ${
                 chatMode === "deepseek"
-                  ? "bg-white/[0.09] ring-white/[0.2] focus-within:ring-cyan-400/50"
+                  ? "bg-[#18181e]/95 ring-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.5)] focus-within:ring-cyan-400/50"
                   : "bg-white/[0.09] ring-white/[0.18] focus-within:ring-purple-400/50"
               }`}
             >
               {chatMode === "deepseek" && dsQuotes.length > 0 && (
-                <QuotedMessageBar
+                <QuoteDock
                   clientFirstName={clientFirstName}
                   quotes={dsQuotes}
                   sending={dsSending}
@@ -1256,7 +1257,7 @@ export function RequestsManager({
                     maxLength={DEEPSEEK_MAX_BODY}
                     rows={1}
                     aria-label="Ask AI"
-                    placeholder={dsQuotes.length > 0 ? (dsQuotes.length > 1 ? "Ask about these messages…" : "Ask something about this message…") : "Ask AI (private)…"}
+                    placeholder={dsQuotes.length > 0 ? (dsQuotes.length > 1 ? "Ask about these messages…" : "Ask about this message…") : "Ask AI (private)…"}
                     className="min-h-11 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 text-base leading-6 text-white outline-none placeholder:text-neutral-100"
                   />
                   <DictationButton value={dsDraft} onChange={setDsDraft} disabled={dsSending} maxLength={DEEPSEEK_MAX_BODY} />
@@ -1264,9 +1265,9 @@ export function RequestsManager({
                     type="submit"
                     disabled={dsSending || !dsDraft.trim()}
                     aria-label="Ask AI"
-                    className="flex min-h-11 shrink-0 items-center justify-center px-4 text-sm font-bold rounded-full bg-white text-neutral-950 hover:bg-neutral-200 transition active:scale-95 disabled:opacity-35"
+                    className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-cyan-500 via-indigo-500 to-purple-500 text-white shadow-lg shadow-indigo-500/40 transition active:scale-95 disabled:opacity-35"
                   >
-                    {dsSending ? <Loader2 className="h-5 w-5 animate-spin" /> : "Send"}
+                    {dsSending ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowUp className="h-5 w-5" strokeWidth={2.5} />}
                   </button>
                 </>
               )}

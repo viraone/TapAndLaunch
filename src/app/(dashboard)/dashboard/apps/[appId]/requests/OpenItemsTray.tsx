@@ -13,6 +13,7 @@ export interface OpenItemsTrayProps {
   onToggle: (item: OpenItemView) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
   onAskDeepSeekScan: () => void;
+  compact?: boolean;
 }
 
 export function OpenItemsTray({
@@ -23,6 +24,7 @@ export function OpenItemsTray({
   onToggle,
   onDelete,
   onAskDeepSeekScan,
+  compact = false,
 }: OpenItemsTrayProps) {
   const [open, setOpen] = useState(false);
   const [showDone, setShowDone] = useState(false);
@@ -56,33 +58,52 @@ export function OpenItemsTray({
   };
 
   return (
-    <div className="relative z-10 shrink-0 border-b border-white/[0.06] bg-[#09090c]/60 px-3 backdrop-blur-xl">
+    <div className={compact && !open ? "relative z-10 shrink-0 px-3 pt-2" : "relative z-10 shrink-0 border-b border-white/[0.06] bg-[#09090c]/60 px-3 backdrop-blur-xl"}>
       <div className="mx-auto w-full max-w-3xl">
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          aria-expanded={open}
-          className="flex min-h-11 w-full items-center justify-between gap-2 rounded-2xl bg-cyan-400/[0.06] px-3.5 py-1 text-left ring-1 ring-cyan-400/20"
-        >
-          <div className="flex items-center gap-2">
-            <ListTodo className="h-4 w-4 shrink-0 text-cyan-300" />
-            <span className="text-sm font-semibold text-white">
+        {compact && !open ? (
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            aria-expanded={open}
+            className="mx-auto flex min-h-11 items-center gap-2 rounded-full bg-cyan-400/[0.07] px-4 text-[13px] font-semibold text-cyan-200 ring-1 ring-cyan-400/20"
+          >
+            <ListTodo className="h-4 w-4 shrink-0" />
+            <span>
               {openList.length === 0
                 ? "To-do list"
                 : openList.length === 1
                   ? "1 thing to do"
                   : `${openList.length} things to do`}
             </span>
-          </div>
-          <span className="flex shrink-0 items-center gap-1 text-sm font-semibold text-cyan-300">
-            {open ? "Hide" : "See list"}
-            {open ? (
-              <ChevronUp className="h-4 w-4" />
-            ) : (
-              <ChevronDown className="h-4 w-4" />
-            )}
-          </span>
-        </button>
+            <ChevronDown className="h-4 w-4" />
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            aria-expanded={open}
+            className="flex min-h-11 w-full items-center justify-between gap-2 rounded-2xl bg-cyan-400/[0.06] px-3.5 py-1 text-left ring-1 ring-cyan-400/20"
+          >
+            <div className="flex items-center gap-2">
+              <ListTodo className="h-4 w-4 shrink-0 text-cyan-300" />
+              <span className="text-sm font-semibold text-white">
+                {openList.length === 0
+                  ? "To-do list"
+                  : openList.length === 1
+                    ? "1 thing to do"
+                    : `${openList.length} things to do`}
+              </span>
+            </div>
+            <span className="flex shrink-0 items-center gap-1 text-sm font-semibold text-cyan-300">
+              {open ? "Hide" : "See list"}
+              {open ? (
+                <ChevronUp className="h-4 w-4" />
+              ) : (
+                <ChevronDown className="h-4 w-4" />
+              )}
+            </span>
+          </button>
+        )}
 
         {open && (
           <div className="pb-3 pt-1">
