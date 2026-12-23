@@ -165,7 +165,7 @@ export function MapBlockView({ config, live }: { config: MapBlockConfig; live: b
   }
   const q = encodeURIComponent(address);
   return (
-    <section className="px-4 py-5 @lg:mx-auto @lg:max-w-4xl @lg:px-8 @lg:py-8">
+    <section className={`px-4 py-5 @lg:px-8 @lg:py-8${config.wide ? "" : " @lg:mx-auto @lg:max-w-4xl"}`}>
       <EditableText as="h2" path={["title"]} value={config.title} placeholder="Find us" className="mb-3 text-2xl font-extrabold tracking-tight @lg:text-3xl" />
       <div className="overflow-hidden rounded-3xl ring-1 ring-border">
         <iframe title={`Map of ${address}`} src={`https://www.google.com/maps?q=${q}&output=embed`} className="h-64 w-full @lg:h-96" loading="lazy" referrerPolicy="no-referrer-when-downgrade" />

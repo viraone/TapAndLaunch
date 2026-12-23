@@ -400,6 +400,8 @@ export interface ShareBlockConfig {
 export interface MapBlockConfig {
   title?: string;
   address?: string;
+  /** true: on wide screens the map spans the full page width instead of a narrow centered column. */
+  wide?: boolean;
 }
 
 /** An uploaded audio file with a title and an optional note. */
