@@ -1,6 +1,7 @@
 "use client";
 
 import { ListOrdered, Loader2 } from "lucide-react";
+import { useEffect, useRef } from "react";
 import type { PastePlan, PasteRow } from "@/lib/openmic/lineup-paste";
 
 /** The small labels that say what changes for one comic. */
@@ -24,6 +25,11 @@ export function LineupPasteCard({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  const cardRef = useRef<HTMLDivElement>(null);
+  // A long list is taller than the screen: start at the title, the host scrolls down to the buttons.
+  useEffect(() => {
+    cardRef.current?.scrollIntoView({ block: "start" });
+  }, [plan]);
   const blocked = plan.problems.length > 0;
   const nothing = !blocked && plan.changes === 0;
   const ready = !blocked && !nothing;
@@ -36,6 +42,7 @@ export function LineupPasteCard({
 
   return (
     <div
+      ref={cardRef}
       role="group"
       aria-label="Pasted lineup"
       className={`mr-auto w-full rounded-2xl border-2 px-3.5 py-3 ${blocked ? "border-rose-400/70 bg-rose-400/10" : "border-sky-400/70 bg-sky-400/10"}`}

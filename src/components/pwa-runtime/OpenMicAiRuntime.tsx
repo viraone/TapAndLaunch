@@ -292,7 +292,7 @@ function ChatScreen({
   const lineupVersion = lineupKey(lineup);
   useEffect(() => {
     const box = scrollRef.current;
-    if (!box || guideOpen) return;
+    if (!box || guideOpen || pastePlan) return;
     const toBottom = () => { box.scrollTop = box.scrollHeight; };
     toBottom();
     const frame = requestAnimationFrame(toBottom);
