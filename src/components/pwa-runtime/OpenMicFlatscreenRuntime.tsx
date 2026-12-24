@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import type { OpenMicSignupBlockConfig } from "@/types/database";
 import { showDateFor } from "@/lib/openmic/window";
 import { spotlightIndex, useSpotlight, ymd } from "@/lib/openmic/spotlight";
@@ -21,20 +21,30 @@ export const FOLLOW_HANDLE = "@therickshawhaha";
 export function OpenMicFlatscreenRuntime({ config, instagramHandles }: { config: OpenMicSignupBlockConfig; instagramHandles?: Record<string, string> }) {
   const client = useOpenMicClient(config);
   return (
+    <TvScreenFrame flyerUrl={config.flyer_url} showName={config.show_name}>
+      {client ? <TvTimerBox client={client} config={config} instagramHandles={instagramHandles} /> : null}
+    </TvScreenFrame>
+  );
+}
+
+/** The TV screen's frame: the flyer on the left and, when there is one, the timer box (children) on the right. Exported so
+ *  the dev preview can show any timer state inside the real layout. */
+export function TvScreenFrame({ flyerUrl, showName, children }: { flyerUrl?: string | null; showName?: string | null; children?: ReactNode }) {
+  return (
     <div className="fixed inset-0 z-[100] flex overflow-hidden bg-black text-white">
       {/* Every size here is in rem, drawn for a 1920x1080 screen: scale the rem with whichever side is tighter, so nothing spills out of a window shorter than 16:9. */}
       <style>{"html{font-size:min(calc(100vw/120),calc(100vh/67.5))}"}</style>
       {/* With the timer beside it the flyer column is as wide as the flyer itself and the timer takes the rest; alone it fills the screen. */}
       <div className="relative flex min-w-0 items-center justify-center overflow-hidden [&:last-child]:flex-1 [&:last-child>img]:object-center [&:not(:last-child)]:w-[min(calc(100vh*1184/1080),calc(100vw-46rem))] [&:not(:last-child)]:shrink-0">
-        {config.flyer_url ? (
+        {flyerUrl ? (
           // The flyer is made in the column's own shape, so on the TV it fills it; on a screen of another shape the gap stays black.
           // eslint-disable-next-line @next/next/no-img-element -- tenant-provided storage URL
-          <img src={config.flyer_url} alt={`${config.show_name ?? "The show"} flyer`} className="h-full w-full object-contain object-right" />
+          <img src={flyerUrl} alt={`${showName ?? "The show"} flyer`} className="h-full w-full object-contain object-right" />
         ) : (
           <p className="text-2xl font-semibold text-white/70">No flyer yet.</p>
         )}
       </div>
-      {client ? <TvTimerBox client={client} config={config} instagramHandles={instagramHandles} /> : null}
+      {children}
     </div>
   );
 }
@@ -132,7 +142,7 @@ export function TvTimerPanel({ name, next, ms, totalMs, running, label = "Perfor
     return (
       <div className="relative flex min-w-0 flex-1 flex-col items-stretch p-3">
         <TvClockStrip />
-        <div className="flex w-full flex-1 flex-col overflow-hidden rounded-[2rem] bg-[#0c0c0e] p-[12px] ring-[12px] ring-inset ring-white [container-type:size]">
+        <div data-fit-box className="flex w-full flex-1 flex-col overflow-hidden rounded-[2rem] bg-[#0c0c0e] p-[12px] ring-[12px] ring-inset ring-white [container-type:size]">
           <div className="flex h-full flex-col justify-between gap-[1.5cqh] px-[3cqw] py-[2.5cqh]">
             <div>
               <span className="inline-block rounded-full bg-white px-[3cqw] py-[1.3cqh] text-[length:5.5cqh] font-black uppercase leading-none tracking-[0.22em] text-black">On deck</span>
@@ -173,7 +183,7 @@ export function TvTimerPanel({ name, next, ms, totalMs, running, label = "Perfor
   return (
     <div className="relative flex min-w-0 flex-1 flex-col items-stretch p-3">
       <TvClockStrip />
-      <div className={`relative flex w-full flex-1 flex-col overflow-hidden rounded-[2rem] p-[12px] [container-type:size] ${t.panel}`}>
+      <div data-fit-box className={`relative flex w-full flex-1 flex-col overflow-hidden rounded-[2rem] p-[12px] [container-type:size] ${t.panel}`}>
         <div className="flex h-full flex-col justify-evenly px-[3cqw] py-[1cqh]">
           <div className="flex h-[7cqh] shrink-0 items-center">
             {tone === "calm" ? (

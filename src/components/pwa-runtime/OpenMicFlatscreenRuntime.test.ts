@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { FOLLOW_HANDLE, OpenMicFlatscreenRuntime, TvTimerPanel } from "./OpenMicFlatscreenRuntime";
+import { FOLLOW_HANDLE, OpenMicFlatscreenRuntime, TvScreenFrame, TvTimerPanel } from "./OpenMicFlatscreenRuntime";
 import type { OpenMicSignupBlockConfig } from "@/types/database";
 
 function render(config: OpenMicSignupBlockConfig) {
@@ -169,5 +169,16 @@ describe("TvTimerPanel top strip", () => {
 
     expect(html).not.toContain("Follow us");
     expect(html).not.toContain("@therickshawhaha");
+  });
+
+  it("draws the frame around whatever it is given and marks the timer boxes", () => {
+    const frame = renderToStaticMarkup(createElement(TvScreenFrame, { flyerUrl: "https://example.com/f.jpg", showName: "Read The Room" }, "INSIDE"));
+    expect(frame).toContain("INSIDE");
+    expect(frame).toContain("https://example.com/f.jpg");
+    expect(frame).toContain("Read The Room flyer");
+    const running = renderToStaticMarkup(createElement(TvTimerPanel, { name: "Karen Young", next: "Evan Hales", ms: 120000, totalMs: 180000, running: true }));
+    const idle = renderToStaticMarkup(createElement(TvTimerPanel, { name: "Evan Hales", ms: 180000, totalMs: 180000, running: false }));
+    expect(running).toContain("data-fit-box");
+    expect(idle).toContain("data-fit-box");
   });
 });
