@@ -22,13 +22,13 @@ export function OpenMicFlatscreenRuntime({ config, instagramHandles }: { config:
   const client = useOpenMicClient(config);
   return (
     <div className="fixed inset-0 z-[100] flex overflow-hidden bg-black text-white">
-      {/* Every size here is in rem, drawn for a 1920px-wide screen: scale the rem with the screen so the timer keeps its size next to the flyer on any TV. */}
-      <style>{"html{font-size:calc(100vw/120)}"}</style>
-      <div className="relative flex min-w-0 flex-1 items-center justify-center overflow-hidden">
+      {/* Every size here is in rem, drawn for a 1920x1080 screen: scale the rem with whichever side is tighter, so nothing spills out of a window shorter than 16:9. */}
+      <style>{"html{font-size:min(calc(100vw/120),calc(100vh/67.5))}"}</style>
+      <div className="relative flex min-w-0 flex-1 items-center justify-center overflow-hidden [&:last-child>img]:object-center">
         {config.flyer_url ? (
           // The flyer is made in the column's own shape, so on the TV it fills it; on a screen of another shape the gap stays black.
           // eslint-disable-next-line @next/next/no-img-element -- tenant-provided storage URL
-          <img src={config.flyer_url} alt={`${config.show_name ?? "The show"} flyer`} className="h-full w-full object-contain object-center" />
+          <img src={config.flyer_url} alt={`${config.show_name ?? "The show"} flyer`} className="h-full w-full object-contain object-right" />
         ) : (
           <p className="text-2xl font-semibold text-white/70">No flyer yet.</p>
         )}
