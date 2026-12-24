@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { BookOpen, Loader2, Lock, Send, X } from "lucide-react";
@@ -17,6 +17,9 @@ import { showStatusLine } from "@/lib/openmic/show-status";
 import { isRemovalCommand, isSpotlightCommand, planSpotlight, spotlightReply, type LineupCommand } from "@/lib/openmic/ai-commands";
 import { PINNED_PAGE, PINNED_SCROLL, useLineup, useNow, useOpenMicClient, windowOf } from "./OpenMicSignupRuntime";
 import { AiCheatSheet } from "./AiCheatSheet";
+import { AiResultCard, type AiResult } from "./AiResultCard";
+import { lineupKey } from "@/lib/openmic/edit-confirm";
+import type { LineupEntry } from "@/lib/openmic/selection";
 
 /**
  * StageTime's AI tab (block view "ai"), for the show's hosts only: a chat about the lineup that previews lineup
@@ -28,6 +31,7 @@ import { AiCheatSheet } from "./AiCheatSheet";
 interface ChatMessage {
   role: "user" | "assistant";
   content: string;
+  result?: AiResult;
 }
 
 // Local development only: /ai?preview=1 shows a made-up chat with no network, signed out. The check is a
@@ -44,6 +48,8 @@ const SAMPLE: ChatMessage[] = [
     role: "assistant",
     content: "Added Sam below Jeff Morris, 3 min.",
   },
+  { role: "user", content: "Move Ahmed to the very bottom" },
+  { role: "assistant", content: "Moved Ahmed Guyo to the end. The lineup updates within a minute.", result: { kind: "done", edited: "Ahmed Guyo", before: "old" } },
 ];
 
 export function OpenMicAiRuntime({ config }: { config: OpenMicSignupBlockConfig }) {
@@ -60,7 +66,7 @@ function AiPreview() {
     () => PREVIEW_ENABLED && new URLSearchParams(window.location.search).get("preview") === "empty",
     () => false,
   );
-  return <ChatScreen messages={empty ? [] : SAMPLE} pending={false} input={input} onInput={setInput} onSend={() => undefined} preview />;
+  return <ChatScreen messages={empty ? [] : SAMPLE} pending={false} input={input} onInput={setInput} onSend={() => undefined} preview lineup={[{ name: "Ryan", set_length: "3 min", start_time: "7:05 PM" }, { name: "Ahmed Guyo", set_length: "15 min", start_time: "8:08 PM" }]} />;
 }
 
 /** The same host check the Votes tab makes. */
@@ -184,6 +190,7 @@ function Chat({ client, config, userId }: { client: SupabaseClient; config: Open
     const text = input.trim();
     if (!text || pending) return;
     const next = [...messages, { role: "user" as const, content: text }];
+    const before = lineupKey(lineup);
     setInput("");
     setPending(true);
     try {
@@ -192,13 +199,13 @@ function Chat({ client, config, userId }: { client: SupabaseClient; config: Open
       const res = await fetch("/openmic/ai", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token: data.session?.access_token, messages: next.slice(-12), status, skipped: skippedNames(spotlight?.sets, lineup) }),
+        body: JSON.stringify({ token: data.session?.access_token, messages: next.slice(-12).map(({ role, content }) => ({ role, content })), status, skipped: skippedNames(spotlight?.sets, lineup) }),
       });
-      const body = (await res.json().catch(() => ({}))) as { reply?: string; error?: string; command?: LineupCommand | null; changed?: boolean; unskip?: string };
+      const body = (await res.json().catch(() => ({}))) as { reply?: string; error?: string; command?: LineupCommand | null; changed?: boolean; unskip?: string; edited?: string };
       if (!res.ok) {
         // The server's own words (signed out, too fast, the AI didn't answer), with the question still in the box.
         setInput(text);
-        setMessages([...messages, { role: "assistant", content: typeof body.error === "string" ? body.error : "The AI didn't answer. Try again." }]);
+        setMessages([...messages, { role: "assistant", content: typeof body.error === "string" ? body.error : "The AI didn't answer. Try again.", result: { kind: "error" } }]);
         return;
       }
       if (body.changed === true) {
@@ -221,16 +228,18 @@ function Chat({ client, config, userId }: { client: SupabaseClient; config: Open
         await unskipComic(client, spotlight, showYmd, lineup, body.unskip);
         broadcastLineupRefresh();
       }
-      setMessages([...next, { role: "assistant", content }]);
+      const result: AiResult | undefined = isSpotlightCommand(command) || isRemovalCommand(command) ? undefined : body.changed === true ? { kind: "done", edited: body.edited, before } : body.changed === false ? { kind: "unchanged" } : undefined;
+      setMessages([...next, { role: "assistant", content, result }]);
     } catch {
       setInput(text);
-      setMessages([...messages, { role: "assistant", content: "The AI didn't answer. Try again." }]);
+      broadcastLineupRefresh();
+      setMessages([...messages, { role: "assistant", content: "I lost the connection before the answer came back. It may have gone through, so check the lineup before sending it again.", result: { kind: "unknown" } }]);
     } finally {
       setPending(false);
     }
   }
 
-  return <ChatScreen messages={messages} pending={pending} input={input} onInput={setInput} onSend={() => void send()} />;
+  return <ChatScreen messages={messages} pending={pending} input={input} onInput={setInput} onSend={() => void send()} lineup={lineup} />;
 }
 
 function ChatScreen({
@@ -240,6 +249,7 @@ function ChatScreen({
   onInput,
   onSend,
   preview = false,
+  lineup,
 }: {
   messages: ChatMessage[];
   pending: boolean;
@@ -247,9 +257,20 @@ function ChatScreen({
   onInput: (value: string) => void;
   onSend: () => void;
   preview?: boolean;
+  lineup: LineupEntry[];
 }) {
   const [showGuide, setShowGuide] = useState(false);
   const guideOpen = messages.length === 0 || showGuide;
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const lineupVersion = lineupKey(lineup);
+  useEffect(() => {
+    const box = scrollRef.current;
+    if (!box || guideOpen) return;
+    const toBottom = () => { box.scrollTop = box.scrollHeight; };
+    toBottom();
+    const frame = requestAnimationFrame(toBottom);
+    return () => cancelAnimationFrame(frame);
+  }, [messages, pending, guideOpen, lineupVersion]);
   return (
     <div className={PINNED_PAGE}>
       {preview && (
@@ -278,26 +299,30 @@ function ChatScreen({
         </div>
       </header>
 
-      <div className={`${PINNED_SCROLL} flex flex-col gap-2.5`} aria-live="polite">
+      <div ref={scrollRef} className={`${PINNED_SCROLL} flex flex-col gap-2.5`} aria-live="polite">
         {guideOpen ? (
           <AiCheatSheet />
         ) : (
           <>
-            {messages.map((message, index) => (
-              <div
-                key={index}
-                className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-[15px] leading-snug ${
-                  message.role === "user" ? "ml-auto rounded-br-sm bg-primary/15" : "mr-auto rounded-bl-sm bg-muted"
-                }`}
-              >
-                {message.content}
-              </div>
-            ))}
+            {messages.map((message, index) =>
+              message.result ? (
+                <AiResultCard key={index} result={message.result} text={message.content} lineup={lineup} />
+              ) : (
+                <div
+                  key={index}
+                  className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-[15px] leading-snug ${
+                    message.role === "user" ? "ml-auto rounded-br-sm bg-primary/15" : "mr-auto rounded-bl-sm bg-muted"
+                  }`}
+                >
+                  {message.content}
+                </div>
+              )
+            )}
 
             {pending && (
               <div className="mr-auto flex items-center gap-2 rounded-2xl rounded-bl-sm bg-muted px-3.5 py-2.5 text-[15px] text-muted-foreground" role="status">
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                Thinking
+                Working on it…
               </div>
             )}
           </>

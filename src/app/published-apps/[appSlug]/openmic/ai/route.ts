@@ -193,6 +193,7 @@ export async function POST(request: Request, context: { params: Promise<{ appSlu
       reply: sheetReply,
       command: null,
       changed: result.ok,
+      edited: result.ok ? resolveSheetCommand(command, feed?.lineup ?? []).name : undefined,
       unskip: result.ok ? (skipTarget(command, feed?.lineup ?? [], skipped) ?? undefined) : undefined,
     });
   }
