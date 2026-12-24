@@ -66,8 +66,8 @@ const CODE_LENGTH = 6;
 /** The main buttons: solid red with white text, so they read as tappable
  * even before anything is typed (the theme's light coral with dark text
  * looked disabled). */
-/** Pinned show-day layout: the viewport minus the app's header bar and tab bar, as a column. */
-export const PINNED_PAGE = "mx-auto flex h-[calc(100dvh-12rem)] w-full max-w-md flex-col px-4 pt-6";
+/** Pinned show-day layout: the viewport minus the app's header bar (97px) and the layout's bottom padding for the tab bar (7.5rem + the safe area), as a column. */
+export const PINNED_PAGE = "mx-auto flex h-[calc(100dvh-13.5625rem-env(safe-area-inset-bottom))] w-full max-w-md flex-col px-4 pt-6";
 // clip-path hard-clips everything painted inside to the scroller's box. iOS Safari can paint a
 // scrolled-under row a few px past the scroller's top edge (above the pinned lineup header).
 export const PINNED_SCROLL = "mt-4 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-6 [clip-path:inset(0)]";

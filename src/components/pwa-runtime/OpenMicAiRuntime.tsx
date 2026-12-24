@@ -199,7 +199,7 @@ function Chat({ client, config, userId }: { client: SupabaseClient; config: Open
       const res = await fetch("/openmic/ai", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token: data.session?.access_token, messages: next.slice(-12).map(({ role, content }) => ({ role, content })), status, skipped: skippedNames(spotlight?.sets, lineup) }),
+        body: JSON.stringify({ token: data.session?.access_token, messages: next.filter((m) => m.result?.kind !== "error" && m.result?.kind !== "unknown").slice(-12).map(({ role, content }) => ({ role, content })), status, skipped: skippedNames(spotlight?.sets, lineup) }),
       });
       const body = (await res.json().catch(() => ({}))) as { reply?: string; error?: string; command?: LineupCommand | null; changed?: boolean; unskip?: string; edited?: string };
       if (!res.ok) {

@@ -101,7 +101,7 @@ export function OpenMicContactCard(props: {
         </div>
       )}
       {hasDetails && (
-        <button type="button" className="pt-2.5 text-[17px] font-bold text-sky-300" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <button type="button" className="min-h-11 pt-2.5 text-[17px] font-bold text-sky-300" aria-expanded={open} onClick={() => setOpen(!open)}>
           {open ? "Hide contact" : "Show contact"}
         </button>
       )}

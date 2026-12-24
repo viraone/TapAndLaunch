@@ -147,6 +147,13 @@ export async function POST(request: Request, context: { params: Promise<{ appSlu
     return Response.json({ reply, command: null });
   }
 
+  // Without the lineup no change can be checked: say so plainly instead of "I don't see <name>".
+  if (!feed) {
+    const noLineup = "The lineup didn't load just now, so nothing was changed. Try again in a moment.";
+    await record("refused", noLineup, null);
+    return Response.json({ reply: noLineup, command: null, changed: false });
+  }
+
   command = addToMove(command, feed?.lineup ?? [], skipped);
 
   // remove, no_show and back are live: they hide or restore a name in the overlay right away.

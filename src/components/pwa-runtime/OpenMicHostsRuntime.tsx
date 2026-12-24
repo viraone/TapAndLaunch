@@ -201,7 +201,7 @@ function HostsScreen({ client, user, timeZone }: { client: SupabaseClient; user:
               role="tab"
               aria-selected={part === p}
               onClick={() => setPart(p)}
-              className={`flex h-10 items-center justify-center gap-2 rounded-lg text-[15px] font-semibold transition ${
+              className={`flex h-11 items-center justify-center gap-2 rounded-lg text-[15px] font-semibold transition ${
                 part === p ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"
               }`}
             >
@@ -243,7 +243,11 @@ function HostsScreen({ client, user, timeZone }: { client: SupabaseClient; user:
 }
 
 function Inbox({ threads, timeZone, onOpen }: { threads: Thread[] | null; timeZone: string; onOpen: (t: Thread) => void }) {
-  const [now] = useState(() => Date.now());
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
   const dayOf = (ms: number) => new Intl.DateTimeFormat("en-CA", { timeZone, dateStyle: "short" }).format(new Date(ms));
   const when = (iso: string) => {
     const d = new Date(iso);
