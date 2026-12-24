@@ -196,7 +196,7 @@ export function TvTimerPanel({ name, next, ms, totalMs, running, label = "Perfor
               <span className={`inline-block rounded-full px-[2.6cqw] py-[1.1cqh] text-[length:3.8cqh] font-black uppercase leading-none tracking-[0.25em] ${t.tag}`}>On deck</span>
               <p className={`mt-[1cqh] line-clamp-2 break-words -mb-[0.12em] pb-[0.12em] font-black leading-[1.05] ${t.deckName}`} style={{ fontSize: tvNameSize(next, 11, 145) }}>{next}</p>
               {nextInstagram ? (
-                <p className="mt-[1cqh] flex items-center gap-[0.4em] text-[length:4.6cqh] font-semibold leading-none text-white/70">
+                <p className="mt-[1cqh] flex items-center gap-[0.4em] text-[length:6cqh] font-semibold leading-none text-white/70">
                   <InstagramIcon />
                   <span className="min-w-0 break-words">{nextInstagram}</span>
                 </p>
