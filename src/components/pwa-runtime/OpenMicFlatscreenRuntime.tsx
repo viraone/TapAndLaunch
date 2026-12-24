@@ -120,27 +120,43 @@ function tvNameSize(name: string, max: number, room: number) {
 }
 
 /** The corner box itself, pure so it can be rendered in a test. Not running: the next comic's name leads, with their set
- *  length as a pill and who follows. Running: the countdown fills the box; the whole box turns amber for the last 30
+ *  length in a block and who follows. Running: the countdown fills the box; the whole box turns amber for the last 30
  *  seconds (the light) and solid red with white digits, counting up, past the set length. No words on amber or red: the colour says it.
  *  Sized for a comic reading it from the stage, across a bar. */
 export function TvTimerPanel({ name, next, ms, totalMs, running, label = "Performing", instagram, nextInstagram }: { name: string; next?: string | null; ms: number; totalMs: number; running: boolean; label?: string; instagram?: string | null; nextInstagram?: string | null }) {
   if (!running) {
+    // First word on one line and the rest under it; a one-word name gets one much bigger line.
+    const lines = name.replace(" ", "\n");
+    const longest = Math.max(1, ...lines.split("\n").map((line) => line.length));
+    const nameStyle = { fontSize: `min(${lines.includes("\n") ? 21 : 36}cqh, max(8cqw, ${(150 / longest).toFixed(2)}cqw))` };
     return (
       <div className="relative flex min-w-0 flex-1 flex-col items-stretch p-3">
         <TvClockStrip />
-        <div className="flex w-full flex-1 flex-col overflow-hidden rounded-[2rem] bg-[#0c0c0e] p-[12px] ring-1 ring-white/10 [container-type:size]">
-          <div className="flex h-full flex-col justify-evenly px-[3cqw] py-[1cqh]">
-            <p className="text-[length:min(6.5cqh,7cqw)] font-semibold uppercase leading-none tracking-[0.3em] text-primary">On deck</p>
-            <p className="line-clamp-2 break-words text-[length:min(18cqh,15cqw)] font-black leading-[1.05]">{name}</p>
+        <div className="flex w-full flex-1 flex-col overflow-hidden rounded-[2rem] bg-[#0c0c0e] p-[12px] ring-[12px] ring-inset ring-white [container-type:size]">
+          <div className="flex h-full flex-col justify-between gap-[1.5cqh] px-[3cqw] py-[2.5cqh]">
+            <div>
+              <span className="inline-block rounded-full bg-white px-[3cqw] py-[1.3cqh] text-[length:5.5cqh] font-black uppercase leading-none tracking-[0.22em] text-black">On deck</span>
+            </div>
+            <p className="whitespace-pre-line break-words font-black leading-[0.98] tracking-[-0.01em]" style={nameStyle}>{lines}</p>
             {instagram ? (
-              <p className="flex items-center gap-[0.4em] text-[length:5cqh] font-semibold leading-none text-white/70">
+              <p className="flex items-center gap-[0.4em] text-[length:6cqh] font-semibold leading-none text-white/75">
                 <InstagramIcon />
                 <span className="min-w-0 break-words">{instagram}</span>
               </p>
-            ) : null}
-            <div className="flex items-center gap-[3cqw]">
-              <span className="shrink-0 rounded-full bg-white px-[3cqw] py-[1cqh] text-[length:min(6cqh,6cqw)] font-bold tabular-nums text-black">{`${Math.round(ms / 60000)} min`}</span>
-              {next ? <span className="min-w-0 truncate text-[length:min(4.5cqh,5cqw)] text-white/60">{`then ${next}`}</span> : null}
+            ) : (
+              <span />
+            )}
+            <div className="flex items-stretch gap-[2cqw]">
+              <div className={`flex flex-col items-center justify-center rounded-[3.5cqh] bg-white px-[3.5cqw] py-[2cqh] text-black ${next ? "shrink-0" : "flex-1"}`}>
+                <span className="text-[length:13cqh] font-black leading-[0.9]">{Math.round(ms / 60000)}</span>
+                <span className="text-[length:3.6cqh] font-black uppercase tracking-[0.2em]">Min</span>
+              </div>
+              {next ? (
+                <div className="flex min-w-0 flex-1 flex-col items-start justify-center gap-[1.2cqh] rounded-[3.5cqh] bg-[#17171b] px-[3cqw] py-[2.5cqh]">
+                  <span className="text-[length:3.6cqh] font-black uppercase leading-none tracking-[0.25em] text-[#38bdf8]">Then</span>
+                  <p className="line-clamp-2 break-words -mb-[0.12em] pb-[0.12em] text-[length:min(7cqh,6cqw)] font-black leading-[1.1]">{next}</p>
+                </div>
+              ) : null}
             </div>
           </div>
         </div>

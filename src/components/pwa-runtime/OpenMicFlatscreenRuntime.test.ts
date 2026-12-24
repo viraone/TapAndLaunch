@@ -56,9 +56,11 @@ describe("TvTimerPanel", () => {
     const html = renderToStaticMarkup(createElement(TvTimerPanel, { name: "Evan Hales", next: "Test Jones 1", ms: 180000, totalMs: 180000, running: false }));
 
     expect(html).toContain("On deck");
-    expect(html).toContain("Evan Hales");
-    expect(html).toContain("3 min");
-    expect(html).toContain("then Test Jones 1");
+    expect(html).toContain("Evan\nHales");
+    expect(html).toContain(">3</span>");
+    expect(html).toContain(">Min<");
+    expect(html).toContain(">Then<");
+    expect(html).toContain("Test Jones 1");
     expect(html).not.toContain("3:00");
     expect(html).not.toContain("Performing");
     expect(html).not.toContain("animate-pulse");
@@ -68,7 +70,7 @@ describe("TvTimerPanel", () => {
     const idle = renderToStaticMarkup(createElement(TvTimerPanel, { name: "Evan Hales", ms: 180000, totalMs: 180000, running: false }));
     const running = renderToStaticMarkup(createElement(TvTimerPanel, { name: "Evan Hales", ms: 120000, totalMs: 180000, running: true }));
 
-    expect(idle).not.toContain("then ");
+    expect(idle).not.toContain(">Then<");
     expect(running).not.toContain("On deck");
   });
 
