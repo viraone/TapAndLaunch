@@ -3,7 +3,8 @@
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { CalendarPlus, Eye, ListChecks, Plus, X } from "lucide-react";
-import { ShowCard, type ShowCardTab } from "./ShowCard";
+import { ShowTile } from "./ShowTile";
+import type { ShowCardTab } from "./ShowSummary";
 import { EMPTY_FORM, ShowFormFields, formFromShow, toShowPayload, type ShowFormState } from "./ShowFormFields";
 import { LiveCalendarPreview } from "./LiveCalendarPreview";
 import type { ShowPerformerView, ShowView } from "@/lib/shows/types";
@@ -142,25 +143,25 @@ export function ShowsManager({
 
   const editorContent = (
     <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex items-center justify-between gap-3">
         <div className="inline-flex rounded-full bg-slate-200/75 p-1 ring-1 ring-slate-200/80">
           <button
             type="button"
             onClick={() => setFilter("upcoming")}
-            className={`min-h-11 flex-1 rounded-full px-4 text-sm font-semibold transition sm:flex-none ${
+            className={`min-h-11 rounded-full whitespace-nowrap px-3 sm:px-4 text-sm font-semibold transition ${
               filter === "upcoming" ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"
             }`}
           >
-            Upcoming ({upcomingShows.length})
+            Upcoming {upcomingShows.length}
           </button>
           <button
             type="button"
             onClick={() => setFilter("past")}
-            className={`min-h-11 flex-1 rounded-full px-4 text-sm font-semibold transition sm:flex-none ${
+            className={`min-h-11 rounded-full whitespace-nowrap px-3 sm:px-4 text-sm font-semibold transition ${
               filter === "past" ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"
             }`}
           >
-            Past ({pastShows.length})
+            Past {pastShows.length}
           </button>
         </div>
 
@@ -171,7 +172,7 @@ export function ShowsManager({
               setExpanded(null);
               setAdding(true);
             }}
-            className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 px-5 text-sm font-semibold text-white shadow-md shadow-violet-500/20 transition hover:brightness-105 sm:w-auto"
+            className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 px-4 text-sm font-semibold text-white shadow-md shadow-violet-500/20 transition hover:brightness-105"
           >
             <Plus className="h-4 w-4" /> Add show
           </button>
@@ -235,8 +236,8 @@ export function ShowsManager({
         </div>
       ) : (
         <div className="space-y-4">
-          {visible.map((show) => (
-            <ShowCard
+          {visible.map((show, index) => (
+            <ShowTile
               key={show.id}
               appId={appId}
               show={show}
@@ -248,6 +249,7 @@ export function ShowsManager({
               onSave={(e) => saveShow(e, show.id)}
               onDelete={() => deleteShow(show)}
               onPerformersChange={(next) => updatePerformers(show.id, next)}
+              isNext={filter === "upcoming" && index === 0}
             />
           ))}
         </div>

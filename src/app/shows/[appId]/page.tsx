@@ -98,15 +98,6 @@ export default async function ShowsPage({
         </div>
       </header>
       <main className={`relative mx-auto w-full ${containerWidth} px-4 py-6 sm:px-6 sm:py-8`}>
-        <div className="mb-6">
-          <h2 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-            Your shows &amp; lineup
-          </h2>
-          <p className="mt-1 text-sm text-slate-600">
-            Add upcoming shows, upload flyers, and manage booked comedians —
-            updates go live on your site automatically.
-          </p>
-        </div>
         <ShowsManager appId={appId} initialShows={shows} previewUrl={previewUrl} />
       </main>
     </div>
