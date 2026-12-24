@@ -18,6 +18,8 @@ import { isRemovalCommand, isSpotlightCommand, planSpotlight, spotlightReply, ty
 import { PINNED_PAGE, PINNED_SCROLL, useLineup, useNow, useOpenMicClient, windowOf } from "./OpenMicSignupRuntime";
 import { AiCheatSheet } from "./AiCheatSheet";
 import { AiResultCard, type AiResult } from "./AiResultCard";
+import { LineupPasteCard } from "./LineupPasteCard";
+import { useLineupPaste, type LineupPaste, type PasteOutcome } from "./useLineupPaste";
 import { lineupKey } from "@/lib/openmic/edit-confirm";
 import type { LineupEntry } from "@/lib/openmic/selection";
 
@@ -58,6 +60,24 @@ export function OpenMicAiRuntime({ config }: { config: OpenMicSignupBlockConfig 
   return <AiGate config={config} />;
 }
 
+/** The made-up lineup behind the local preview. */
+const PREVIEW_LINEUP: LineupEntry[] = [
+  { name: "Noah Rubin", set_length: "5 min", start_time: "7:00 PM" },
+  { name: "Ryan", set_length: "3 min", start_time: "7:05 PM" },
+  { name: "Dongyan", set_length: "3 min", start_time: "7:08 PM" },
+  { name: "Quincy", set_length: "3 min", start_time: "7:11 PM" },
+  { name: "Dana Fischer", set_length: "3 min", start_time: "7:14 PM" },
+  { name: "Chloe B Brown", set_length: "3 min", start_time: "7:17 PM" },
+  { name: "Masih Ahmad", set_length: "10 min", start_time: "7:20 PM" },
+  { name: "Ahmed Guyo", set_length: "15 min", start_time: "7:30 PM" },
+];
+
+/** A pasted lineup's two chat lines: what the host did, then the answer card. */
+const pasteLines = (outcome: PasteOutcome): ChatMessage[] => [
+  { role: "user", content: outcome.label },
+  { role: "assistant", content: outcome.content, result: outcome.result },
+];
+
 /** Local only: a made-up transcript, a working text box, and a send button that does nothing. */
 function AiPreview() {
   const [input, setInput] = useState("");
@@ -66,7 +86,9 @@ function AiPreview() {
     () => PREVIEW_ENABLED && new URLSearchParams(window.location.search).get("preview") === "empty",
     () => false,
   );
-  return <ChatScreen messages={empty ? [] : SAMPLE} pending={false} input={input} onInput={setInput} onSend={() => undefined} preview lineup={[{ name: "Ryan", set_length: "3 min", start_time: "7:05 PM" }, { name: "Ahmed Guyo", set_length: "15 min", start_time: "8:08 PM" }]} />;
+  const [pasted, setPasted] = useState<ChatMessage[]>([]);
+  const paste = useLineupPaste({ client: null, lineup: PREVIEW_LINEUP, hostRow: true, onDone: (outcome) => setPasted((current) => [...current, ...pasteLines(outcome)]) });
+  return <ChatScreen messages={[...(empty ? [] : SAMPLE), ...pasted]} pending={false} input={input} onInput={setInput} onSend={() => undefined} preview lineup={PREVIEW_LINEUP} paste={paste} />;
 }
 
 /** The same host check the Votes tab makes. */
@@ -142,6 +164,7 @@ function Chat({ client, config, userId }: { client: SupabaseClient; config: Open
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [pending, setPending] = useState(false);
+  const paste = useLineupPaste({ client, lineup, hostRow: config.host_row === true, onDone: (outcome) => setMessages((current) => [...current, ...pasteLines(outcome)]) });
 
   /** A live on_deck or performing: move the spotlight, then buzz the comic now on deck. on_deck shares its
    * save-and-push with the hosts' tappable lineup; performing stays here. */
@@ -239,7 +262,7 @@ function Chat({ client, config, userId }: { client: SupabaseClient; config: Open
     }
   }
 
-  return <ChatScreen messages={messages} pending={pending} input={input} onInput={setInput} onSend={() => void send()} lineup={lineup} />;
+  return <ChatScreen messages={messages} pending={pending} input={input} onInput={setInput} onSend={() => void send()} lineup={lineup} paste={paste} />;
 }
 
 function ChatScreen({
@@ -250,6 +273,7 @@ function ChatScreen({
   onSend,
   preview = false,
   lineup,
+  paste,
 }: {
   messages: ChatMessage[];
   pending: boolean;
@@ -258,9 +282,12 @@ function ChatScreen({
   onSend: () => void;
   preview?: boolean;
   lineup: LineupEntry[];
+  /** The pasted-lineup preview; absent where pasting a list is not offered. */
+  paste?: LineupPaste;
 }) {
   const [showGuide, setShowGuide] = useState(false);
-  const guideOpen = messages.length === 0 || showGuide;
+  const pastePlan = paste?.plan ?? null;
+  const guideOpen = (messages.length === 0 || showGuide) && !pastePlan;
   const scrollRef = useRef<HTMLDivElement>(null);
   const lineupVersion = lineupKey(lineup);
   useEffect(() => {
@@ -270,7 +297,7 @@ function ChatScreen({
     toBottom();
     const frame = requestAnimationFrame(toBottom);
     return () => cancelAnimationFrame(frame);
-  }, [messages, pending, guideOpen, lineupVersion]);
+  }, [messages, pending, guideOpen, lineupVersion, pastePlan]);
   return (
     <div className={PINNED_PAGE}>
       {preview && (
@@ -325,6 +352,10 @@ function ChatScreen({
                 Working on it…
               </div>
             )}
+
+            {paste && pastePlan && (
+              <LineupPasteCard plan={pastePlan} busy={paste.busy} onConfirm={paste.confirm} onCancel={paste.cancel} />
+            )}
           </>
         )}
       </div>
@@ -345,6 +376,9 @@ function ChatScreen({
             maxLength={800}
             enterKeyHint="send"
             autoComplete="off"
+            onPaste={(event) => {
+              if (paste?.offer(event.clipboardData.getData("text"))) event.preventDefault();
+            }}
             className="h-11 min-w-0 flex-1 rounded-xl border bg-muted px-3 text-base outline-none placeholder:text-muted-foreground focus:border-primary/60"
           />
           <button
