@@ -24,7 +24,8 @@ export function OpenMicFlatscreenRuntime({ config, instagramHandles }: { config:
     <div className="fixed inset-0 z-[100] flex overflow-hidden bg-black text-white">
       {/* Every size here is in rem, drawn for a 1920x1080 screen: scale the rem with whichever side is tighter, so nothing spills out of a window shorter than 16:9. */}
       <style>{"html{font-size:min(calc(100vw/120),calc(100vh/67.5))}"}</style>
-      <div className="relative flex min-w-0 flex-1 items-center justify-center overflow-hidden [&:last-child>img]:object-center">
+      {/* With the timer beside it the flyer column is as wide as the flyer itself and the timer takes the rest; alone it fills the screen. */}
+      <div className="relative flex min-w-0 items-center justify-center overflow-hidden [&:last-child]:flex-1 [&:last-child>img]:object-center [&:not(:last-child)]:w-[min(calc(100vh*1184/1080),calc(100vw-46rem))] [&:not(:last-child)]:shrink-0">
         {config.flyer_url ? (
           // The flyer is made in the column's own shape, so on the TV it fills it; on a screen of another shape the gap stays black.
           // eslint-disable-next-line @next/next/no-img-element -- tenant-provided storage URL
@@ -66,7 +67,7 @@ function instagramFor(handles: Record<string, string> | undefined, name?: string
 function InstagramIcon() {
   const gradientId = useId();
   return (
-    <svg viewBox="0 0 24 24" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-9 w-9 shrink-0" role="img" aria-label="Instagram">
+    <svg viewBox="0 0 24 24" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-[1.1em] w-[1.1em] shrink-0" role="img" aria-label="Instagram">
       <defs>
         <linearGradient id={gradientId} x1="0%" y1="100%" x2="100%" y2="0%">
           <stop offset="0%" stopColor="#FEDA75" />
@@ -113,6 +114,11 @@ const TONE = {
   over: { panel: "bg-[#0c0c0e] ring-[12px] ring-inset ring-[#dc2626]", name: "text-[#38bdf8]", digits: "text-white", next: "text-white", track: "bg-white/10", bar: "bg-[#dc2626]", deck: "bg-[#17171b]", tag: "bg-white text-black", deckName: "text-white", tick: "bg-white" },
 } as const;
 
+/** A name sized to stay on one line in the box; past about 20 letters it holds its size and wraps instead. */
+function tvNameSize(name: string, max: number, room: number) {
+  return `min(${max}cqh, max(7cqw, ${(room / Math.max(name.length, 1)).toFixed(2)}cqw))`;
+}
+
 /** The corner box itself, pure so it can be rendered in a test. Not running: the next comic's name leads, with their set
  *  length as a pill and who follows. Running: the countdown fills the box; the whole box turns amber for the last 30
  *  seconds (the light) and solid red with white digits, counting up, past the set length. No words on amber or red: the colour says it.
@@ -120,20 +126,22 @@ const TONE = {
 export function TvTimerPanel({ name, next, ms, totalMs, running, label = "Performing", instagram, nextInstagram }: { name: string; next?: string | null; ms: number; totalMs: number; running: boolean; label?: string; instagram?: string | null; nextInstagram?: string | null }) {
   if (!running) {
     return (
-      <div className="relative flex w-[46rem] shrink-0 flex-col items-stretch p-3">
+      <div className="relative flex min-w-0 flex-1 flex-col items-stretch p-3">
         <TvClockStrip />
-        <div className="flex w-full flex-1 flex-col justify-center rounded-[2rem] bg-[#0c0c0e] p-10 ring-1 ring-white/10">
-          <p className="text-3xl font-semibold uppercase tracking-[0.3em] text-primary">On deck</p>
-          <p className="mt-6 line-clamp-2 break-words text-8xl font-black leading-[1.05]">{name}</p>
-          {instagram ? (
-            <p className="mt-3 flex items-center gap-3 text-4xl font-semibold leading-none text-white/70">
-              <InstagramIcon />
-              <span className="min-w-0 break-words">{instagram}</span>
-            </p>
-          ) : null}
-          <div className="mt-8 flex items-center gap-5">
-            <span className="shrink-0 rounded-full bg-white px-7 py-2 text-4xl font-bold tabular-nums text-black">{`${Math.round(ms / 60000)} min`}</span>
-            {next ? <span className="min-w-0 truncate text-3xl text-white/60">{`then ${next}`}</span> : null}
+        <div className="flex w-full flex-1 flex-col overflow-hidden rounded-[2rem] bg-[#0c0c0e] p-[12px] ring-1 ring-white/10 [container-type:size]">
+          <div className="flex h-full flex-col justify-evenly px-[3cqw] py-[1cqh]">
+            <p className="text-[length:min(6.5cqh,7cqw)] font-semibold uppercase leading-none tracking-[0.3em] text-primary">On deck</p>
+            <p className="line-clamp-2 break-words text-[length:min(18cqh,15cqw)] font-black leading-[1.05]">{name}</p>
+            {instagram ? (
+              <p className="flex items-center gap-[0.4em] text-[length:5cqh] font-semibold leading-none text-white/70">
+                <InstagramIcon />
+                <span className="min-w-0 break-words">{instagram}</span>
+              </p>
+            ) : null}
+            <div className="flex items-center gap-[3cqw]">
+              <span className="shrink-0 rounded-full bg-white px-[3cqw] py-[1cqh] text-[length:min(6cqh,6cqw)] font-bold tabular-nums text-black">{`${Math.round(ms / 60000)} min`}</span>
+              {next ? <span className="min-w-0 truncate text-[length:min(4.5cqh,5cqw)] text-white/60">{`then ${next}`}</span> : null}
+            </div>
           </div>
         </div>
       </div>
@@ -144,35 +152,35 @@ export function TvTimerPanel({ name, next, ms, totalMs, running, label = "Perfor
   const left = tone === "over" ? 100 : Math.max(0, Math.min(100, (100 * ms) / totalMs));
   const ticks = tone === "over" ? [] : [60000, 30000].filter((at) => at < totalMs).map((at) => (100 * at) / totalMs);
   const digits = formatCountdown(ms);
+  // A longer count ("+0:12") gets smaller digits so it still fits the width.
+  const digitSize = digits.length > 5 ? "text-[length:min(28cqw,41cqh)]" : digits.length > 4 ? "text-[length:min(34cqw,41cqh)]" : "text-[length:min(43cqw,41cqh)]";
   return (
-    <div className="relative flex w-[46rem] shrink-0 flex-col items-stretch p-3">
+    <div className="relative flex min-w-0 flex-1 flex-col items-stretch p-3">
       <TvClockStrip />
-      <div className={`relative flex w-full flex-1 flex-col justify-center overflow-hidden rounded-[2rem] p-7 ${t.panel}`}>
-        <div className="relative">
-          <div className="flex h-12 items-center justify-between gap-6">
+      <div className={`relative flex w-full flex-1 flex-col overflow-hidden rounded-[2rem] p-[12px] [container-type:size] ${t.panel}`}>
+        <div className="flex h-full flex-col justify-evenly px-[3cqw] py-[1cqh]">
+          <div className="flex h-[7cqh] shrink-0 items-center">
             {tone === "calm" ? (
-              <p className={`flex shrink-0 items-center gap-4 ${label === "Host" ? "text-[3.25rem]" : "text-4xl"} font-semibold uppercase tracking-[0.2em] text-[color:#22c55e]`}>
-                <span className="h-6 w-6 shrink-0 animate-pulse rounded-full bg-[#22c55e]" />
+              <p className="flex items-center gap-[0.35em] text-[length:min(6.5cqh,7cqw)] font-semibold uppercase leading-none tracking-[0.2em] text-[color:#22c55e]">
+                <span className="h-[0.5em] w-[0.5em] shrink-0 animate-pulse rounded-full bg-[#22c55e]" />
                 {label}
               </p>
-            ) : (
-              <span />
-            )}
+            ) : null}
           </div>
-          <p className={`mt-3 line-clamp-2 break-words text-8xl font-black leading-[1.02] ${t.name}`}>{name}</p>
-          <p className={`mt-1 mb-1 font-black leading-none tabular-nums tracking-tight ${digits.length > 5 ? "text-[9rem]" : digits.length > 4 ? "text-[12rem]" : "text-[16rem]"} ${t.digits}`}>{digits}</p>
-          <div className={`relative mt-0 h-8 w-full rounded-full ${t.track}`}>
-            <div className={`h-8 rounded-full ${t.bar}`} style={{ width: `${left}%` }} />
+          <p className={`line-clamp-2 break-words -mb-[0.12em] pb-[0.12em] font-black leading-[1.05] ${t.name}`} style={{ fontSize: tvNameSize(name, 13, 160) }}>{name}</p>
+          <p className={`whitespace-nowrap font-black leading-[0.86] tabular-nums tracking-tight ${digitSize} ${t.digits}`}>{digits}</p>
+          <div className={`relative h-[4cqh] w-full shrink-0 rounded-full ${t.track}`}>
+            <div className={`h-full rounded-full ${t.bar}`} style={{ width: `${left}%` }} />
             {ticks.map((pct) => (
               <span key={pct} className={`absolute inset-y-0 w-1.5 -translate-x-1/2 rounded-full ${t.tick}`} style={{ left: `${pct}%` }} />
             ))}
           </div>
           {next ? (
-            <div className={`mt-6 rounded-3xl px-7 py-5 ${t.deck}`}>
-              <span className={`inline-block rounded-full px-6 py-2 text-3xl font-black uppercase tracking-[0.25em] ${t.tag}`}>On deck</span>
-              <p className={`mt-3 line-clamp-2 break-words text-7xl font-black leading-[1.02] ${t.deckName}`}>{next}</p>
+            <div className={`rounded-[3.5cqh] px-[3cqw] py-[2.5cqh] ${t.deck}`}>
+              <span className={`inline-block rounded-full px-[2.6cqw] py-[1.1cqh] text-[length:3.8cqh] font-black uppercase leading-none tracking-[0.25em] ${t.tag}`}>On deck</span>
+              <p className={`mt-[1cqh] line-clamp-2 break-words -mb-[0.12em] pb-[0.12em] font-black leading-[1.05] ${t.deckName}`} style={{ fontSize: tvNameSize(next, 11, 145) }}>{next}</p>
               {nextInstagram ? (
-                <p className="mt-3 flex items-center gap-3 text-4xl font-semibold leading-none text-white/70">
+                <p className="mt-[1cqh] flex items-center gap-[0.4em] text-[length:4.6cqh] font-semibold leading-none text-white/70">
                   <InstagramIcon />
                   <span className="min-w-0 break-words">{nextInstagram}</span>
                 </p>

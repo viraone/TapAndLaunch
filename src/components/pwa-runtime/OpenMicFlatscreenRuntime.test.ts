@@ -46,10 +46,10 @@ describe("TvTimerPanel", () => {
     expect(html).toContain("width:66.66");
     expect(html.split("-translate-x-1/2").length - 1).toBe(2);
     expect(html).toContain("ring-[#16a34a]");
-    expect(html).toContain("text-[16rem]");
+    expect(html).toContain("text-[length:min(43cqw,41cqh)]");
     expect(html).not.toContain("ring-[#facc15]");
     expect(html).not.toContain("px-7 py-2 text-4xl");
-    expect(html).toContain("text-8xl font-black");
+    expect(html).toContain("min(13cqh, max(7cqw, ");
   });
 
   it("leads with the next comic's name between comics, with the set length as a pill and no clock", () => {
@@ -78,7 +78,7 @@ describe("TvTimerPanel", () => {
     expect(html).toContain("0:25");
     expect(html).toContain("ring-[#facc15]");
     expect(html).toContain("text-[#38bdf8]");
-    expect(html).toContain("tracking-tight text-[16rem] text-white");
+    expect(html).toContain("tracking-tight text-[length:min(43cqw,41cqh)] text-white");
     expect(html).toContain(">On deck<");
     expect(html).toContain("Evan Hales");
     expect(html).not.toContain("30 sec left");
@@ -101,7 +101,7 @@ describe("TvTimerPanel", () => {
     expect(html).not.toContain("-translate-x-1/2");
     expect(html).toContain("ring-[#dc2626]");
     expect(html).toContain("text-[#38bdf8]");
-    expect(html).toContain("tracking-tight text-[12rem] text-white");
+    expect(html).toContain("tracking-tight text-[length:min(34cqw,41cqh)] text-white");
     expect(html).toContain("width:100%");
     expect(html).not.toContain("Over time");
     expect(html).not.toContain("Wrap");
@@ -116,7 +116,7 @@ describe("TvTimerPanel", () => {
   it("shows the ON DECK pill with the next name big below and no set length", () => {
     const html = renderToStaticMarkup(createElement(TvTimerPanel, { name: "Karen Young", next: "Evan Hales", ms: 120000, totalMs: 180000, running: true }));
     expect(html).toContain(">On deck<");
-    expect(html).toContain("text-7xl font-black");
+    expect(html).toContain("min(11cqh, max(7cqw, ");
     expect(html).toContain("Evan Hales");
     expect(html).not.toContain(" min<");
   });

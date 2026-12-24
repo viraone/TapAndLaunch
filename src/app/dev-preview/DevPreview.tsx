@@ -87,8 +87,10 @@ export function DevPreview() {
         {TV.map((t) => (
           <div key={t.label}>
             <p className="mb-1 text-xs text-muted-foreground">{t.label}</p>
-            <div className="origin-top-left scale-50" style={{ width: "23rem", height: "26rem" }}>
-              <TvTimerPanel name={t.name ?? "Evan Hales"} next="Sterling Washington" ms={t.ms} totalMs={t.running ? 180000 : t.ms} running={t.running} label={t.badge} instagram="@evanhales" nextInstagram="@sterlingwashington" />
+            <div style={{ width: "23rem", height: "26rem" }}>
+              <div className="flex h-[52rem] w-[46rem] origin-top-left scale-50">
+                <TvTimerPanel name={t.name ?? "Evan Hales"} next="Sterling Washington" ms={t.ms} totalMs={t.running ? 180000 : t.ms} running={t.running} label={t.badge} instagram="@evanhales" nextInstagram="@sterlingwashington" />
+              </div>
             </div>
           </div>
         ))}
