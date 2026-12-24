@@ -19,8 +19,8 @@ const eslintConfig = defineConfig([
     ".next-phone/**",
     ".next-test/**",
     "supabase/.temp/**",
-    // Gitignored video scripts (CommonJS, so `require` is expected there).
-    "docs/private/commercial/**",
+    // Gitignored private scripts and notes (some are CommonJS, so `require` is expected there).
+    "docs/private/**",
   ]),
 ]);
 
