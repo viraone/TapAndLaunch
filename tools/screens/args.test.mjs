@@ -38,6 +38,26 @@ describe("parseArgs", () => {
   it("throws on unknown argument", () => {
     expect(() => parseArgs(["--unknown"])).toThrow("Unknown argument: --unknown");
   });
+
+  it("returns default sizes when no arguments are given", () => {
+    expect(parseArgs([]).sizes).toEqual([{ width: 375, height: 900 }, { width: 1200, height: 900 }]);
+  });
+
+  it("returns sizes with default height when widths are given", () => {
+    expect(parseArgs(["--widths=360,440"]).sizes).toEqual([{ width: 360, height: 900 }, { width: 440, height: 900 }]);
+  });
+
+  it("parses --sizes argument", () => {
+    expect(parseArgs(["--sizes=1920x1080,1366x650"]).sizes).toEqual([{ width: 1920, height: 1080 }, { width: 1366, height: 650 }]);
+  });
+
+  it("filters out invalid entries from --sizes", () => {
+    expect(parseArgs(["--sizes=1920x1080,bad,0x5"]).sizes).toEqual([{ width: 1920, height: 1080 }]);
+  });
+
+  it("falls back to default sizes when all --sizes entries are invalid", () => {
+    expect(parseArgs(["--sizes=bad"]).sizes).toEqual([{ width: 375, height: 900 }, { width: 1200, height: 900 }]);
+  });
 });
 
 describe("fileNameFor", () => {
@@ -51,5 +71,13 @@ describe("fileNameFor", () => {
 
   it("converts nested path with hyphens", () => {
     expect(fileNameFor("/a/b", 375)).toBe("a-b-375.png");
+  });
+
+  it("includes height in filename when height differs from default", () => {
+    expect(fileNameFor("/dev-preview/tv/host", 1920, 1080)).toBe("dev-preview-tv-host-1920x1080.png");
+  });
+
+  it("omits height from filename when height equals default", () => {
+    expect(fileNameFor("/a", 375, 900)).toBe("a-375.png");
   });
 });
