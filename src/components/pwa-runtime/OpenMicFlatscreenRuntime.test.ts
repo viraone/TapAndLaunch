@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { FOLLOW_HANDLE, OpenMicFlatscreenRuntime, TvScreenFrame, TvTimerPanel } from "./OpenMicFlatscreenRuntime";
+import { FOLLOW_HANDLE, OpenMicFlatscreenRuntime, TvScreenFrame, TvTimerPanel, tvHandleSize } from "./OpenMicFlatscreenRuntime";
 import type { OpenMicSignupBlockConfig } from "@/types/database";
 
 function render(config: OpenMicSignupBlockConfig) {
@@ -180,5 +180,29 @@ describe("TvTimerPanel top strip", () => {
     const idle = renderToStaticMarkup(createElement(TvTimerPanel, { name: "Evan Hales", ms: 180000, totalMs: 180000, running: false }));
     expect(running).toContain("data-fit-box");
     expect(idle).toContain("data-fit-box");
+  });
+
+  it("keeps a handle on one line: full size when short, smaller when long", () => {
+    expect(tvHandleSize("@ryanvanhygan", 88)).toBe("min(6cqh, 9.10cqw)");
+    expect(tvHandleSize("@sterlingwashington", 88)).toBe("min(6cqh, 7.14cqw)");
+    expect(tvHandleSize("@sterlingwashington", 94)).toBe("min(6cqh, 7.63cqw)");
+  });
+
+  it("counts wide, narrow, capital and number letters differently", () => {
+    expect(tvHandleSize("@mw", 88)).toBe("min(6cqh, 20.23cqw)");
+    expect(tvHandleSize("@il.", 88)).toBe("min(6cqh, 26.27cqw)");
+    expect(tvHandleSize("@Max1", 88)).toBe("min(6cqh, 17.29cqw)");
+    expect(tvHandleSize("@a09", 88)).toBe("min(6cqh, 19.69cqw)");
+  });
+
+  it("sizes the handle row in both states and never lets it wrap", () => {
+    const running = renderToStaticMarkup(createElement(TvTimerPanel, { name: "Karen Young", next: "Sterling Washington", ms: 120000, totalMs: 180000, running: true, nextInstagram: "@sterlingwashington" }));
+    expect(running).toContain("font-size:min(6cqh, 7.14cqw)");
+    expect(running).toContain("min-w-0 truncate");
+    expect(running).not.toContain("text-[length:6cqh]");
+    const idle = renderToStaticMarkup(createElement(TvTimerPanel, { name: "Sterling Washington", ms: 180000, totalMs: 180000, running: false, instagram: "@sterlingwashington" }));
+    expect(idle).toContain("font-size:min(6cqh, 7.63cqw)");
+    expect(idle).toContain("min-w-0 truncate");
+    expect(idle).not.toContain("text-[length:6cqh]");
   });
 });

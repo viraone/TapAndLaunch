@@ -129,6 +129,27 @@ function tvNameSize(name: string, max: number, room: number) {
   return `min(${max}cqh, max(7cqw, ${(room / Math.max(name.length, 1)).toFixed(2)}cqw))`;
 }
 
+/** Roughly how wide a handle is, in em of the TV's handle font (Geist semibold): each letter's measured width, rounded up. */
+export function tvHandleEms(handle: string): number {
+  let ems = 0;
+  for (const ch of handle) {
+    if (".ijlI".includes(ch)) ems += 0.3;
+    else if ("ftr1".includes(ch)) ems += 0.4;
+    else if ("MW".includes(ch)) ems += 1;
+    else if ("mw@".includes(ch)) ems += 0.95;
+    else if (ch >= "A" && ch <= "Z") ems += 0.77;
+    else if (ch >= "0" && ch <= "9") ems += 0.7;
+    else ems += 0.62;
+  }
+  return ems;
+}
+
+/** Font size that keeps a handle on one line: 6cqh when it fits, smaller when the handle is long. `room` is the row's
+ *  width in cqw; the icon (1.1em) and the gap (0.4em) come out of it. */
+export function tvHandleSize(handle: string, room: number): string {
+  return `min(6cqh, ${(room / (1.5 + tvHandleEms(handle))).toFixed(2)}cqw)`;
+}
+
 /** The corner box itself, pure so it can be rendered in a test. Not running: the next comic's name leads, with their set
  *  length in a block and who follows. Running: the countdown fills the box; the whole box turns amber for the last 30
  *  seconds (the light) and solid red with white digits, counting up, past the set length. No words on amber or red: the colour says it.
@@ -149,9 +170,9 @@ export function TvTimerPanel({ name, next, ms, totalMs, running, label = "Perfor
             </div>
             <p className="whitespace-pre-line break-words font-black leading-[0.98] tracking-[-0.01em]" style={nameStyle}>{lines}</p>
             {instagram ? (
-              <p className="flex items-center gap-[0.4em] text-[length:6cqh] font-semibold leading-none text-white/75">
+              <p className="flex items-center gap-[0.4em] font-semibold leading-none text-white/75" style={{ fontSize: tvHandleSize(instagram, 94) }}>
                 <InstagramIcon />
-                <span className="min-w-0 break-words">{instagram}</span>
+                <span className="min-w-0 truncate -mb-[0.12em] pb-[0.12em]">{instagram}</span>
               </p>
             ) : (
               <span />
@@ -206,9 +227,9 @@ export function TvTimerPanel({ name, next, ms, totalMs, running, label = "Perfor
               <span className={`inline-block rounded-full px-[2.6cqw] py-[1.1cqh] text-[length:3.8cqh] font-black uppercase leading-none tracking-[0.25em] ${t.tag}`}>On deck</span>
               <p className={`mt-[1cqh] line-clamp-2 break-words -mb-[0.12em] pb-[0.12em] font-black leading-[1.05] ${t.deckName}`} style={{ fontSize: tvNameSize(next, 11, 145) }}>{next}</p>
               {nextInstagram ? (
-                <p className="mt-[1cqh] flex items-center gap-[0.4em] text-[length:6cqh] font-semibold leading-none text-white/70">
+                <p className="mt-[1cqh] flex items-center gap-[0.4em] font-semibold leading-none text-white/70" style={{ fontSize: tvHandleSize(nextInstagram, 88) }}>
                   <InstagramIcon />
-                  <span className="min-w-0 break-words">{nextInstagram}</span>
+                  <span className="min-w-0 truncate -mb-[0.12em] pb-[0.12em]">{nextInstagram}</span>
                 </p>
               ) : null}
             </div>
