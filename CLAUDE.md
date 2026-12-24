@@ -44,6 +44,7 @@ You are the architect and reviewer. The worker does the typing: since 2026-12-22
 ## What this repo expects (put it in every spec)
 - Block settings types are in `src/types/blocks.ts` and tables in `src/types/schema.ts`; list those for the worker, not all of `database.ts` (which re-exports both).
 - `npm run screens` (add a base URL, paths or `--widths=360,390,440`) screenshots key pages and flags sideways scrolling and JavaScript errors; the Google map stays blank in its pictures.
+- `npm run screens:tv` (the dev server on 3100 must be running) screenshots every TV timer state (`/dev-preview/tv/<state>`, listed in `src/app/dev-preview/tv/states.ts`) at 1920x1080, 1366x650 and 1440x900, and flags anything that sticks out of, or is cut off in, the timer box. Run it before handing over push.sh for a TV change.
 - Tests live next to the code as `name.test.ts` and import it as `./name` (no `.js` suffix). The `@/` alias points at `src/`. Use `import { describe, expect, it } from "vitest"`. Test environment is node, not jsdom.
 - The gate is `npm run lint`, `npm run typecheck`, `npm test`, in that order. Lint has a few old warnings; only errors fail it.
 - Never list `.env.local`, `.env*`, `supabase/` secrets or anything under `node_modules` as a file for the worker.
