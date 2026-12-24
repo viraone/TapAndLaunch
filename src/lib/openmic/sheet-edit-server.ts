@@ -5,6 +5,7 @@
  */
 
 import type { SheetCommand } from "./ai-commands";
+import type { PastedEntry } from "./lineup-paste";
 
 const NOT_CONNECTED = "The sheet isn't connected to this app yet.";
 const SIGN_IN_AGAIN = "Sign in again as a host to change the lineup.";
@@ -62,6 +63,36 @@ export async function editSheet(args: {
         authorization: `Bearer ${args.token}`,
       },
       body: JSON.stringify(body),
+      signal: AbortSignal.timeout(20000),
+    });
+    if (response.status === 401 || response.status === 403) return { ok: false, text: SIGN_IN_AGAIN };
+    if (response.status !== 200) return { ok: false, text: SHEET_SAVE_FAILED };
+    const answer = sheetAnswer(await response.json());
+    return answer ?? { ok: false, text: SHEET_SAVE_FAILED };
+  } catch {
+    return { ok: false, text: SHEET_SAVE_FAILED };
+  }
+}
+
+/** A whole pasted lineup: one call, one sheet update (order, set lengths, new comics). */
+export async function setLineup(args: {
+  lineupUrl: string | null | undefined;
+  token: string;
+  entries: PastedEntry[];
+  hostRow: boolean;
+  fetchImpl?: typeof fetch;
+}): Promise<SheetEditResult> {
+  const editUrl = args.lineupUrl ? editUrlFor(args.lineupUrl) : null;
+  if (!editUrl) return { ok: false, text: NOT_CONNECTED };
+
+  try {
+    const response = await (args.fetchImpl ?? fetch)(editUrl, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${args.token}`,
+      },
+      body: JSON.stringify({ action: "set_lineup", entries: args.entries, fixed_first_rows: args.hostRow ? 1 : 0 }),
       signal: AbortSignal.timeout(20000),
     });
     if (response.status === 401 || response.status === 403) return { ok: false, text: SIGN_IN_AGAIN };

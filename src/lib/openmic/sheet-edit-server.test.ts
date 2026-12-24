@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SHEET_SAVE_FAILED, editSheet, editUrlFor } from "./sheet-edit-server";
+import { SHEET_SAVE_FAILED, editSheet, editUrlFor, setLineup } from "./sheet-edit-server";
 
 const SHEET_URL = "https://example.supabase.co/functions/v1/lineup-feed";
 const EDIT_URL = "https://example.supabase.co/functions/v1/lineup-edit";
@@ -197,5 +197,77 @@ describe("editSheet", () => {
     });
     expect(badJson.text).not.toContain(token);
     expect(denied.text).not.toContain(token);
+  });
+});
+
+describe("setLineup", () => {
+  const LINEUP_URL = "https://x.supabase.co/functions/v1/lineup-feed";
+  const LINEUP_EDIT_URL = "https://x.supabase.co/functions/v1/lineup-edit";
+  const ENTRIES = [{ name: "Ryan", minutes: 5 }, { name: "Sam Lee", minutes: null }];
+
+  it("posts the whole list to lineup-edit", async () => {
+    const { calls, fetchImpl } = captureFetch(() =>
+      Response.json({ ok: true, text: "Updated the lineup to match your list." }),
+    );
+    const result = await setLineup({
+      lineupUrl: LINEUP_URL,
+      token: "host-token",
+      entries: ENTRIES,
+      hostRow: true,
+      fetchImpl,
+    });
+    expect(result).toEqual({ ok: true, text: "Updated the lineup to match your list." });
+
+    const call = calls[0]!;
+    expect(call.url).toBe(LINEUP_EDIT_URL);
+    expect(call.init?.method).toBe("POST");
+    expect(JSON.parse(String(call.init?.body))).toEqual({
+      action: "set_lineup",
+      entries: [{ name: "Ryan", minutes: 5 }, { name: "Sam Lee", minutes: null }],
+      fixed_first_rows: 1,
+    });
+    const headers = call.init?.headers as Record<string, string>;
+    expect(headers.authorization).toBe("Bearer host-token");
+  });
+
+  it("says sign in again on 401", async () => {
+    const { fetchImpl } = captureFetch(() => Response.json({ error: "no" }, { status: 401 }));
+    const result = await setLineup({
+      lineupUrl: LINEUP_URL,
+      token: "host-token",
+      entries: ENTRIES,
+      hostRow: false,
+      fetchImpl,
+    });
+    expect(result).toEqual({ ok: false, text: "Sign in again as a host to change the lineup." });
+  });
+
+  it("says it did not save on a server error", async () => {
+    const { fetchImpl } = captureFetch(() => Response.json({ error: "boom" }, { status: 500 }));
+    const result = await setLineup({
+      lineupUrl: LINEUP_URL,
+      token: "host-token",
+      entries: ENTRIES,
+      hostRow: false,
+      fetchImpl,
+    });
+    expect(result).toEqual({ ok: false, text: SHEET_SAVE_FAILED });
+  });
+
+  it("needs a connected sheet", async () => {
+    let called = false;
+    const fetchImpl = (async () => {
+      called = true;
+      return Response.json({ ok: true, text: "unused" });
+    }) as typeof fetch;
+    const result = await setLineup({
+      lineupUrl: null,
+      token: "host-token",
+      entries: ENTRIES,
+      hostRow: false,
+      fetchImpl,
+    });
+    expect(result).toEqual({ ok: false, text: "The sheet isn't connected to this app yet." });
+    expect(called).toBe(false);
   });
 });

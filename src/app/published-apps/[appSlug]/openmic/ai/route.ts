@@ -18,7 +18,8 @@ import {
   UNDO_NOT_AVAILABLE,
   type LineupCommand,
 } from "@/lib/openmic/ai-commands";
-import { editSheet } from "@/lib/openmic/sheet-edit-server";
+import { editSheet, setLineup } from "@/lib/openmic/sheet-edit-server";
+import { PastedLineupSchema } from "@/lib/openmic/lineup-paste";
 import { applyRemovals, readLineupRemoved } from "@/lib/openmic/removed";
 import type { LineupFeed } from "@/lib/openmic/selection";
 import { allowSearch } from "@/lib/domains/search-limit";
@@ -37,6 +38,8 @@ const BodySchema = z.object({
   messages: z.array(MessageSchema).min(1).max(12),
   status: z.string().optional(),
   skipped: z.array(z.unknown()).optional(),
+  /** A whole lineup the host pasted and confirmed on the preview card: saved as is, the model is not asked. */
+  lineup: PastedLineupSchema.optional(),
 });
 
 /** The app's AI block (open_mic_signup, view "ai"), read on the server so the lineup link stays out of the page. */
@@ -129,6 +132,14 @@ export async function POST(request: Request, context: { params: Promise<{ appSlu
   const lastText = parsed.data.messages[parsed.data.messages.length - 1]!.content;
   const record = (outcome: AiLogOutcome, replyText: string, cmd: LineupCommand | null) =>
     logAiExchange(createAdminClient() as unknown as AiLogClient, buildAiLogRow({ appId: published.app.id, hostEmail: who.email ?? "", message: lastText, reply: replyText, command: cmd, outcome, skipped, status }));
+  // A pasted whole lineup skips the model: the host already confirmed it on the preview card.
+  if (parsed.data.lineup) {
+    const result = await setLineup({ lineupUrl: config.lineup_url, token, entries: parsed.data.lineup, hostRow: config.host_row === true });
+    const setReply = result.ok ? `${result.text} The lineup updates within a minute.` : result.text;
+    await record(result.ok ? "command" : "refused", setReply, null);
+    return Response.json({ reply: setReply, command: null, changed: result.ok });
+  }
+
   let reply = "";
   let command: LineupCommand | null = bareNameCommand(lastText, feed?.lineup ?? []);
   if (!command) {
