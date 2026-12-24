@@ -11,8 +11,35 @@ import { parseArgs, fileNameFor } from "./args.mjs";
 const CHROME = process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const PORT = 9347;
 
+// Runs inside the page. sticksOut: how many pixels anything inside a [data-fit-box] (the TV timer box) reaches past the
+// box's padding. cutOff: whether text inside one is clipped. Both are 0 / false on a page with no such box.
+const MEASURE = `(() => {
+  let sticksOut = 0;
+  let cutOff = false;
+  for (const box of document.querySelectorAll("[data-fit-box]")) {
+    const b = box.getBoundingClientRect();
+    const cs = getComputedStyle(box);
+    const left = b.left + parseFloat(cs.paddingLeft);
+    const right = b.right - parseFloat(cs.paddingRight);
+    const top = b.top + parseFloat(cs.paddingTop);
+    const bottom = b.bottom - parseFloat(cs.paddingBottom);
+    for (const el of box.querySelectorAll("*")) {
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      sticksOut = Math.max(sticksOut, left - r.left, r.right - right, top - r.top, r.bottom - bottom);
+      if (getComputedStyle(el).overflow !== "visible" && (el.scrollHeight > el.clientHeight + 2 || el.scrollWidth > el.clientWidth + 2)) cutOff = true;
+    }
+  }
+  return {
+    overflow: document.documentElement.scrollWidth > innerWidth,
+    height: document.documentElement.scrollHeight,
+    sticksOut: Math.round(sticksOut),
+    cutOff,
+  };
+})()`;
+
 async function main() {
-  const { base, paths, widths } = parseArgs(process.argv.slice(2));
+  const { base, paths, sizes } = parseArgs(process.argv.slice(2));
   const out = path.join(path.dirname(fileURLToPath(import.meta.url)), "out");
   await mkdir(out, { recursive: true });
 
@@ -81,13 +108,13 @@ async function main() {
 
     let hadProblem = false;
 
-    for (const width of widths) {
+    for (const { width, height: windowHeight } of sizes) {
       for (const p of paths) {
         errors.length = 0;
 
         await send("Emulation.setDeviceMetricsOverride", {
           width,
-          height: 900,
+          height: windowHeight,
           deviceScaleFactor: 1,
           mobile: width < 500,
         });
@@ -103,10 +130,9 @@ async function main() {
 
         const measureRes = await send("Runtime.evaluate", {
           returnByValue: true,
-          expression:
-            "({ overflow: document.documentElement.scrollWidth > innerWidth, height: document.documentElement.scrollHeight })",
+          expression: MEASURE,
         });
-        const { overflow, height } = measureRes.result.result.value;
+        const { overflow, height, sticksOut, cutOff } = measureRes.result.result.value;
 
         const shot = await send("Page.captureScreenshot", {
           format: "png",
@@ -114,15 +140,17 @@ async function main() {
           clip: { x: 0, y: 0, width, height: Math.min(height, 12000), scale: 1 },
         });
         await writeFile(
-          path.join(out, fileNameFor(p, width)),
+          path.join(out, fileNameFor(p, width, windowHeight)),
           Buffer.from(shot.result.data, "base64")
         );
 
-        const isProblem = overflow || errors.length > 0;
+        const isProblem = overflow || errors.length > 0 || sticksOut > 1 || cutOff;
         if (isProblem) hadProblem = true;
 
-        let line = `${isProblem ? "PROBLEM" : "ok"}  ${width}  ${p}`;
+        let line = `${isProblem ? "PROBLEM" : "ok"}  ${width}x${windowHeight}  ${p}`;
         if (overflow) line += "  scrolls sideways";
+        if (sticksOut > 1) line += `  ${sticksOut}px sticks out of the timer box`;
+        if (cutOff) line += "  text is cut off in the timer box";
         if (errors.length) line += "  " + errors.join(" | ");
         console.log(line);
       }
