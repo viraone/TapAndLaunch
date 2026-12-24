@@ -1,12 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from "lucide-react";
 import { PERFORMER_ROLES, instagramProfileUrl } from "@/lib/shows/validation";
 import type { CreatePerformerBody, ReorderPerformersBody, UpdatePerformerBody } from "@/lib/shows/validation";
 import { ShowPerformerView } from "@/lib/shows/types";
 import { ImageUploadControl } from "./ImageUploadControl";
+import { ComicSuggestList } from "./ComicSuggestList";
+import type { ComicDirectoryResponse, ComicSuggestion } from "@/lib/shows/comic-directory";
 
 interface PerformerEditorProps {
   appId: string;
@@ -54,6 +56,30 @@ export function PerformerEditor({
   const [adding, setAdding] = useState(false);
   const [form, setForm] = useState<FormState>(emptyForm);
   const [saving, setSaving] = useState(false);
+  const [comics, setComics] = useState<ComicSuggestion[]>([]);
+  const [comicsError, setComicsError] = useState<string | null>(null);
+  const [suggestFor, setSuggestFor] = useState<"name" | "instagram" | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`/api/shows/${appId}/comic-directory`, { cache: "no-store" });
+        const body = (await res.json().catch(() => null)) as ComicDirectoryResponse | null;
+        if (cancelled) return;
+        if (!res.ok) { setComicsError(body?.error ?? "Couldn't load saved comics."); return; }
+        setComics(body?.comics ?? []);
+      } catch {
+        if (!cancelled) setComicsError("Couldn't load saved comics.");
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [appId]);
+
+  function pickComic(comic: ComicSuggestion, from: "name" | "instagram") {
+    setForm((f) => ({ ...f, name: from === "name" || !f.name.trim() ? comic.name : f.name, instagram: `@${comic.instagram}` }));
+    setSuggestFor(null);
+  }
 
   function startEdit(p: ShowPerformerView) {
     setAdding(false);
@@ -171,10 +197,13 @@ export function PerformerEditor({
           </label>
           <input
             value={form.name}
-            onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+            onChange={(e) => { setForm((f) => ({ ...f, name: e.target.value })); setSuggestFor("name"); }}
             placeholder="Name"
             className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-base text-slate-900 placeholder:text-slate-400 outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-500/15"
           />
+          {suggestFor === "name" && <ComicSuggestList comics={comics} query={form.name} onPick={(c) => pickComic(c, "name")} />}
+          {comics.length > 0 && !form.name.trim() && <p className="mt-1.5 text-xs text-slate-500">Start typing to pick from {comics.length} comics who signed up. Their Instagram fills in for you.</p>}
+          {comicsError && <p className="mt-1.5 text-xs text-amber-700">{comicsError} You can still type the name.</p>}
         </div>
         <div>
           <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -204,10 +233,11 @@ export function PerformerEditor({
           </label>
           <input
             value={form.instagram}
-            onChange={(e) => setForm((f) => ({ ...f, instagram: e.target.value }))}
+            onChange={(e) => { setForm((f) => ({ ...f, instagram: e.target.value })); setSuggestFor("instagram"); }}
             placeholder="@comedianhandle"
             className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-base text-slate-900 placeholder:text-slate-400 outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-500/15"
           />
+          {suggestFor === "instagram" && <ComicSuggestList comics={comics} query={form.instagram} onPick={(c) => pickComic(c, "instagram")} />}
         </div>
         <div>
           <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
