@@ -319,7 +319,7 @@ function ChatScreen({
         <div className="flex items-start justify-between gap-3">
           <div>
             <h1 className="text-3xl font-black tracking-tight">Lineup helper</h1>
-            <p className="mt-1 text-sm text-muted-foreground">Ask about the lineup, or tell me to add, move or remove a comic.</p>
+            <p className="mt-1 text-base text-foreground/90">Ask about the lineup, or tell me to add, move or remove a comic.</p>
           </div>
           <div className="flex shrink-0 flex-col items-end gap-1.5">
             {messages.length > 0 && (
