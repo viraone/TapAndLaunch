@@ -2,7 +2,7 @@ import { z } from "zod";
 import { getPublishedApp } from "@/lib/pwa/data";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { comicFromToken, isHostToken, showProjectFor, showClient } from "@/lib/openmic/push-server";
-import { isLogViewer, toAiLogEntries, type AiLogRecord, type AiLogResponseBody, type AiLogCheckBody } from "@/lib/openmic/ai-log-view";
+import { isLogViewer, toAiLogEntries, mergeLogEntries, toSheetLogEntries, type AiLogRecord, type SheetLogRecord, type AiLogResponseBody, type AiLogCheckBody } from "@/lib/openmic/ai-log-view";
 
 const BodySchema = z.object({
   token: z.string().min(20),
@@ -84,8 +84,29 @@ export async function POST(request: Request, context: { params: Promise<{ appSlu
     names = {};
   }
 
+  const sheetAdmin = createAdminClient() as unknown as {
+    from: (table: string) => {
+      select: (columns: string) => {
+        eq: (column: string, value: unknown) => {
+          order: (column: string, options?: { ascending?: boolean }) => {
+            limit: (count: number) => Promise<{ data: SheetLogRecord[] | null; error: { message: string } | null }>;
+          };
+        };
+      };
+    };
+  };
+  const { data: sheetRows, error: sheetError } = await sheetAdmin
+    .from("openmic_sheet_log")
+    .select("id, created_at, changes")
+    .eq("app_id", published.app.id)
+    .order("created_at", { ascending: false })
+    .limit(100);
+  if (sheetError) {
+    console.error("openmic/ai-log sheet read: " + sheetError.message);
+  }
+
   return Response.json(
-    { entries: toAiLogEntries(rows ?? [], names) } satisfies AiLogResponseBody,
+    { entries: mergeLogEntries(toAiLogEntries(rows ?? [], names), toSheetLogEntries(sheetRows ?? []), 100) } satisfies AiLogResponseBody,
     { headers: { "Cache-Control": "no-store" } }
   );
 }

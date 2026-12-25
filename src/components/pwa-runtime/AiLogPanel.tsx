@@ -20,14 +20,14 @@ const KIND_META: Record<
   },
   failed: { label: "Didn't work", color: "bg-red-500/15 text-red-300" },
   question: { label: "Question", color: "bg-sky-500/15 text-sky-300" },
+  sheet: { label: "Sheet edit", color: "bg-violet-500/15 text-violet-300" },
 };
 
 export function AiLogList({ entries }: { entries: AiLogEntry[] }) {
   return (
     <>
       <p className="text-[12px] text-muted-foreground">
-        Last 100 messages typed in this tab. Edits made straight in the Google
-        Sheet don&apos;t show here.
+        Messages typed in this tab, and changes to the Google Sheet. The sheet is checked every minute and can&apos;t say who changed it.
       </p>
       {entries.length === 0 ? (
         <p>Nothing here yet.</p>
@@ -51,12 +51,14 @@ export function AiLogList({ entries }: { entries: AiLogEntry[] }) {
               <p className="text-[11px] text-muted-foreground">
                 {formatLogTime(entry.at)}
               </p>
-              <p className="mt-1.5 line-clamp-3 whitespace-pre-line break-words text-sm">
+              <p className={`mt-1.5 whitespace-pre-line break-words text-sm${entry.kind === "sheet" ? "" : " line-clamp-3"}`}>
                 {entry.asked}
               </p>
-              <p className="mt-1 line-clamp-4 whitespace-pre-line break-words text-[13px] text-muted-foreground">
-                {entry.answer}
-              </p>
+              {entry.answer !== "" && (
+                <p className="mt-1 line-clamp-4 whitespace-pre-line break-words text-[13px] text-muted-foreground">
+                  {entry.answer}
+                </p>
+              )}
             </li>
           ))}
         </ul>

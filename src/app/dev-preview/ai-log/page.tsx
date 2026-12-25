@@ -4,6 +4,14 @@ import type { AiLogEntry } from "@/lib/openmic/ai-log-view";
 
 const SAMPLE: AiLogEntry[] = [
   {
+    id: -1,
+    who: "Google Sheet",
+    at: "2026-12-25T07:53:00Z",
+    asked: "Noah Nguyen (row 8): email changed from noah@example.com to Noah Nguyen\nNoah Nguyen (row 8): slot type changed from First Available to Noah Nguyen\nAdded Sam Example (row 9)",
+    answer: "",
+    kind: "sheet",
+  },
+  {
     id: 1,
     who: "Noah",
     at: "2026-12-25T07:52:00Z",

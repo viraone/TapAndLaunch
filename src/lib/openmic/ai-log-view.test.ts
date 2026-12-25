@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { aiLogKind, toAiLogEntries, formatLogTime, isLogViewer } from "./ai-log-view";
+import { aiLogKind, toAiLogEntries, toSheetLogEntries, mergeLogEntries, formatLogTime, isLogViewer } from "./ai-log-view";
+import type { SheetLogRecord, AiLogEntry } from "./ai-log-view";
 
 describe("aiLogKind", () => {
   it("returns change for command with non-undo type", () => {
@@ -67,6 +68,70 @@ describe("toAiLogEntries", () => {
     expect(entries[1].asked).toBe("question");
     expect(entries[1].answer).toBe("answer");
     expect(entries[1].kind).toBe("question");
+  });
+});
+
+describe("toSheetLogEntries", () => {
+  it("joins string items with newline and uses negative id", () => {
+    const rows: SheetLogRecord[] = [
+      { id: 10, created_at: "2026-01-01T00:00:00Z", changes: ["Changed title", "Updated date"] },
+    ];
+    const entries = toSheetLogEntries(rows);
+    expect(entries).toHaveLength(1);
+    expect(entries[0].id).toBe(-10);
+    expect(entries[0].at).toBe("2026-01-01T00:00:00Z");
+    expect(entries[0].who).toBe("Google Sheet");
+    expect(entries[0].asked).toBe("Changed title\nUpdated date");
+    expect(entries[0].answer).toBe("");
+    expect(entries[0].kind).toBe("sheet");
+  });
+
+  it("leaves out rows whose changes is not an array", () => {
+    const rows: SheetLogRecord[] = [
+      { id: 1, created_at: "2026-01-01T00:00:00Z", changes: "not an array" },
+      { id: 2, created_at: "2026-01-02T00:00:00Z", changes: null },
+    ];
+    expect(toSheetLogEntries(rows)).toHaveLength(0);
+  });
+
+  it("leaves out rows whose changes array has no string items", () => {
+    const rows: SheetLogRecord[] = [
+      { id: 1, created_at: "2026-01-01T00:00:00Z", changes: [1, null, true] },
+      { id: 2, created_at: "2026-01-02T00:00:00Z", changes: [] },
+    ];
+    expect(toSheetLogEntries(rows)).toHaveLength(0);
+  });
+});
+
+describe("mergeLogEntries", () => {
+  it("interleaves by time newest first and applies limit", () => {
+    const a: AiLogEntry[] = [
+      { id: 1, at: "2026-01-01T00:00:00Z", who: "A", asked: "a1", answer: "", kind: "question" },
+      { id: 3, at: "2026-01-03T00:00:00Z", who: "A", asked: "a3", answer: "", kind: "question" },
+    ];
+    const b: AiLogEntry[] = [
+      { id: -2, at: "2026-01-02T00:00:00Z", who: "Sheet", asked: "b2", answer: "", kind: "sheet" },
+      { id: 4, at: "2026-01-04T00:00:00Z", who: "B", asked: "b4", answer: "", kind: "change" },
+    ];
+    const merged = mergeLogEntries(a, b, 3);
+    expect(merged).toHaveLength(3);
+    expect(merged[0].id).toBe(4);
+    expect(merged[1].id).toBe(3);
+    expect(merged[2].id).toBe(-2);
+  });
+
+  it("does not mutate input arrays", () => {
+    const a: AiLogEntry[] = [
+      { id: 1, at: "2026-01-01T00:00:00Z", who: "A", asked: "x", answer: "", kind: "question" },
+    ];
+    const b: AiLogEntry[] = [
+      { id: 2, at: "2026-01-02T00:00:00Z", who: "B", asked: "y", answer: "", kind: "change" },
+    ];
+    mergeLogEntries(a, b, 10);
+    expect(a).toHaveLength(1);
+    expect(b).toHaveLength(1);
+    expect(a[0].id).toBe(1);
+    expect(b[0].id).toBe(2);
   });
 });
 

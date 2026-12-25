@@ -46,28 +46,33 @@ describe("POST /published-apps/[appSlug]/openmic/ai/log", () => {
       }),
     });
 
-    mocks.fromSpy.mockReturnValue({
+    mocks.fromSpy.mockImplementation((table: string) => ({
       select: () => ({
         eq: () => ({
           order: () => ({
-            limit: async () => ({
-              data: [
-                {
-                  id: 1,
-                  created_at: "2026-12-25T00:00:00Z",
-                  host_email: "owner@x.com",
-                  message: "m",
-                  reply: "r",
-                  command: null,
-                  outcome: "answered",
-                },
-              ],
-              error: null,
-            }),
+            limit: async () => {
+              if (table === "openmic_ai_log") {
+                return {
+                  data: [
+                    {
+                      id: 1,
+                      created_at: "2026-12-25T00:00:00Z",
+                      host_email: "owner@x.com",
+                      message: "m",
+                      reply: "r",
+                      command: null,
+                      outcome: "answered",
+                    },
+                  ],
+                  error: null,
+                };
+              }
+              return { data: [], error: null };
+            },
           }),
         }),
       }),
-    });
+    }));
 
     mocks.createAdminClient.mockReturnValue({
       auth: {
@@ -147,5 +152,111 @@ describe("POST /published-apps/[appSlug]/openmic/ai/log", () => {
     expect(response.status).toBe(200);
     const body = await response.json();
     expect(body).toEqual({ allowed: false });
+  });
+
+  it("includes sheet log entries", async () => {
+    mocks.comicFromToken.mockResolvedValue({ email: "Owner@x.com" });
+
+    mocks.fromSpy.mockImplementation((table: string) => ({
+      select: () => ({
+        eq: () => ({
+          order: () => ({
+            limit: async () => {
+              if (table === "openmic_ai_log") {
+                return {
+                  data: [
+                    {
+                      id: 1,
+                      created_at: "2026-12-25T00:00:00Z",
+                      host_email: "owner@x.com",
+                      message: "m",
+                      reply: "r",
+                      command: null,
+                      outcome: "answered",
+                    },
+                  ],
+                  error: null,
+                };
+              }
+              if (table === "openmic_sheet_log") {
+                return {
+                  data: [
+                    {
+                      id: 10,
+                      created_at: "2026-12-26T00:00:00Z",
+                      changes: ["Added Sam (row 9)"],
+                    },
+                  ],
+                  error: null,
+                };
+              }
+              return { data: [], error: null };
+            },
+          }),
+        }),
+      }),
+    }));
+
+    const request = new Request("http://x", {
+      method: "POST",
+      body: JSON.stringify({ token: "t".repeat(30) }),
+    });
+
+    const response = await POST(request, {
+      params: Promise.resolve({ appSlug: "s" }),
+    });
+
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.entries).toHaveLength(2);
+    expect(body.entries[0].who).toBe("Google Sheet");
+  });
+
+  it("sheet read error still returns 200 with ai log entries", async () => {
+    mocks.comicFromToken.mockResolvedValue({ email: "Owner@x.com" });
+
+    mocks.fromSpy.mockImplementation((table: string) => ({
+      select: () => ({
+        eq: () => ({
+          order: () => ({
+            limit: async () => {
+              if (table === "openmic_ai_log") {
+                return {
+                  data: [
+                    {
+                      id: 1,
+                      created_at: "2026-12-25T00:00:00Z",
+                      host_email: "owner@x.com",
+                      message: "m",
+                      reply: "r",
+                      command: null,
+                      outcome: "answered",
+                    },
+                  ],
+                  error: null,
+                };
+              }
+              if (table === "openmic_sheet_log") {
+                return { data: null, error: { message: "no table" } };
+              }
+              return { data: [], error: null };
+            },
+          }),
+        }),
+      }),
+    }));
+
+    const request = new Request("http://x", {
+      method: "POST",
+      body: JSON.stringify({ token: "t".repeat(30) }),
+    });
+
+    const response = await POST(request, {
+      params: Promise.resolve({ appSlug: "s" }),
+    });
+
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.entries).toHaveLength(1);
   });
 });
