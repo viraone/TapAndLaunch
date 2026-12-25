@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
-import { BookOpen, Loader2, Lock, Send, X } from "lucide-react";
+import { BookOpen, History, Loader2, Lock, Send, X } from "lucide-react";
 import type { OpenMicSignupBlockConfig } from "@/types/database";
 import { syncChatTabs } from "@/lib/openmic/host-chat";
 import { broadcastLineupRefresh } from "@/lib/openmic/lineup-refresh";
@@ -17,6 +17,7 @@ import { showStatusLine } from "@/lib/openmic/show-status";
 import { isRemovalCommand, isSpotlightCommand, planSpotlight, spotlightReply, type LineupCommand } from "@/lib/openmic/ai-commands";
 import { PINNED_PAGE, PINNED_SCROLL, useLineup, useNow, useOpenMicClient, windowOf } from "./OpenMicSignupRuntime";
 import { AiCheatSheet } from "./AiCheatSheet";
+import { AiLogPanel } from "./AiLogPanel";
 import { AiResultCard, type AiResult } from "./AiResultCard";
 import { LineupPasteCard } from "./LineupPasteCard";
 import { useLineupPaste, type LineupPaste, type PasteOutcome } from "./useLineupPaste";
@@ -165,6 +166,10 @@ function Chat({ client, config, userId }: { client: SupabaseClient; config: Open
   const [input, setInput] = useState("");
   const [pending, setPending] = useState(false);
   const paste = useLineupPaste({ client, lineup, hostRow: config.host_row === true, onDone: (outcome) => setMessages((current) => [...current, ...pasteLines(outcome)]) });
+  const getToken = useCallback(async () => {
+    const { data } = await client.auth.getSession();
+    return data.session?.access_token;
+  }, [client]);
 
   /** A live on_deck or performing: move the spotlight, then buzz the comic now on deck. on_deck shares its
    * save-and-push with the hosts' tappable lineup; performing stays here. */
@@ -262,7 +267,7 @@ function Chat({ client, config, userId }: { client: SupabaseClient; config: Open
     }
   }
 
-  return <ChatScreen messages={messages} pending={pending} input={input} onInput={setInput} onSend={() => void send()} lineup={lineup} paste={paste} />;
+  return <ChatScreen messages={messages} pending={pending} input={input} onInput={setInput} onSend={() => void send()} lineup={lineup} paste={paste} getToken={getToken} />;
 }
 
 function ChatScreen({
@@ -274,6 +279,7 @@ function ChatScreen({
   preview = false,
   lineup,
   paste,
+  getToken,
 }: {
   messages: ChatMessage[];
   pending: boolean;
@@ -284,20 +290,22 @@ function ChatScreen({
   lineup: LineupEntry[];
   /** The pasted-lineup preview; absent where pasting a list is not offered. */
   paste?: LineupPaste;
+  getToken?: () => Promise<string | undefined>;
 }) {
   const [showGuide, setShowGuide] = useState(false);
+  const [showLog, setShowLog] = useState(false);
   const pastePlan = paste?.plan ?? null;
-  const guideOpen = (messages.length === 0 || showGuide) && !pastePlan;
+  const guideOpen = !showLog && (messages.length === 0 || showGuide) && !pastePlan;
   const scrollRef = useRef<HTMLDivElement>(null);
   const lineupVersion = lineupKey(lineup);
   useEffect(() => {
     const box = scrollRef.current;
-    if (!box || guideOpen || pastePlan) return;
+    if (!box || guideOpen || showLog || pastePlan) return;
     const toBottom = () => { box.scrollTop = box.scrollHeight; };
     toBottom();
     const frame = requestAnimationFrame(toBottom);
     return () => cancelAnimationFrame(frame);
-  }, [messages, pending, guideOpen, lineupVersion, pastePlan]);
+  }, [messages, pending, guideOpen, showLog, lineupVersion, pastePlan]);
   return (
     <div className={PINNED_PAGE}>
       {preview && (
@@ -312,22 +320,37 @@ function ChatScreen({
             <h1 className="text-3xl font-black tracking-tight">Lineup helper</h1>
             <p className="mt-1 text-sm text-muted-foreground">Ask about the lineup, or tell me to add, move or remove a comic.</p>
           </div>
-          {messages.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setShowGuide((open) => !open)}
-              aria-pressed={showGuide}
-              className="mt-0.5 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-foreground/15 bg-muted/80 px-3 text-[12px] font-semibold text-foreground transition hover:bg-muted active:scale-[0.97]"
-            >
-              {showGuide ? <X className="h-3.5 w-3.5" aria-hidden="true" /> : <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />}
-              {showGuide ? "Close" : "Guide"}
-            </button>
-          )}
+          <div className="flex shrink-0 flex-col items-end gap-1.5">
+            {messages.length > 0 && (
+              <button
+                type="button"
+                onClick={() => { setShowGuide((open) => !open); setShowLog(false); }}
+                aria-pressed={showGuide}
+                className="mt-0.5 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-foreground/15 bg-muted/80 px-3 text-[12px] font-semibold text-foreground transition hover:bg-muted active:scale-[0.97]"
+              >
+                {showGuide ? <X className="h-3.5 w-3.5" aria-hidden="true" /> : <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />}
+                {showGuide ? "Close" : "Guide"}
+              </button>
+            )}
+            {getToken && (
+              <button
+                type="button"
+                onClick={() => { setShowLog((open) => !open); setShowGuide(false); }}
+                aria-pressed={showLog}
+                className="mt-0.5 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-foreground/15 bg-muted/80 px-3 text-[12px] font-semibold text-foreground transition hover:bg-muted active:scale-[0.97]"
+              >
+                {showLog ? <X className="h-3.5 w-3.5" aria-hidden="true" /> : <History className="h-3.5 w-3.5" aria-hidden="true" />}
+                {showLog ? "Close" : "Log"}
+              </button>
+            )}
+          </div>
         </div>
       </header>
 
       <div ref={scrollRef} className={`${PINNED_SCROLL} flex flex-col gap-2.5`} aria-live="polite">
-        {guideOpen ? (
+        {showLog && getToken ? (
+          <AiLogPanel getToken={getToken} />
+        ) : guideOpen ? (
           <AiCheatSheet />
         ) : (
           <>
@@ -364,6 +387,7 @@ function ChatScreen({
         className="shrink-0 border-t border-foreground/10 pb-1 pt-3"
         onSubmit={(event) => {
           event.preventDefault();
+          setShowLog(false);
           onSend();
         }}
       >
