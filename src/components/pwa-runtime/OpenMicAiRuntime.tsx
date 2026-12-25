@@ -17,7 +17,7 @@ import { showStatusLine } from "@/lib/openmic/show-status";
 import { isRemovalCommand, isSpotlightCommand, planSpotlight, spotlightReply, type LineupCommand } from "@/lib/openmic/ai-commands";
 import { PINNED_PAGE, PINNED_SCROLL, useLineup, useNow, useOpenMicClient, windowOf } from "./OpenMicSignupRuntime";
 import { AiCheatSheet } from "./AiCheatSheet";
-import { AiLogPanel } from "./AiLogPanel";
+import { AiLogPanel, useCanSeeLog } from "./AiLogPanel";
 import { AiResultCard, type AiResult } from "./AiResultCard";
 import { LineupPasteCard } from "./LineupPasteCard";
 import { useLineupPaste, type LineupPaste, type PasteOutcome } from "./useLineupPaste";
@@ -170,6 +170,7 @@ function Chat({ client, config, userId }: { client: SupabaseClient; config: Open
     const { data } = await client.auth.getSession();
     return data.session?.access_token;
   }, [client]);
+  const canSeeLog = useCanSeeLog(getToken);
 
   /** A live on_deck or performing: move the spotlight, then buzz the comic now on deck. on_deck shares its
    * save-and-push with the hosts' tappable lineup; performing stays here. */
@@ -267,7 +268,7 @@ function Chat({ client, config, userId }: { client: SupabaseClient; config: Open
     }
   }
 
-  return <ChatScreen messages={messages} pending={pending} input={input} onInput={setInput} onSend={() => void send()} lineup={lineup} paste={paste} getToken={getToken} />;
+  return <ChatScreen messages={messages} pending={pending} input={input} onInput={setInput} onSend={() => void send()} lineup={lineup} paste={paste} getToken={canSeeLog ? getToken : undefined} />;
 }
 
 function ChatScreen({

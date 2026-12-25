@@ -2,10 +2,11 @@ import { z } from "zod";
 import { getPublishedApp } from "@/lib/pwa/data";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { comicFromToken, isHostToken, showProjectFor, showClient } from "@/lib/openmic/push-server";
-import { toAiLogEntries, type AiLogRecord, type AiLogResponseBody } from "@/lib/openmic/ai-log-view";
+import { isLogViewer, toAiLogEntries, type AiLogRecord, type AiLogResponseBody, type AiLogCheckBody } from "@/lib/openmic/ai-log-view";
 
 const BodySchema = z.object({
   token: z.string().min(20),
+  check: z.boolean().optional(),
 });
 
 /**
@@ -31,6 +32,14 @@ export async function POST(request: Request, context: { params: Promise<{ appSlu
   if (!(await isHostToken(project, token))) {
     return Response.json({ error: "Not for you" }, { status: 403 });
   }
+
+  const ownerId = published.app.created_by;
+  const owner = ownerId ? await createAdminClient().auth.admin.getUserById(ownerId) : null;
+  const allowed = isLogViewer(who.email, owner?.data.user?.email);
+  if (parsed.data.check) {
+    return Response.json({ allowed } satisfies AiLogCheckBody, { headers: { "Cache-Control": "no-store" } });
+  }
+  if (!allowed) return Response.json({ error: "Not for you" }, { status: 403 });
 
   const admin = createAdminClient() as unknown as {
     from: (table: string) => {

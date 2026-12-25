@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aiLogKind, toAiLogEntries, formatLogTime } from "./ai-log-view";
+import { aiLogKind, toAiLogEntries, formatLogTime, isLogViewer } from "./ai-log-view";
 
 describe("aiLogKind", () => {
   it("returns change for command with non-undo type", () => {
@@ -67,6 +67,28 @@ describe("toAiLogEntries", () => {
     expect(entries[1].asked).toBe("question");
     expect(entries[1].answer).toBe("answer");
     expect(entries[1].kind).toBe("question");
+  });
+});
+
+describe("isLogViewer", () => {
+  it("returns true for case-insensitive match with whitespace", () => {
+    expect(isLogViewer("A@x.com", "a@x.com ")).toBe(true);
+  });
+
+  it("returns false for different emails", () => {
+    expect(isLogViewer("b@x.com", "a@x.com")).toBe(false);
+  });
+
+  it("returns false for empty strings", () => {
+    expect(isLogViewer("", "")).toBe(false);
+  });
+
+  it("returns false for undefined values", () => {
+    expect(isLogViewer(undefined, undefined)).toBe(false);
+  });
+
+  it("returns false when owner is null", () => {
+    expect(isLogViewer("a@x.com", null)).toBe(false);
   });
 });
 

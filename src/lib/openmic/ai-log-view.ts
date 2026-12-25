@@ -1,8 +1,21 @@
 export type AiLogKind = "change" | "not-changed" | "failed" | "question";
 export type AiLogRecord = { id: number; created_at: string; host_email: string; message: string; reply: string; command: unknown; outcome: string };
 export type AiLogEntry = { id: number; at: string; who: string; asked: string; answer: string; kind: AiLogKind };
-export type AiLogRequestBody = { token: string };
+export type AiLogRequestBody = { token: string; check?: boolean };
+export type AiLogCheckBody = { allowed: boolean };
 export type AiLogResponseBody = { entries: AiLogEntry[] };
+
+export function isLogViewer(hostEmail: string | null | undefined, ownerEmail: string | null | undefined): boolean {
+  if (hostEmail == null || ownerEmail == null) {
+    return false;
+  }
+  const host = hostEmail.trim();
+  const owner = ownerEmail.trim();
+  if (host === "" || owner === "") {
+    return false;
+  }
+  return host.toLowerCase() === owner.toLowerCase();
+}
 
 export function aiLogKind(outcome: string, command: unknown): AiLogKind {
   if (outcome === "command") {

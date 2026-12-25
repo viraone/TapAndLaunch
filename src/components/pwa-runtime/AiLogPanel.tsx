@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type {
+  AiLogCheckBody,
   AiLogEntry,
   AiLogRequestBody,
   AiLogResponseBody,
@@ -143,4 +144,32 @@ export function AiLogPanel({
     );
   }
   return <AiLogList entries={state.entries} />;
+}
+
+export function useCanSeeLog(getToken: () => Promise<string | undefined>): boolean {
+  const [allowed, setAllowed] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    async function check() {
+      const token = await getToken();
+      if (!token) return;
+      try {
+        const res = await fetch("/openmic/ai/log", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ token, check: true } satisfies AiLogRequestBody),
+        });
+        if (!res.ok) return;
+        const body = (await res.json()) as AiLogCheckBody;
+        if (!cancelled) setAllowed(body.allowed === true);
+      } catch {
+        return;
+      }
+    }
+    void check();
+    return () => {
+      cancelled = true;
+    };
+  }, [getToken]);
+  return allowed;
 }
