@@ -8,11 +8,11 @@ One plan (constants in `src/lib/billing/plans.ts`):
 | | |
 |---|---|
 | Name | Standard |
-| Price | **$20/month**, or **$100/year** (saves $140). Set in `PLAN` in `src/lib/billing/plans.ts` |
+| Price | **$20/month**. Set in `PLAN` in `src/lib/billing/plans.ts` |
 | Trial | 90 days, no card, starts when an organization is created |
 | Included | Everything (no limits are enforced yet) |
 
-Prices are Stripe Prices found by **lookup key** (`tapandlaunch_standard_monthly` / `_yearly`) and created on first use
+The price is a Stripe Price found by **lookup key** (`tapandlaunch_standard_monthly`) and created on first use
 (`ensurePrices`), so sandbox and live both work from the same code with no price ids to copy. If the amount in `PLAN`
 changes, `ensurePrices` creates a new Stripe Price and moves the lookup key to it (Stripe prices can't be edited);
 people already subscribed keep the price they signed up at.
@@ -28,7 +28,7 @@ a plan. (It is a separate table because org admins can update their own `organiz
   `update org_billing set status = 'complimentary' where organization_id = '...'`.
 
 ## How it works
-1. **Settings > Plan & billing** shows where the organization stands. Admins pick Yearly or Monthly.
+1. **Settings > Plan & billing** shows where the organization stands. Admins choose the monthly plan.
 2. `POST /api/billing/checkout` opens Stripe Checkout (subscription mode) on **our own** Stripe account. Subscribing
    mid-trial keeps the days left (`trial_end`; skipped when under 49 hours, which Stripe does not allow).
 3. Back on `/dashboard/settings?billing=success`, the page asks Stripe for the subscription and saves it
@@ -55,9 +55,8 @@ a cancellation.
 1. Live Stripe keys in Vercel (see `go-live-checklist.md`), redeploy.
 2. In Stripe **live** mode: create a webhook endpoint to `https://tapandlaunch.com/api/stripe/billing-webhook` on **your
    account**, events listed above; put its secret in `STRIPE_BILLING_WEBHOOK_SECRET`; redeploy.
-3. In Stripe **live** mode: Settings > Billing > **Customer portal**, save the settings (allow cancel, switch plan,
-   update card). Without it "Manage billing" errors. Turn **off** "End trials on subscription updates", or switching
-   from monthly to yearly during the trial ends the trial and charges at once.
+3. In Stripe **live** mode: Settings > Billing > **Customer portal**, save the settings (allow cancel, update card).
+   Without it "Manage billing" errors. Turn **off** "End trials on subscription updates".
 4. Subscribe a real test organization with a real card, check the plan shows, cancel it, refund it.
 5. Only then set `BILLING_ENFORCED=true`.
 
@@ -67,5 +66,5 @@ Note: the customer portal marks a cancellation with `cancel_at` (a date), not `c
 `billingFromSubscription` treats either as "ending".
 
 ## Not built yet
-Per-plan limits (apps, storage, notification counts), annual-vs-monthly proration messaging, invoices page (Stripe's
+Per-plan limits (apps, storage, notification counts), invoices page (Stripe's
 portal has them), emails about the trial ending (the dashboard banner only), a public pricing page.

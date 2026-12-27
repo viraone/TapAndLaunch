@@ -14,8 +14,6 @@ export const SITE_DESCRIPTION = `No-code app builder for restaurants, gyms, shop
 export const LISTED_PRICE = {
   name: PLAN.name,
   dollarsPerMonth: PLAN.monthlyCents / 100,
-  dollarsPerYear: PLAN.yearlyCents / 100,
-  dollarsSavedPerYear: (PLAN.monthlyCents * 12 - PLAN.yearlyCents) / 100,
   headline: `${PLAN.name}: $${PLAN.monthlyCents / 100}/month`,
   pitch: "Everything included, no feature locks. Bring your own AI key.",
 } as const;
@@ -43,7 +41,7 @@ export const FAQ: Array<{ q: string; a: string }> = [
   },
   {
     q: "How much does it cost?",
-    a: `Every new account starts with a ${TRIAL_DAYS}-day free trial and no card is needed. After that the ${LISTED_PRICE.name} plan is $${LISTED_PRICE.dollarsPerMonth} a month, or $${LISTED_PRICE.dollarsPerYear} a year (you save $${LISTED_PRICE.dollarsSavedPerYear}). ${LISTED_PRICE.pitch} You can cancel any time.`,
+    a: `Every new account starts with a ${TRIAL_DAYS}-day free trial and no card is needed. After that the ${LISTED_PRICE.name} plan is $${LISTED_PRICE.dollarsPerMonth} a month. ${LISTED_PRICE.pitch} You can cancel any time.`,
   },
 ];
 
@@ -114,7 +112,6 @@ export function structuredData(parts: Array<"software" | "faq" | "support">) {
       operatingSystem: "Web",
       description: SITE_DESCRIPTION,
       offers: [
-        { "@type": "Offer", name: `${LISTED_PRICE.name}, billed yearly`, price: LISTED_PRICE.dollarsPerYear.toFixed(2), priceCurrency: "USD" },
         { "@type": "Offer", name: `${LISTED_PRICE.name}, billed monthly`, price: LISTED_PRICE.dollarsPerMonth.toFixed(2), priceCurrency: "USD" },
       ],
       publisher: { "@id": `${origin}/#org` },

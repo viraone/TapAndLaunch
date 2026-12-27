@@ -6,14 +6,14 @@ import { isStripeConfigured } from "@/lib/stripe/server";
 import { getRootDomain } from "@/lib/tenant";
 import { createSubscriptionCheckout, dashboardOrigin } from "@/lib/billing/stripe";
 
-const Schema = z.object({ interval: z.enum(["month", "year"]) });
+const Schema = z.object({ interval: z.literal("month") });
 
 /** Starts a subscription checkout for the signed-in admin's active organization. Returns Stripe's page to send them to. */
 export async function POST(request: Request) {
   if (!isStripeConfigured()) return Response.json({ error: "Billing is not set up yet" }, { status: 503 });
 
   const parsed = Schema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return Response.json({ error: "Choose monthly or yearly" }, { status: 400 });
+  if (!parsed.success) return Response.json({ error: "Choose the monthly plan" }, { status: 400 });
 
   const supabase = await createClient();
   const {

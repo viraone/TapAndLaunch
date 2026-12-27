@@ -74,6 +74,13 @@ describe("structuredData", () => {
   it("escapes < so nothing in the data can close the script tag", () => {
     expect(jsonLdText({ a: "</script><b>" })).not.toContain("<");
   });
+  it("offers only the monthly Standard price", () => {
+    const cost = FAQ.find((entry) => entry.q === "How much does it cost?")?.a ?? "";
+    expect(cost).toContain("$20 a month");
+    expect(cost).not.toMatch(/\$100|save \$|a year/);
+    const software = structuredData(["software"])["@graph"].find((node) => node["@type"] === "SoftwareApplication") as { offers: Array<{ price: string }> };
+    expect(software.offers.map((offer) => offer.price)).toEqual(["20.00"]);
+  });
 });
 
 describe("sitemap", () => {

@@ -6,38 +6,38 @@ import { getStripe, isStripeConfigured } from "@/lib/stripe/server";
 import { PLAN, PRICE_LOOKUP_KEYS, billingFromSubscription } from "./plans";
 
 type Admin = SupabaseClient<Database>;
-type Interval = "month" | "year";
+type Interval = "month";
 
 /** Stripe asks for a trial end at least 48 hours away, so a shorter remaining trial is simply not carried over. */
 const MIN_TRIAL_CARRY_MS = 49 * 60 * 60 * 1000;
 
 /**
- * The two prices for the Standard plan, found by lookup key and created on first use. That keeps sandbox and
+ * The price for the Standard plan, found by lookup key and created on first use. That keeps sandbox and
  * live working from the same code with no price ids to copy between them.
  */
 export async function ensurePrices(): Promise<Record<Interval, string>> {
   const stripe = getStripe();
-  const found = await stripe.prices.list({ lookup_keys: [PRICE_LOOKUP_KEYS.month, PRICE_LOOKUP_KEYS.year], active: true, limit: 10 });
-  const wanted: Record<Interval, number> = { month: PLAN.monthlyCents, year: PLAN.yearlyCents };
+  const found = await stripe.prices.list({ lookup_keys: [PRICE_LOOKUP_KEYS.month], active: true, limit: 10 });
+  const wanted: Record<Interval, number> = { month: PLAN.monthlyCents };
   const ids: Partial<Record<Interval, string>> = {};
   let productId: string | null = null;
   for (const price of found.data) {
     productId ??= typeof price.product === "string" ? price.product : price.product.id;
-    const interval: Interval | null = price.lookup_key === PRICE_LOOKUP_KEYS.month ? "month" : price.lookup_key === PRICE_LOOKUP_KEYS.year ? "year" : null;
+    const interval: Interval | null = price.lookup_key === PRICE_LOOKUP_KEYS.month ? "month" : null;
     // A price whose amount no longer matches the plan is left alone (people may still be on it) and replaced below.
     if (interval && price.unit_amount === wanted[interval] && price.currency === PLAN.currency) ids[interval] = price.id;
   }
   if (!productId) {
     productId = (await stripe.products.create({ name: `TapAndLaunch ${PLAN.name}` })).id;
   }
-  for (const interval of ["month", "year"] as const) {
+  for (const interval of ["month"] as const) {
     if (ids[interval]) continue;
     // Stripe prices can't be edited, so a new one takes over the lookup key; existing subscribers keep their old price.
     ids[interval] = (
       await stripe.prices.create({ product: productId, currency: PLAN.currency, unit_amount: wanted[interval], recurring: { interval }, lookup_key: PRICE_LOOKUP_KEYS[interval], transfer_lookup_key: true })
     ).id;
   }
-  return { month: ids.month as string, year: ids.year as string };
+  return { month: ids.month as string };
 }
 
 /** The organization's Stripe customer, created on first use. Shared with domain purchases, so one customer holds every charge. */

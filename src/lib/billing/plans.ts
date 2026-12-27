@@ -2,19 +2,18 @@ import type { Database } from "@/types/database";
 
 export type BillingRow = Database["public"]["Tables"]["org_billing"]["Row"];
 
-/** The one plan: $20 a month, or $100 a year. */
+/** The one plan: $20 a month. */
 export const PLAN = {
   name: "Standard",
   currency: "usd",
   monthlyCents: 2000,
-  yearlyCents: 10000,
 } as const;
 
 /** Must match the 90 in migration 0055 (the trigger that starts a new organization's trial). */
 export const TRIAL_DAYS = 90;
 
 /** Stripe price lookup keys, so the same code works in sandbox and live with no price ids to copy around. */
-export const PRICE_LOOKUP_KEYS = { month: "tapandlaunch_standard_monthly", year: "tapandlaunch_standard_yearly" } as const;
+export const PRICE_LOOKUP_KEYS = { month: "tapandlaunch_standard_monthly" } as const;
 
 /** Days after a failed payment before apps are paused (when billing is enforced). */
 export const PAST_DUE_GRACE_DAYS = 7;
@@ -25,6 +24,7 @@ export type BillingState =
   | { kind: "complimentary" }
   | { kind: "trial"; daysLeft: number; endsAt: string }
   | { kind: "trial_expired"; endedAt: string }
+  // "year" stays readable for old subscriptions; the yearly plan is no longer sold.
   | { kind: "active"; interval: "month" | "year" | null; renewsAt: string | null; cancelsAtPeriodEnd: boolean }
   | { kind: "past_due" }
   | { kind: "canceled"; endedAt: string | null };
@@ -141,8 +141,7 @@ export function planChip(state: BillingState): string {
   }
 }
 
-export function formatPlanPrice(interval: "month" | "year"): string {
-  const money = (cents: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: PLAN.currency.toUpperCase(), maximumFractionDigits: 0 }).format(cents / 100);
-  const saved = money(PLAN.monthlyCents * 12 - PLAN.yearlyCents);
-  return interval === "year" ? `${money(PLAN.yearlyCents)}/year (save ${saved})` : `${money(PLAN.monthlyCents)}/month`;
+export function formatPlanPrice(): string {
+  const money = new Intl.NumberFormat("en-US", { style: "currency", currency: PLAN.currency.toUpperCase(), maximumFractionDigits: 0 });
+  return `${money.format(PLAN.monthlyCents / 100)}/month`;
 }

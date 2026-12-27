@@ -64,7 +64,7 @@ export function BillingCard({ state, isAdmin, billingReady, testMode }: { state:
         {state.kind === "active" && (
           <>
             <p className="flex items-center gap-2 font-semibold text-emerald-800">
-              <CheckCircle2 className="h-5 w-5" /> {PLAN.name} plan{state.interval ? `: ${formatPlanPrice(state.interval)}` : ""}
+              <CheckCircle2 className="h-5 w-5" /> {PLAN.name} plan{state.interval === "month" ? `: ${formatPlanPrice()}` : ""}
             </p>
             {state.renewsAt && (
               <p className="mt-1 text-sm text-emerald-900/80">
@@ -90,7 +90,7 @@ export function BillingCard({ state, isAdmin, billingReady, testMode }: { state:
       {hasAction && (
         <div className="mt-6">
           {adminOnlyNote && <p className="text-sm text-neutral-500">Only an organization admin can change the plan.</p>}
-          {canChoose && <PlanButtons mode="choose" labels={{ year: formatPlanPrice("year"), month: formatPlanPrice("month") }} />}
+          {canChoose && <PlanButtons mode="choose" labels={{ month: formatPlanPrice() }} />}
           {canManage && <PlanButtons mode="manage" />}
           {plansSoon && <p className="text-sm text-neutral-500">Plans open soon.</p>}
         </div>

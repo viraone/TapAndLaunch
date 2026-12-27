@@ -51,9 +51,6 @@ export function PricingSection({ signedIn, level = "h2", className = "mt-24" }: 
               <span className="text-6xl font-medium tracking-[-0.04em]">${LISTED_PRICE.dollarsPerMonth}</span>
               <span className="text-neutral-500">/month</span>
             </p>
-            <p className="mt-1 text-sm text-neutral-500">
-              or ${LISTED_PRICE.dollarsPerYear}/year, save ${LISTED_PRICE.dollarsSavedPerYear}
-            </p>
             <p className="mt-3 max-w-sm leading-relaxed text-neutral-700">{LISTED_PRICE.pitch}</p>
           </div>
           <Link href={signedIn ? "/dashboard/settings" : "/signup"} className={CTA_BUTTON}>

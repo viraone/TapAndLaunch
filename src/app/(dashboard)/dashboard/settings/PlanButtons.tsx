@@ -4,10 +4,10 @@ import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { PRIMARY_BUTTON } from "./SettingsSection";
 
-type Interval = "month" | "year";
+type Interval = "month";
 
-/** Sends the admin to Stripe: to pay for a plan (two big choices), or, in `manage` mode, to manage the one they have. */
-export function PlanButtons({ mode, labels }: { mode: "choose" | "manage"; labels?: { year: string; month: string } }) {
+/** Sends the admin to Stripe: to pay for the monthly plan, or, in `manage` mode, to manage the one they have. */
+export function PlanButtons({ mode, labels }: { mode: "choose" | "manage"; labels?: { month: string } }) {
   const [loading, setLoading] = useState<Interval | "manage" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -41,20 +41,7 @@ export function PlanButtons({ mode, labels }: { mode: "choose" | "manage"; label
           Manage billing
         </button>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2">
-          <button
-            type="button"
-            onClick={() => go("year")}
-            disabled={loading !== null}
-            className="relative min-h-20 rounded-2xl bg-neutral-950 p-4 text-left text-white shadow-lg shadow-neutral-950/20 transition hover:bg-neutral-800 disabled:opacity-60"
-          >
-            <span className="flex items-center gap-2 text-base font-semibold">
-              {loading === "year" && <Loader2 className="h-4 w-4 animate-spin" />}
-              Yearly
-              <span className="rounded-full bg-gradient-to-r from-indigo-400 to-pink-400 px-2 py-0.5 text-[11px] font-semibold text-neutral-950">Best value</span>
-            </span>
-            <span className="mt-1 block text-sm text-white/70">{labels?.year}</span>
-          </button>
+        <div className="grid gap-3">
           <button
             type="button"
             onClick={() => go("month")}

@@ -7,7 +7,7 @@ import { PricingSection, WhoItsForSection } from "@/components/marketing/Section
 
 export const metadata: Metadata = pageMetadata({
   title: `Pricing: $${LISTED_PRICE.dollarsPerMonth} a month, ${TRIAL_DAYS} days free | TapAndLaunch`,
-  description: `One plan for everything: $${LISTED_PRICE.dollarsPerMonth} a month or $${LISTED_PRICE.dollarsPerYear} a year, after a ${TRIAL_DAYS}-day free trial with no card needed. No feature locks. Cancel any time.`,
+  description: `One plan for everything: $${LISTED_PRICE.dollarsPerMonth} a month after a ${TRIAL_DAYS}-day free trial with no card needed. No feature locks. Cancel any time.`,
   path: "/pricing",
 });
 
