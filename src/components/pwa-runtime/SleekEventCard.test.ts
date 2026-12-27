@@ -98,3 +98,30 @@ describe("SleekEventCard buttons", () => {
     expect(html).not.toContain("Sign up to perform at");
   });
 });
+
+describe("SleekEventCard lineup", () => {
+  const performers = [
+    { id: "p1", name: "Viradeth", role: "Host", bio: null, instagram: "viradeth_xayananh", photo_url: null },
+    { id: "p2", name: "Anne Lim", role: null, bio: null, instagram: null, photo_url: "https://example.com/anne.jpg" },
+  ];
+
+  it("renders the lineup with roles, instagram links and photos", () => {
+    const html = renderToStaticMarkup(createElement(SleekEventCard, { event: { ...event, performers } }));
+    expect(html).toContain("Lineup");
+    expect(html).toContain("Host");
+    expect(html).toContain("@viradeth_xayananh");
+    expect(html).toContain("instagram.com/viradeth_xayananh");
+    expect(html).toContain("https://example.com/anne.jpg");
+    expect(html.indexOf("Viradeth")).toBeLessThan(html.indexOf("Anne Lim"));
+  });
+
+  it("does not render the lineup section when there are no performers", () => {
+    const html = renderToStaticMarkup(createElement(SleekEventCard, { event }));
+    expect(html).not.toContain("Lineup");
+  });
+
+  it("does not render the lineup section when performers is empty", () => {
+    const html = renderToStaticMarkup(createElement(SleekEventCard, { event: { ...event, performers: [] } }));
+    expect(html).not.toContain("Lineup");
+  });
+});

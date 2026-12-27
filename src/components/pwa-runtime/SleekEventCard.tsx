@@ -1,8 +1,9 @@
 import { ArrowRight, Clock, MapPin } from "lucide-react";
-import type { RuntimeEvent } from "@/components/pwa-runtime/EventBookRuntime";
+import type { RuntimeEvent, RuntimeEventPerformer } from "@/components/pwa-runtime/EventBookRuntime";
 import { contactCardHref } from "@/components/pwa-runtime/ContactRows";
 import { DEFAULT_CALENDAR_TIME_ZONE } from "@/lib/calendar/month-grid";
 import { imageSources } from "@/lib/pwa/optimized-image";
+import { instagramProfileUrl, isSafeHttpUrl } from "@/lib/shows/validation";
 
 const HEADING_FONT = { fontFamily: "var(--font-heading, inherit)" };
 
@@ -35,12 +36,35 @@ export function formatEventWhen(startsAt: string, endsAt: string | null): { day:
   return { day, time };
 }
 
+function LineupRow({ performer }: { performer: RuntimeEventPerformer }) {
+  const igUrl = instagramProfileUrl(performer.instagram);
+  const body = (
+    <>
+      {performer.photo_url && isSafeHttpUrl(performer.photo_url) ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={performer.photo_url} alt="" className="size-10 shrink-0 rounded-full object-cover" />
+      ) : (
+        <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-foreground/10 text-sm font-semibold">{performer.name.charAt(0).toUpperCase()}</span>
+      )}
+      <span className="min-w-0 flex-1">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="min-w-0 break-words text-base font-medium">{performer.name}</span>
+          {performer.role && <span className="rounded-full bg-foreground/10 px-2.5 py-0.5 text-xs font-semibold text-[var(--accent)]">{performer.role}</span>}
+        </span>
+        {igUrl && <span className="block break-all text-sm text-muted-foreground">@{performer.instagram}</span>}
+      </span>
+    </>
+  );
+  return igUrl ? <a href={igUrl} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-3">{body}</a> : <div className="flex min-h-11 items-center gap-3">{body}</div>;
+}
+
 /** One show as a card. Display only: no booking. */
 export function SleekEventCard({ event, wide = false, ticketLabel }: { event: RuntimeEvent; wide?: boolean; ticketLabel?: string }) {
   const when = formatEventWhen(event.starts_at, event.ends_at);
   const flyer = contactCardHref(event.image_url ?? undefined);
   const tickets = contactCardHref(event.ticket_url ?? undefined);
   const signup = splitPerformSignup(event.description ?? "");
+  const lineup = event.performers ?? [];
 
   return (
     <article className={`rounded-2xl border border-foreground/10 bg-foreground/[0.04] p-4 ${wide ? "@lg:p-7" : ""}`}>
@@ -67,6 +91,18 @@ export function SleekEventCard({ event, wide = false, ticketLabel }: { event: Ru
         </div>
       </div>
       {signup.text && <p className={`mt-4 text-sm ${wide ? "@lg:text-base" : ""}`}>{signup.text}</p>}
+      {lineup.length > 0 && (
+        <div className="mt-4 border-t border-foreground/10 pt-4">
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Lineup</h4>
+          <ul className={`mt-3 grid grid-cols-1 gap-2 ${wide ? "@lg:grid-cols-2 @lg:gap-x-6" : ""}`}>
+            {lineup.map((performer) => (
+              <li key={performer.id} className="min-w-0">
+                <LineupRow performer={performer} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {(tickets || signup.url) && (
         <div className={`mt-5 flex flex-col gap-3 ${wide ? "@lg:flex-row" : ""}`}>
           {tickets && (
