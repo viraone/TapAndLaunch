@@ -1,4 +1,4 @@
-import { ArrowRight, Clock, MapPin } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Clock, MapPin } from "lucide-react";
 import type { RuntimeEvent, RuntimeEventPerformer } from "@/components/pwa-runtime/EventBookRuntime";
 import { contactCardHref } from "@/components/pwa-runtime/ContactRows";
 import { DEFAULT_CALENDAR_TIME_ZONE } from "@/lib/calendar/month-grid";
@@ -40,22 +40,25 @@ function LineupRow({ performer }: { performer: RuntimeEventPerformer }) {
   const igUrl = instagramProfileUrl(performer.instagram);
   const body = (
     <>
-      {performer.photo_url && isSafeHttpUrl(performer.photo_url) ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={performer.photo_url} alt="" className="size-10 shrink-0 rounded-full object-cover" />
-      ) : (
-        <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-foreground/10 text-sm font-semibold">{performer.name.charAt(0).toUpperCase()}</span>
-      )}
+      <span className="size-12 shrink-0 rounded-full bg-linear-to-br from-primary to-[var(--accent)] p-0.5">
+        {performer.photo_url && isSafeHttpUrl(performer.photo_url) ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={performer.photo_url} alt="" className="size-full rounded-full object-cover" />
+        ) : (
+          <span aria-hidden="true" className="flex size-full items-center justify-center rounded-full bg-background text-xl" style={HEADING_FONT}>{performer.name.charAt(0).toUpperCase()}</span>
+        )}
+      </span>
       <span className="min-w-0 flex-1">
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="min-w-0 break-words text-base font-medium">{performer.name}</span>
-          {performer.role && <span className="rounded-full bg-foreground/10 px-2.5 py-0.5 text-xs font-semibold text-[var(--accent)]">{performer.role}</span>}
+          <span className="min-w-0 break-words text-base font-semibold">{performer.name}</span>
+          {performer.role && <span className="rounded-full bg-[var(--accent)]/15 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[var(--accent)] ring-1 ring-inset ring-[var(--accent)]/30">{performer.role}</span>}
         </span>
-        {igUrl && <span className="block break-all text-sm text-muted-foreground">@{performer.instagram}</span>}
+        {igUrl && <span className="block truncate text-sm text-muted-foreground">@{performer.instagram}</span>}
       </span>
+      {igUrl && <ArrowUpRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground transition group-hover:text-[var(--accent)]" />}
     </>
   );
-  return igUrl ? <a href={igUrl} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-3">{body}</a> : <div className="flex min-h-11 items-center gap-3">{body}</div>;
+  return igUrl ? <a href={igUrl} target="_blank" rel="noreferrer" className="group flex min-h-16 items-center gap-3 rounded-2xl border border-foreground/10 bg-foreground/[0.04] p-2 pr-3 transition hover:border-[var(--accent)]/50 hover:bg-foreground/[0.08] active:scale-[0.99]">{body}</a> : <div className="group flex min-h-16 items-center gap-3 rounded-2xl border border-foreground/10 bg-foreground/[0.04] p-2 pr-3">{body}</div>;
 }
 
 /** One show as a card. Display only: no booking. */
@@ -67,7 +70,9 @@ export function SleekEventCard({ event, wide = false, ticketLabel }: { event: Ru
   const lineup = event.performers ?? [];
 
   return (
-    <article className={`rounded-2xl border border-foreground/10 bg-foreground/[0.04] p-4 ${wide ? "@lg:p-7" : ""}`}>
+    <article className={`relative isolate overflow-hidden rounded-3xl border border-foreground/10 bg-linear-to-b from-foreground/[0.08] to-foreground/[0.02] p-4 pt-5 shadow-[0_24px_60px_-30px_rgba(0,0,0,0.8)] ${wide ? "@lg:p-7" : ""}`}>
+      <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1 bg-linear-to-r from-primary via-[var(--accent)] to-primary" />
+      <span aria-hidden="true" className="pointer-events-none absolute -right-20 -top-20 -z-10 size-56 rounded-full bg-primary/25 blur-3xl" />
       <div className={`flex gap-4 ${wide ? "@lg:gap-8" : ""}`}>
         {flyer && (
           <a href={flyer} target="_blank" rel="noreferrer" className={`block w-24 shrink-0 self-start overflow-hidden rounded-xl border border-foreground/10 ${wide ? "@lg:w-44" : ""}`}>
@@ -76,15 +81,19 @@ export function SleekEventCard({ event, wide = false, ticketLabel }: { event: Ru
           </a>
         )}
         <div className="min-w-0 flex-1">
-          <span className="inline-block rounded-full bg-foreground/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-[var(--accent)]">{when.day}</span>
-          <h3 className={`mt-2 text-2xl leading-tight ${wide ? "@lg:text-4xl" : ""}`} style={HEADING_FONT}>{event.title}</h3>
-          <p className="mt-2 flex items-start gap-2 text-sm text-muted-foreground">
-            <Clock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <span className="inline-block rounded-full bg-[var(--accent)]/15 px-3 py-1 text-xs font-bold uppercase tracking-widest text-[var(--accent)] ring-1 ring-inset ring-[var(--accent)]/30">{when.day}</span>
+          <h3 className={`mt-3 text-3xl leading-none ${wide ? "@lg:text-5xl" : ""}`} style={HEADING_FONT}>{event.title}</h3>
+          <p className="mt-3 flex items-center gap-2.5 text-sm font-medium">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground/[0.08]">
+              <Clock aria-hidden="true" className="size-4 text-[var(--accent)]" />
+            </span>
             <time dateTime={event.starts_at}>{when.time}</time>
           </p>
           {event.location && (
-            <p className="mt-1 flex items-start gap-2 text-sm text-muted-foreground">
-              <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            <p className="mt-2 flex items-center gap-2.5 text-sm text-muted-foreground">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground/[0.08]">
+                <MapPin aria-hidden="true" className="size-4 text-[var(--accent)]" />
+              </span>
               <span className="min-w-0">{event.location}</span>
             </p>
           )}
@@ -92,8 +101,11 @@ export function SleekEventCard({ event, wide = false, ticketLabel }: { event: Ru
       </div>
       {signup.text && <p className={`mt-4 text-sm ${wide ? "@lg:text-base" : ""}`}>{signup.text}</p>}
       {lineup.length > 0 && (
-        <div className="mt-4 border-t border-foreground/10 pt-4">
-          <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Lineup</h4>
+        <div className="mt-5">
+          <div className="flex items-center gap-3">
+            <h4 className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--accent)]">Lineup</h4>
+            <span aria-hidden="true" className="h-px flex-1 bg-foreground/10" />
+          </div>
           <ul className={`mt-3 grid grid-cols-1 gap-2 ${wide ? "@lg:grid-cols-2 @lg:gap-x-6" : ""}`}>
             {lineup.map((performer) => (
               <li key={performer.id} className="min-w-0">

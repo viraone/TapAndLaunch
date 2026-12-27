@@ -83,59 +83,65 @@ export function EventMonthSleek({ events, todayKey, timeZone = DEFAULT_CALENDAR_
   }
 
   return (
-    <div className="space-y-5">
-      <div className="flex items-center justify-between gap-3">
-        <button type="button" aria-label="Previous month" onClick={() => showMonth(-1)} className="flex size-11 shrink-0 items-center justify-center rounded-full bg-foreground/10 transition hover:bg-foreground/15 active:scale-95">
-          <ChevronLeft aria-hidden="true" className="size-5" />
-        </button>
-        <p className="text-3xl leading-none" style={HEADING_FONT}>{label}</p>
-        <button type="button" aria-label="Next month" onClick={() => showMonth(1)} className="flex size-11 shrink-0 items-center justify-center rounded-full bg-foreground/10 transition hover:bg-foreground/15 active:scale-95">
-          <ChevronRight aria-hidden="true" className="size-5" />
-        </button>
-      </div>
-      <div>
-        <div className="grid grid-cols-7 text-center">
-          {WEEKDAYS.map(([name, letter]) => (
-            <div key={name} title={name} className="py-1 text-xs font-semibold uppercase tracking-wider text-[var(--accent)]">
-              {letter}
-            </div>
-          ))}
-        </div>
-        <div className="grid grid-cols-7 gap-y-1">
-          {grid.flat().map((cell) => {
-            const selected = cell.key === selectedDay;
-            const hasEvents = (byDay[cell.key]?.length ?? 0) > 0;
-            return (
-              <button
-                key={cell.key}
-                type="button"
-                data-day={cell.key}
-                aria-pressed={selected}
-                onClick={() => pickDay(cell)}
-                className={[
-                  "relative mx-auto flex size-11 flex-col items-center justify-center rounded-full text-base transition",
-                  cell.inMonth ? "" : "text-muted-foreground/40",
-                  cell.key === todayKey && !selected ? "ring-2 ring-primary" : "",
-                  selected ? "bg-primary font-semibold text-primary-foreground shadow-[0_8px_20px_-8px_var(--primary)]" : "hover:bg-foreground/10",
-                ]
-                  .filter(Boolean)
-                  .join(" ")}
-              >
-                <span>{cell.day}</span>
-                {hasEvents && <span data-event-dot="" className={`absolute bottom-1 block size-1.5 rounded-full ${selected ? "bg-primary-foreground" : "bg-[var(--accent)]"}`} />}
+    <div className="@container">
+      <div className="flex flex-col gap-5 @2xl:grid @2xl:grid-cols-[21rem_minmax(0,1fr)] @2xl:items-start @2xl:gap-6">
+        <div className="rounded-3xl border border-foreground/10 bg-linear-to-b from-foreground/[0.07] to-foreground/[0.02] px-1 pb-3 pt-3 shadow-[0_24px_60px_-30px_rgba(0,0,0,0.8)] @2xl:px-3">
+          <div className="mb-2 flex items-center justify-between gap-2 px-2">
+            <p className="text-3xl leading-none" style={HEADING_FONT}>{label}</p>
+            <div className="flex gap-2">
+              <button type="button" aria-label="Previous month" onClick={() => showMonth(-1)} className="flex size-11 shrink-0 items-center justify-center rounded-full border border-foreground/10 bg-foreground/[0.06] transition hover:bg-foreground/15 active:scale-95">
+                <ChevronLeft aria-hidden="true" className="size-5" />
               </button>
-            );
-          })}
+              <button type="button" aria-label="Next month" onClick={() => showMonth(1)} className="flex size-11 shrink-0 items-center justify-center rounded-full border border-foreground/10 bg-foreground/[0.06] transition hover:bg-foreground/15 active:scale-95">
+                <ChevronRight aria-hidden="true" className="size-5" />
+              </button>
+            </div>
+          </div>
+          <div>
+            <div className="grid grid-cols-7 text-center">
+              {WEEKDAYS.map(([name, letter]) => (
+                <div key={name} title={name} className="py-2 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
+                  {letter}
+                </div>
+              ))}
+            </div>
+            <div className="grid grid-cols-7 gap-y-0.5">
+              {grid.flat().map((cell) => {
+                const selected = cell.key === selectedDay;
+                const hasEvents = (byDay[cell.key]?.length ?? 0) > 0;
+                return (
+                  <button
+                    key={cell.key}
+                    type="button"
+                    data-day={cell.key}
+                    aria-pressed={selected}
+                    onClick={() => pickDay(cell)}
+                    className={[
+                      "relative mx-auto flex h-11 w-full max-w-11 flex-col items-center justify-center rounded-2xl text-base tabular-nums transition active:scale-95",
+                      cell.inMonth ? "" : "text-muted-foreground/35",
+                      cell.key === todayKey && !selected ? "ring-2 ring-primary/70" : "",
+                      selected ? "bg-primary font-semibold text-primary-foreground shadow-[0_10px_24px_-8px_var(--primary)]" : hasEvents ? "bg-[var(--accent)]/15 font-semibold ring-1 ring-inset ring-[var(--accent)]/50 hover:bg-[var(--accent)]/25" : "hover:bg-foreground/10",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                  >
+                    <span>{cell.day}</span>
+                    {hasEvents && <span data-event-dot="" className={`absolute bottom-1.5 block size-1 rounded-full ${selected ? "bg-primary-foreground" : "bg-[var(--accent)]"}`} />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
-      </div>
-      <div className="space-y-3">
-        {!monthHasEvents ? (
-          <p className="text-sm text-muted-foreground">No events in {label}.</p>
-        ) : selectedEvents.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No events on this day.</p>
-        ) : (
-          selectedEvents.map((event) => <SleekEventCard key={event.id} event={event} ticketLabel={ticketLabel} />)
-        )}
+        <div className="min-w-0 space-y-3">
+          {!monthHasEvents ? (
+            <p className="text-sm text-muted-foreground">No events in {label}.</p>
+          ) : selectedEvents.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No events on this day.</p>
+          ) : (
+            selectedEvents.map((event) => <SleekEventCard key={event.id} event={event} ticketLabel={ticketLabel} />)
+          )}
+        </div>
       </div>
     </div>
   );
