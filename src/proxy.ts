@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { APP_PATH_HEADER } from "@/app/published-apps/[appSlug]/page-path";
 import { extractAppSlug, getRootDomain, hostRoot, resolveAppSlugForHost, twinRedirectTarget, wwwRedirectTarget } from "@/lib/tenant";
 import { updateSession } from "@/lib/supabase/middleware";
 
@@ -36,6 +37,9 @@ export async function proxy(request: NextRequest) {
     return new Response(null, { status: 308, headers: { Location: target } });
   }
 
+  // Always overwrite it: the path is this request's, never whatever a client tried to send. The published-app layout
+  // reads this because it sits above the loading boundary and cannot receive the page's catch-all `path` params.
+  request.headers.set(APP_PATH_HEADER, request.nextUrl.pathname);
   const sessionResponse = await updateSession(request);
 
   // The Gmail connection routes belong to TapAndLaunch, not to any published app: they must answer on whatever host

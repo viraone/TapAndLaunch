@@ -1,7 +1,10 @@
 import type { Metadata, Viewport } from "next";
+// Next's own HTTP access fallback boundary: notFound() below would be caught by the parent segment's boundary
+// (the published-apps one), outside this app's header and navigation.
+import { HTTPAccessFallbackBoundary } from "next/dist/client/components/http-access-fallback/error-boundary";
 import { notFound } from "next/navigation";
 import { cookies, headers } from "next/headers";
-import { getPublishedApp, isTakenDown } from "@/lib/pwa/data";
+import { getPublishedApp, isTakenDown, resolvePage } from "@/lib/pwa/data";
 import { hostRoot } from "@/lib/tenant";
 import { ServiceWorkerRegister } from "@/components/pwa-runtime/ServiceWorkerRegister";
 import { deployId } from "@/lib/pwa/service-worker";
@@ -20,6 +23,9 @@ import { readableOn } from "@/lib/pwa/color";
 import { appleTouchIconHref } from "@/lib/pwa/apple-touch-icon";
 import { fontsHref, themeAttributes, themeStyle } from "@/lib/pwa/theme-style";
 import { navFlagCookieName } from "@/lib/pwa/nav-flags";
+import { APP_PATH_HEADER, pagePathFromPathname } from "./page-path";
+import AppPageNotFound from "./not-found";
+import { MissingPathGuard } from "./path-guard";
 
 // Same key as HOSTS_NAV_FLAG in lib/openmic/host-chat.ts, which cannot be imported here (it pulls in client-only code).
 const HOSTS_NAV_FLAG = "openmic-hosts";
@@ -125,6 +131,19 @@ export default async function PublishedAppLayout({
     );
   }
 
+  // Check above the loading boundary: its fallback starts the stream (and fixes the status at 200). The proxy
+  // passes the requested pathname because the layout does not receive the page's catch-all `path` params. This
+  // layout already loaded the app (with its pages), so resolving the path adds no database query. notFound() is
+  // thrown from a client component inside Next's fallback boundary so the app's own not-found renders inside its
+  // header and navigation; the guard lets the boundary reset after a tab switch to a valid page.
+  const requestPathname = (await headers()).get(APP_PATH_HEADER) ?? "";
+  const pageMissing = !resolvePage(published, pagePathFromPathname(requestPathname));
+  const content = pageMissing ? (
+    <HTTPAccessFallbackBoundary notFound={<AppPageNotFound />}>
+      <MissingPathGuard missingPath={requestPathname}>{children}</MissingPathGuard>
+    </HTTPAccessFallbackBoundary>
+  ) : children;
+
   const member = await getCurrentMember(published.app.id);
   const { theme } = published.app;
   const dark = theme.color_scheme === "dark";
@@ -170,7 +189,7 @@ export default async function PublishedAppLayout({
       {website ? <PublishedSiteHeader theme={theme} homePagePath={homePagePath} /> : <AppHeader theme={theme} hideBanner={hideBannerForHost} />}
       <div className={`@container flex flex-1 flex-col overflow-y-auto ${website ? "mx-auto w-full max-w-6xl" : ""}`}>
         <LookProvider look={lookOf(theme)}>
-          {children}
+          {content}
           <SiteFooter theme={theme} />
         </LookProvider>
       </div>
