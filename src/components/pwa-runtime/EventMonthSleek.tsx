@@ -105,7 +105,7 @@ export function EventMonthSleek({ events, todayKey, timeZone = DEFAULT_CALENDAR_
                 </div>
               ))}
             </div>
-            <div className="grid grid-cols-7 gap-y-0.5">
+            <div className="grid grid-cols-7 gap-y-1.5">
               {grid.flat().map((cell) => {
                 const selected = cell.key === selectedDay;
                 const hasEvents = (byDay[cell.key]?.length ?? 0) > 0;
@@ -119,7 +119,7 @@ export function EventMonthSleek({ events, todayKey, timeZone = DEFAULT_CALENDAR_
                     className={[
                       "relative mx-auto flex h-11 w-full max-w-11 flex-col items-center justify-center rounded-2xl text-base tabular-nums transition active:scale-95",
                       cell.inMonth ? "" : "text-muted-foreground/35",
-                      cell.key === todayKey && !selected ? "ring-2 ring-primary/70" : "",
+                      cell.key === todayKey && cell.inMonth && !selected ? "ring-1 ring-inset ring-primary" : "",
                       selected ? "bg-primary font-semibold text-primary-foreground shadow-[0_10px_24px_-8px_var(--primary)]" : hasEvents ? "bg-[var(--accent)]/15 font-semibold ring-1 ring-inset ring-[var(--accent)]/50 hover:bg-[var(--accent)]/25" : "hover:bg-foreground/10",
                     ]
                       .filter(Boolean)
