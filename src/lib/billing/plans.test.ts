@@ -106,7 +106,7 @@ describe("planChip", () => {
 
 describe("formatPlanPrice", () => {
   it("shows the monthly and yearly prices, and what the yearly plan saves", () => {
-    expect(formatPlanPrice("month")).toBe("$10/month");
-    expect(formatPlanPrice("year")).toBe("$100/year (save $20)");
+    expect(formatPlanPrice("month")).toBe("$20/month");
+    expect(formatPlanPrice("year")).toBe("$100/year (save $140)");
   });
 });

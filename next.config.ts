@@ -24,7 +24,7 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   async redirects() {
     return [
-      // "$10/month" in the landing page text got crawled as an address. Send it to the real pricing page -
+      // The "/month" in the landing page price text got crawled as an address. Send it to the real pricing page -
       // on the main site only, because a customer app may have a page called "month".
       {
         source: "/month",

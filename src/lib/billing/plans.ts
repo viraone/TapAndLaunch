@@ -2,11 +2,11 @@ import type { Database } from "@/types/database";
 
 export type BillingRow = Database["public"]["Tables"]["org_billing"]["Row"];
 
-/** The one plan: $10 a month, or $100 a year (two months cheaper than paying monthly). */
+/** The one plan: $20 a month, or $100 a year. */
 export const PLAN = {
   name: "Standard",
   currency: "usd",
-  monthlyCents: 1000,
+  monthlyCents: 2000,
   yearlyCents: 10000,
 } as const;
 

@@ -8,7 +8,7 @@ One plan (constants in `src/lib/billing/plans.ts`):
 | | |
 |---|---|
 | Name | Standard |
-| Price | **$10/month**, or **$100/year** (saves $20). Set in `PLAN` in `src/lib/billing/plans.ts` |
+| Price | **$20/month**, or **$100/year** (saves $140). Set in `PLAN` in `src/lib/billing/plans.ts` |
 | Trial | 90 days, no card, starts when an organization is created |
 | Included | Everything (no limits are enforced yet) |
 
