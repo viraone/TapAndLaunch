@@ -17,7 +17,9 @@ timeout_s  = 600
 
 [gate]
 # Run in order; first non-zero exit = fail. About 20 seconds in all on a clean tree (2026-10-31).
-commands = ["npm run lint", "npm run typecheck", "npm test"]
+# Since 2026-12-24 lint looks only at the task's files ({files}, filled in by the gateway): under 1 s, was about 11 s of
+# every check run. The whole-project lint (npm run lint) still has to run before a push.
+commands = ["npx eslint --no-warn-ignored {files}", "npm run typecheck", "npm test"]
 
 [limits]
 max_retries    = 1        # one retry (two attempts): in 79 logged tasks no third attempt ever passed (2026-11-08)
