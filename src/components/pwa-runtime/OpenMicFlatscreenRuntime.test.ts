@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { FOLLOW_HANDLE, OpenMicFlatscreenRuntime, TvScreenFrame, TvTimerPanel, tvHandleSize } from "./OpenMicFlatscreenRuntime";
+import { FOLLOW_HANDLE, OpenMicFlatscreenRuntime, TvScreenFrame, TvTimerPanel, tvHandleSize, tvNameEms, tvNameSize } from "./OpenMicFlatscreenRuntime";
 import type { OpenMicSignupBlockConfig } from "@/types/database";
 
 function render(config: OpenMicSignupBlockConfig) {
@@ -49,7 +49,7 @@ describe("TvTimerPanel", () => {
     expect(html).toContain("text-[length:min(43cqw,41cqh)]");
     expect(html).not.toContain("ring-[#facc15]");
     expect(html).not.toContain("px-7 py-2 text-4xl");
-    expect(html).toContain("min(13cqh, max(7cqw, ");
+    expect(html).toContain("min(13cqh, 14.22cqw)");
   });
 
   it("leads with the next comic's name between comics, with the set length as a pill and no clock", () => {
@@ -118,7 +118,7 @@ describe("TvTimerPanel", () => {
   it("shows the ON DECK pill with the next name big below and no set length", () => {
     const html = renderToStaticMarkup(createElement(TvTimerPanel, { name: "Karen Young", next: "Evan Hales", ms: 120000, totalMs: 180000, running: true }));
     expect(html).toContain(">On deck<");
-    expect(html).toContain("min(11cqh, max(7cqw, ");
+    expect(html).toContain("min(11cqh, 15.25cqw)");
     expect(html).toContain("Evan Hales");
     expect(html).not.toContain(" min<");
   });
@@ -149,6 +149,26 @@ describe("TvTimerPanel", () => {
 
     expect(html).toContain('aria-label="Instagram"');
     expect(html).toContain("@evanhales");
+  });
+
+  it("shrinks Ken Wagner by its letters so the longest word fits", () => {
+    const html = renderToStaticMarkup(createElement(TvTimerPanel, { name: "Ken Wagner", next: "Evan Hales", ms: 180000, totalMs: 180000, running: false }));
+    expect(html).toContain("font-size:min(21cqh, 22.87cqw)");
+    expect(html).not.toContain("break-words");
+    expect(html).toContain("break-normal");
+  });
+});
+
+describe("tvNameSize", () => {
+  it("measures letters, not just their count", () => {
+    expect(tvNameEms("Wagner")).toBeCloseTo(4.11, 2);
+    expect(tvNameEms("i")).toBeLessThan(tvNameEms("W"));
+  });
+
+  it("sizes a name to fit the box and its cap", () => {
+    expect(tvNameSize("Ken Wagner", 21, 94)).toBe("min(21cqh, 14.83cqw)");
+    expect(tvNameSize("Karen Young", 13, 94)).toBe("min(13cqh, 14.22cqw)");
+    expect(tvNameSize("Evan Hales", 11, 88)).toBe("min(11cqh, 15.25cqw)");
   });
 });
 

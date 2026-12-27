@@ -13,6 +13,11 @@ describe("TV_PREVIEW_STATES", () => {
       "long",
       "between-long",
       "between-last",
+      "ken-wagner",
+      "mo-wimmer",
+      "single-long",
+      "last-long",
+      "wide-next",
     ]);
   });
 
@@ -46,5 +51,13 @@ describe("tvPreviewState", () => {
 
   it("returns null for inherited object keys", () => {
     expect(tvPreviewState("constructor")).toBeNull();
+  });
+
+  it("returns the ken-wagner state", () => {
+    expect(tvPreviewState("ken-wagner")).toMatchObject({
+      name: "Ken Wagner",
+      running: false,
+      ms: 180000,
+    });
   });
 });

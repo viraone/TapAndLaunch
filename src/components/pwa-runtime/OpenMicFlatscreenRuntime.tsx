@@ -124,9 +124,26 @@ const TONE = {
   over: { panel: "bg-[#0c0c0e] ring-[12px] ring-inset ring-[#dc2626]", name: "text-[#38bdf8]", digits: "text-white", next: "text-white", track: "bg-white/10", bar: "bg-[#dc2626]", deck: "bg-[#17171b]", tag: "bg-white text-black", deckName: "text-white", tick: "bg-white" },
 } as const;
 
-/** A name sized to stay on one line in the box; past about 20 letters it holds its size and wraps instead. */
-function tvNameSize(name: string, max: number, room: number) {
-  return `min(${max}cqh, max(7cqw, ${(room / Math.max(name.length, 1)).toFixed(2)}cqw))`;
+/** Width of each character in ems of the TV's name font (Geist black 900), measured in Chrome and rounded up. */
+const TV_NAME_EM: Record<string, number> = {
+  a: 0.63, b: 0.67, c: 0.64, d: 0.67, e: 0.64, f: 0.49, g: 0.67, h: 0.64, i: 0.32, j: 0.39, k: 0.69, l: 0.35, m: 0.92,
+  n: 0.64, o: 0.66, p: 0.67, q: 0.67, r: 0.46, s: 0.61, t: 0.49, u: 0.64, v: 0.67, w: 0.88, x: 0.7, y: 0.63, z: 0.62,
+  A: 0.78, B: 0.73, C: 0.76, D: 0.74, E: 0.64, F: 0.62, G: 0.77, H: 0.74, I: 0.33, J: 0.66, K: 0.73, L: 0.6, M: 0.95,
+  N: 0.76, O: 0.81, P: 0.7, Q: 0.8, R: 0.72, S: 0.72, T: 0.64, U: 0.72, V: 0.78, W: 1.07, X: 0.75, Y: 0.68, Z: 0.64,
+  "0": 0.72, "1": 0.5, "2": 0.69, "3": 0.68, "4": 0.69, "5": 0.71, "6": 0.66, "7": 0.57, "8": 0.71, "9": 0.67,
+  " ": 0.22, "-": 0.43, ":": 0.33, ";": 0.33, ".": 0.27, ",": 0.27, "!": 0.3, "?": 0.62, "'": 0.23, "&": 0.77, "(": 0.36, ")": 0.36, "/": 0.56,
+};
+
+/** Width of a name in ems of the TV name font. An unknown character counts as a full em, so the name gets smaller rather than wider. */
+export function tvNameEms(name: string): number {
+  let ems = 0;
+  for (const ch of name) ems += TV_NAME_EM[ch] ?? 1;
+  return ems;
+}
+
+/** A name sized to fit on one line in the box: the box's cap, but never wider than `room` cqw. */
+export function tvNameSize(name: string, max: number, room: number): string {
+  return `min(${max}cqh, ${(room / Math.max(tvNameEms(name), 0.01)).toFixed(2)}cqw)`;
 }
 
 /** Roughly how wide a handle is, in em of the TV's handle font (Geist semibold): each letter's measured width, rounded up. */
@@ -158,8 +175,8 @@ export function TvTimerPanel({ name, next, ms, totalMs, running, label = "Perfor
   if (!running) {
     // First word on one line and the rest under it; a one-word name gets one much bigger line.
     const lines = name.replace(" ", "\n");
-    const longest = Math.max(1, ...lines.split("\n").map((line) => line.length));
-    const nameStyle = { fontSize: `min(${lines.includes("\n") ? 21 : 36}cqh, max(8cqw, ${(150 / longest).toFixed(2)}cqw))` };
+    const longest = Math.max(0.01, ...lines.split("\n").map((line) => tvNameEms(line)));
+    const nameStyle = { fontSize: `min(${lines.includes("\n") ? 21 : 36}cqh, ${(94 / longest).toFixed(2)}cqw)` };
     return (
       <div className="relative flex min-w-0 flex-1 flex-col items-stretch p-3">
         <TvClockStrip />
@@ -168,7 +185,7 @@ export function TvTimerPanel({ name, next, ms, totalMs, running, label = "Perfor
             <div>
               <span className="inline-block rounded-full bg-white px-[3cqw] py-[1.3cqh] text-[length:5.5cqh] font-black uppercase leading-none tracking-[0.22em] text-black">On deck</span>
             </div>
-            <p className="whitespace-pre-line break-words font-black leading-[0.98] tracking-[-0.01em]" style={nameStyle}>{lines}</p>
+            <p className="whitespace-pre-line break-normal font-black leading-[0.98] tracking-[-0.01em]" style={nameStyle}>{lines}</p>
             {instagram ? (
               <p className="flex items-center gap-[0.4em] font-semibold leading-none text-white/75" style={{ fontSize: tvHandleSize(instagram, 94) }}>
                 <InstagramIcon />
@@ -185,7 +202,7 @@ export function TvTimerPanel({ name, next, ms, totalMs, running, label = "Perfor
               {next ? (
                 <div className="flex min-w-0 flex-1 flex-col items-start justify-center gap-[1.2cqh] rounded-[3.5cqh] bg-[#17171b] px-[3cqw] py-[2.5cqh]">
                   <span className="text-[length:3.6cqh] font-black uppercase leading-none tracking-[0.25em] text-[#38bdf8]">Then</span>
-                  <p className="line-clamp-2 break-words -mb-[0.12em] pb-[0.12em] text-[length:min(7cqh,6cqw)] font-black leading-[1.1]">{next}</p>
+                  <p className="line-clamp-2 break-normal -mb-[0.12em] pb-[0.12em] font-black leading-[1.1]" style={{ fontSize: `min(7cqh, 6cqw, ${(62 / tvNameEms(next)).toFixed(2)}cqw)` }}>{next}</p>
                 </div>
               ) : null}
             </div>
@@ -214,7 +231,7 @@ export function TvTimerPanel({ name, next, ms, totalMs, running, label = "Perfor
               </p>
             ) : null}
           </div>
-          <p className={`line-clamp-2 break-words -mb-[0.12em] pb-[0.12em] font-black leading-[1.05] ${t.name}`} style={{ fontSize: tvNameSize(name, 13, 160) }}>{name}</p>
+          <p className={`line-clamp-2 break-normal -mb-[0.12em] pb-[0.12em] font-black leading-[1.05] ${t.name}`} style={{ fontSize: tvNameSize(name, 13, 94) }}>{name}</p>
           <p className={`whitespace-nowrap font-black leading-[0.86] tabular-nums tracking-tight ${digitSize} ${t.digits}`}>{digits}</p>
           <div className={`relative h-[4cqh] w-full shrink-0 rounded-full ${t.track}`}>
             <div className={`h-full rounded-full ${t.bar}`} style={{ width: `${left}%` }} />
@@ -225,7 +242,7 @@ export function TvTimerPanel({ name, next, ms, totalMs, running, label = "Perfor
           {next ? (
             <div className={`rounded-[3.5cqh] px-[3cqw] py-[2.5cqh] ${t.deck}`}>
               <span className={`inline-block rounded-full px-[2.6cqw] py-[1.1cqh] text-[length:3.8cqh] font-black uppercase leading-none tracking-[0.25em] ${t.tag}`}>On deck</span>
-              <p className={`mt-[1cqh] line-clamp-2 break-words -mb-[0.12em] pb-[0.12em] font-black leading-[1.05] ${t.deckName}`} style={{ fontSize: tvNameSize(next, 11, 145) }}>{next}</p>
+              <p className={`mt-[1cqh] line-clamp-2 break-normal -mb-[0.12em] pb-[0.12em] font-black leading-[1.05] ${t.deckName}`} style={{ fontSize: tvNameSize(next, 11, 88) }}>{next}</p>
               {nextInstagram ? (
                 <p className="mt-[1cqh] flex items-center gap-[0.4em] font-semibold leading-none text-white/70" style={{ fontSize: tvHandleSize(nextInstagram, 88) }}>
                   <InstagramIcon />

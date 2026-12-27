@@ -16,6 +16,7 @@ const PORT = 9347;
 const MEASURE = `(() => {
   let sticksOut = 0;
   let cutOff = false;
+  let splitWord = "";
   for (const box of document.querySelectorAll("[data-fit-box]")) {
     const b = box.getBoundingClientRect();
     const cs = getComputedStyle(box);
@@ -29,12 +30,28 @@ const MEASURE = `(() => {
       sticksOut = Math.max(sticksOut, left - r.left, r.right - right, top - r.top, r.bottom - bottom);
       if (getComputedStyle(el).overflow !== "visible" && (el.scrollHeight > el.clientHeight + 2 || el.scrollWidth > el.clientWidth + 2)) cutOff = true;
     }
+    const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) {
+      const text = node.nodeValue;
+      const regex = /\\S+/g;
+      let m;
+      while ((m = regex.exec(text)) !== null) {
+        const range = document.createRange();
+        range.setStart(node, m.index);
+        range.setEnd(node, m.index + m[0].length);
+        const rects = range.getClientRects();
+        const tops = new Set([...rects].filter(r => r.width > 0 && r.height > 0).map(r => Math.round(r.top)));
+        if (tops.size > 1) splitWord = splitWord || m[0];
+      }
+    }
   }
   return {
     overflow: document.documentElement.scrollWidth > innerWidth,
     height: document.documentElement.scrollHeight,
     sticksOut: Math.round(sticksOut),
     cutOff,
+    splitWord,
   };
 })()`;
 
@@ -132,7 +149,7 @@ async function main() {
           returnByValue: true,
           expression: MEASURE,
         });
-        const { overflow, height, sticksOut, cutOff } = measureRes.result.result.value;
+        const { overflow, height, sticksOut, cutOff, splitWord } = measureRes.result.result.value;
 
         const shot = await send("Page.captureScreenshot", {
           format: "png",
@@ -144,13 +161,14 @@ async function main() {
           Buffer.from(shot.result.data, "base64")
         );
 
-        const isProblem = overflow || errors.length > 0 || sticksOut > 1 || cutOff;
+        const isProblem = overflow || errors.length > 0 || sticksOut > 1 || cutOff || splitWord;
         if (isProblem) hadProblem = true;
 
         let line = `${isProblem ? "PROBLEM" : "ok"}  ${width}x${windowHeight}  ${p}`;
         if (overflow) line += "  scrolls sideways";
         if (sticksOut > 1) line += `  ${sticksOut}px sticks out of the timer box`;
         if (cutOff) line += "  text is cut off in the timer box";
+        if (splitWord) line += `  splits a word: ${splitWord}`;
         if (errors.length) line += "  " + errors.join(" | ");
         console.log(line);
       }

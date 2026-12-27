@@ -28,6 +28,11 @@ export const TV_PREVIEW_STATES: Record<string, TvPreviewState> = {
   long: { ...LONG, ms: 97000, totalMs: 180000, running: true },
   "between-long": { ...LONG, ms: 180000, totalMs: 180000, running: false },
   "between-last": { name: "Madonna", next: null, instagram: null, nextInstagram: null, ms: 180000, totalMs: 180000, running: false },
+  "ken-wagner": { name: "Ken Wagner", next: "Evan Hales", instagram: "@kenwagner", nextInstagram: "@evanhales", ms: 180000, totalMs: 180000, running: false },
+  "mo-wimmer": { name: "Mo Wimmer", next: "Evan Hales", instagram: "@mowimmer", nextInstagram: "@evanhales", ms: 180000, totalMs: 180000, running: false },
+  "single-long": { name: "Schwarzenegger", next: "Evan Hales", instagram: "@schwarzenegger", nextInstagram: "@evanhales", ms: 97000, totalMs: 180000, running: true },
+  "last-long": { name: "Maya Featherstonehaugh-Williams", next: "Evan Hales", instagram: "@maya", nextInstagram: "@evanhales", ms: 180000, totalMs: 180000, running: false },
+  "wide-next": { name: "Evan Hales", next: "Schwarzenegger", instagram: "@evanhales", nextInstagram: "@schwarzenegger", ms: 97000, totalMs: 180000, running: true },
 };
 
 /** The state for a page address, or null when there is none by that name. */
