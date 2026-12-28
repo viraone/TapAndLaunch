@@ -50,6 +50,7 @@ type QueryBuilder = {
   limit: ReturnType<typeof vi.fn>;
   maybeSingle: ReturnType<typeof vi.fn>;
   single: ReturnType<typeof vi.fn>;
+  or: ReturnType<typeof vi.fn>;
 };
 
 const userRow = {
@@ -79,6 +80,7 @@ function makeQueryBuilder(table: string, insertCount: { value: number }): QueryB
     limit: vi.fn(),
     maybeSingle: vi.fn(),
     single: vi.fn(),
+    or: vi.fn(),
   };
 
   builder.select.mockReturnValue(builder);
@@ -90,6 +92,7 @@ function makeQueryBuilder(table: string, insertCount: { value: number }): QueryB
   builder.is.mockReturnValue(builder);
   builder.order.mockReturnValue(builder);
   builder.limit.mockReturnValue(builder);
+  builder.or.mockReturnValue(builder);
 
   builder.maybeSingle.mockImplementation(async (): Promise<QueryResult> => {
     if (table === "apps") {
@@ -143,6 +146,12 @@ function makeQueryBuilder(table: string, insertCount: { value: number }): QueryB
     if (table === "owner_ai_chat_messages") {
       return {
         data: [{ role: "user", body: "hi" }],
+        error: null,
+      };
+    }
+    if (table === "client_open_items") {
+      return {
+        data: [],
         error: null,
       };
     }
@@ -277,6 +286,7 @@ describe("deepseek route", () => {
         createdAt: "2026-12-20T00:00:01.000Z",
       },
       openItemsUpdated: false,
+      desktopPending: false,
     });
   });
 

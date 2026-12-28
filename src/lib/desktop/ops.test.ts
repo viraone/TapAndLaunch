@@ -1,0 +1,273 @@
+import { describe, expect, it } from "vitest";
+import {
+  normalizeDesktopPath,
+  parseDesktopOps,
+  desktopAccessAllowed,
+  desktopFileId,
+  DESKTOP_MAX_OPS,
+  DESKTOP_MAX_DEPTH,
+  DESKTOP_RESULT_MAX,
+  DESKTOP_JOB_TTL_MS,
+} from "./ops";
+
+describe("normalizeDesktopPath", () => {
+  it("returns null for non-string input", () => {
+    expect(normalizeDesktopPath(42)).toBeNull();
+    expect(normalizeDesktopPath(null)).toBeNull();
+    expect(normalizeDesktopPath(undefined)).toBeNull();
+    expect(normalizeDesktopPath({})).toBeNull();
+  });
+
+  it("trims input", () => {
+    expect(normalizeDesktopPath("  a/b  ")).toBe("a/b");
+  });
+
+  it("returns null for backslash", () => {
+    expect(normalizeDesktopPath("a\\b")).toBeNull();
+  });
+
+  it("returns null for null byte", () => {
+    expect(normalizeDesktopPath("a\0b")).toBeNull();
+  });
+
+  it("returns null for longer than 500 chars", () => {
+    expect(normalizeDesktopPath("a".repeat(501))).toBeNull();
+  });
+
+  it("allows exactly 500 chars", () => {
+    expect(normalizeDesktopPath("a".repeat(500))).toBe("a".repeat(500));
+  });
+
+  it("returns empty string for ~/Desktop", () => {
+    expect(normalizeDesktopPath("~/Desktop")).toBe("");
+  });
+
+  it("returns empty string for Desktop", () => {
+    expect(normalizeDesktopPath("Desktop")).toBe("");
+  });
+
+  it("strips ~/Desktop/ prefix", () => {
+    expect(normalizeDesktopPath("~/Desktop/a/b")).toBe("a/b");
+  });
+
+  it("strips Desktop/ prefix", () => {
+    expect(normalizeDesktopPath("Desktop/a/b")).toBe("a/b");
+  });
+
+  it("returns null for leading /", () => {
+    expect(normalizeDesktopPath("/etc/passwd")).toBeNull();
+  });
+
+  it("returns null for leading ~", () => {
+    expect(normalizeDesktopPath("~/.bashrc")).toBeNull();
+  });
+
+  it("drops empty segments and dot segments", () => {
+    expect(normalizeDesktopPath("a//b/./c")).toBe("a/b/c");
+  });
+
+  it("returns null for segment starting with dot (hidden file)", () => {
+    expect(normalizeDesktopPath("a/.ssh/x")).toBeNull();
+  });
+
+  it("returns null for .. segment", () => {
+    expect(normalizeDesktopPath("../x")).toBeNull();
+  });
+
+  it("returns null for .. in middle", () => {
+    expect(normalizeDesktopPath("a/../b")).toBeNull();
+  });
+
+  it("returns empty string for path that is only dots and slashes", () => {
+    expect(normalizeDesktopPath("~/Desktop/./")).toBe("");
+  });
+});
+
+describe("parseDesktopOps", () => {
+  it("returns empty ops and trimmed text when no block present", () => {
+    const result = parseDesktopOps("hello world");
+    expect(result.ops).toEqual([]);
+    expect(result.cleanText).toBe("hello world");
+  });
+
+  it("parses a valid list op", () => {
+    const input = '<<<DESKTOP>>>\n[{"op":"list","path":"sub"}]\n<<<END_DESKTOP>>>';
+    const result = parseDesktopOps(input);
+    expect(result.ops).toEqual([{ op: "list", path: "sub" }]);
+    expect(result.cleanText).toBe("");
+  });
+
+  it("treats missing path as empty string for list op", () => {
+    const input = '<<<DESKTOP>>>\n[{"op":"list"}]\n<<<END_DESKTOP>>>';
+    const result = parseDesktopOps(input);
+    expect(result.ops).toEqual([{ op: "list", path: "" }]);
+  });
+
+  it("skips list op if path normalizes to null", () => {
+    const input = '<<<DESKTOP>>>\n[{"op":"list","path":"../x"}]\n<<<END_DESKTOP>>>';
+    const result = parseDesktopOps(input);
+    expect(result.ops).toEqual([]);
+  });
+
+  it("parses a valid read op", () => {
+    const input = '<<<DESKTOP>>>\n[{"op":"read","path":"file.txt"}]\n<<<END_DESKTOP>>>';
+    const result = parseDesktopOps(input);
+    expect(result.ops).toEqual([{ op: "read", path: "file.txt" }]);
+  });
+
+  it("skips read op if path normalizes to null", () => {
+    const input = '<<<DESKTOP>>>\n[{"op":"read","path":"../secret"}]\n<<<END_DESKTOP>>>';
+    const result = parseDesktopOps(input);
+    expect(result.ops).toEqual([]);
+  });
+
+  it("skips read op if path normalizes to empty string", () => {
+    const input = '<<<DESKTOP>>>\n[{"op":"read","path":"~/Desktop"}]\n<<<END_DESKTOP>>>';
+    const result = parseDesktopOps(input);
+    expect(result.ops).toEqual([]);
+  });
+
+  it("parses a valid save op", () => {
+    const input = '<<<DESKTOP>>>\n[{"op":"save","file":"abcdef12-0","folder":"out"}]\n<<<END_DESKTOP>>>';
+    const result = parseDesktopOps(input);
+    expect(result.ops).toEqual([{ op: "save", file: "abcdef12-0", folder: "out" }]);
+  });
+
+  it("treats missing folder as empty string for save op", () => {
+    const input = '<<<DESKTOP>>>\n[{"op":"save","file":"abcdef12-0"}]\n<<<END_DESKTOP>>>';
+    const result = parseDesktopOps(input);
+    expect(result.ops).toEqual([{ op: "save", file: "abcdef12-0", folder: "" }]);
+  });
+
+  it("skips save op if file does not match pattern", () => {
+    const input = '<<<DESKTOP>>>\n[{"op":"save","file":"invalid","folder":""}]\n<<<END_DESKTOP>>>';
+    const result = parseDesktopOps(input);
+    expect(result.ops).toEqual([]);
+  });
+
+  it("skips save op if folder normalizes to null", () => {
+    const input = '<<<DESKTOP>>>\n[{"op":"save","file":"abcdef12-0","folder":"../x"}]\n<<<END_DESKTOP>>>';
+    const result = parseDesktopOps(input);
+    expect(result.ops).toEqual([]);
+  });
+
+  it("skips unknown ops", () => {
+    const input = '<<<DESKTOP>>>\n[{"op":"delete","path":"x"}]\n<<<END_DESKTOP>>>';
+    const result = parseDesktopOps(input);
+    expect(result.ops).toEqual([]);
+  });
+
+  it("handles invalid JSON gracefully", () => {
+    const input = '<<<DESKTOP>>>\nnot json\n<<<END_DESKTOP>>>';
+    const result = parseDesktopOps(input);
+    expect(result.ops).toEqual([]);
+    expect(result.cleanText).toBe("");
+  });
+
+  it("handles non-array JSON gracefully", () => {
+    const input = '<<<DESKTOP>>>\n{"op":"list"}\n<<<END_DESKTOP>>>';
+    const result = parseDesktopOps(input);
+    expect(result.ops).toEqual([]);
+    expect(result.cleanText).toBe("");
+  });
+
+  it("handles missing end marker (block runs to end of text)", () => {
+    const input = '<<<DESKTOP>>>\n[{"op":"list","path":"x"}]';
+    const result = parseDesktopOps(input);
+    expect(result.ops).toEqual([{ op: "list", path: "x" }]);
+    expect(result.cleanText).toBe("");
+  });
+
+  it("removes blocks from cleanText and trims", () => {
+    const input = 'before <<<DESKTOP>>>\n[{"op":"list","path":"x"}]\n<<<END_DESKTOP>>> after';
+    const result = parseDesktopOps(input);
+    expect(result.cleanText).toBe("before  after");
+  });
+
+  it("parses multiple blocks in order", () => {
+    const input =
+      '<<<DESKTOP>>>\n[{"op":"list","path":"a"}]\n<<<END_DESKTOP>>>' +
+      '<<<DESKTOP>>>\n[{"op":"read","path":"b.txt"}]\n<<<END_DESKTOP>>>';
+    const result = parseDesktopOps(input);
+    expect(result.ops).toEqual([
+      { op: "list", path: "a" },
+      { op: "read", path: "b.txt" },
+    ]);
+  });
+
+  it("caps ops at DESKTOP_MAX_OPS", () => {
+    const items = Array.from({ length: 5 }, (_, i) => ({ op: "list", path: `f${i}` }));
+    const input = `<<<DESKTOP>>>\n${JSON.stringify(items)}\n<<<END_DESKTOP>>>`;
+    const result = parseDesktopOps(input);
+    expect(result.ops.length).toBe(DESKTOP_MAX_OPS);
+  });
+
+  it("caps ops at DESKTOP_MAX_OPS across multiple blocks", () => {
+    const input =
+      '<<<DESKTOP>>>\n[{"op":"list","path":"a"}]\n<<<END_DESKTOP>>>' +
+      '<<<DESKTOP>>>\n[{"op":"list","path":"b"}]\n<<<END_DESKTOP>>>' +
+      '<<<DESKTOP>>>\n[{"op":"list","path":"c"}]\n<<<END_DESKTOP>>>' +
+      '<<<DESKTOP>>>\n[{"op":"list","path":"d"}]\n<<<END_DESKTOP>>>';
+    const result = parseDesktopOps(input);
+    expect(result.ops.length).toBe(DESKTOP_MAX_OPS);
+  });
+});
+
+describe("desktopAccessAllowed", () => {
+  it("returns false when allowed is undefined", () => {
+    expect(desktopAccessAllowed("user1", undefined)).toBe(false);
+  });
+
+  it("returns false when allowed is empty string", () => {
+    expect(desktopAccessAllowed("user1", "")).toBe(false);
+  });
+
+  it("returns false when allowed is whitespace only", () => {
+    expect(desktopAccessAllowed("user1", "   ")).toBe(false);
+  });
+
+  it("returns false when userId is empty", () => {
+    expect(desktopAccessAllowed("", "user1")).toBe(false);
+  });
+
+  it("returns true when userId matches allowed", () => {
+    expect(desktopAccessAllowed("user1", "user1")).toBe(true);
+  });
+
+  it("returns false when userId does not match allowed", () => {
+    expect(desktopAccessAllowed("user2", "user1")).toBe(false);
+  });
+
+  it("trims allowed before comparing", () => {
+    expect(desktopAccessAllowed("user1", "  user1  ")).toBe(true);
+  });
+
+  it("returns false when unset allowed (default param) and no env", () => {
+    const orig = process.env.DESKTOP_ACCESS_USER_ID;
+    delete process.env.DESKTOP_ACCESS_USER_ID;
+    expect(desktopAccessAllowed("user1")).toBe(false);
+    if (orig !== undefined) {
+      process.env.DESKTOP_ACCESS_USER_ID = orig;
+    }
+  });
+});
+
+describe("desktopFileId", () => {
+  it("returns first 8 chars of requestId and index", () => {
+    expect(desktopFileId("abcdef12-3456-7890-abcd-ef1234567890", 0)).toBe("abcdef12-0");
+    expect(desktopFileId("abcdef12-3456-7890-abcd-ef1234567890", 2)).toBe("abcdef12-2");
+  });
+
+  it("handles short requestId", () => {
+    expect(desktopFileId("abc", 1)).toBe("abc-1");
+  });
+});
+
+describe("constants", () => {
+  it("exports expected values", () => {
+    expect(DESKTOP_MAX_OPS).toBe(3);
+    expect(DESKTOP_MAX_DEPTH).toBe(3);
+    expect(DESKTOP_RESULT_MAX).toBe(20000);
+    expect(DESKTOP_JOB_TTL_MS).toBe(10 * 60 * 1000);
+  });
+});

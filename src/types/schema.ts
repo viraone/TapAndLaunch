@@ -709,6 +709,7 @@ export interface Database {
           role: "user" | "assistant";
           body: string;
           created_by: string | null;
+          private_to: string | null;
           created_at: string;
         };
         Insert: Partial<Database["public"]["Tables"]["owner_ai_chat_messages"]["Row"]> & {
@@ -736,6 +737,31 @@ export interface Database {
           title: string;
         };
         Update: Partial<Database["public"]["Tables"]["client_open_items"]["Row"]>;
+        Relationships: [];
+      };
+      desktop_jobs: {
+        Row: {
+          id: string;
+          app_id: string;
+          owner_id: string;
+          batch_id: string;
+          depth: number;
+          op: "list" | "read" | "save";
+          path: string;
+          file_path: string | null;
+          file_name: string | null;
+          status: "queued" | "running" | "done" | "failed";
+          result: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: Partial<Database["public"]["Tables"]["desktop_jobs"]["Row"]> & {
+          app_id: string;
+          owner_id: string;
+          batch_id: string;
+          op: "list" | "read" | "save";
+        };
+        Update: Partial<Database["public"]["Tables"]["desktop_jobs"]["Row"]>;
         Relationships: [];
       };
       event_performers: {

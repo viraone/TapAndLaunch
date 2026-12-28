@@ -132,5 +132,60 @@ describe("buildDeepSeekSystemPrompt", () => {
 
     expect(prompt).toContain("You cannot save, download, move or upload files");
     expect(prompt).toContain("Never offer or give terminal commands or SQL");
+    expect(prompt).not.toContain("<<<DESKTOP>>>");
+  });
+
+  it("includes desktop instructions and client files when desktop is set", () => {
+    const prompt = buildDeepSeekSystemPrompt({
+      appName: "MyApp",
+      clientName: "Acme",
+      knowledge: "",
+      appContext: null,
+      recentThread: [],
+      desktop: {
+        files: [
+          {
+            id: "abc12345-0",
+            name: "notes.txt",
+            type: "text/plain",
+            size: 1024,
+            submittedAt: "2024-01-01T00:00:00.000Z",
+          },
+        ],
+      },
+    });
+
+    expect(prompt).toContain("<<<DESKTOP>>>");
+    expect(prompt).not.toContain("You cannot save, download, move or upload files");
+    expect(prompt).not.toContain("Never offer or give terminal commands or SQL");
+    expect(prompt).toContain("CLIENT FILES (JSON");
+    expect(prompt).toContain("notes.txt");
+  });
+
+  it("never includes extra properties like path in the client files JSON", () => {
+    const prompt = buildDeepSeekSystemPrompt({
+      appName: "MyApp",
+      clientName: "Acme",
+      knowledge: "",
+      appContext: null,
+      recentThread: [],
+      desktop: {
+        files: [
+          {
+            id: "abc12345-0",
+            name: "notes.txt",
+            type: "text/plain",
+            size: 1024,
+            submittedAt: "2024-01-01T00:00:00.000Z",
+            path: "/secret/should-not-appear",
+          } as unknown as import("@/lib/desktop/ops").DesktopFileRef,
+        ],
+      },
+    });
+
+    expect(prompt).not.toContain("/secret/should-not-appear");
+    const filesLine = prompt.split("\n").find((l) => l.startsWith("CLIENT FILES"));
+    expect(filesLine).toBeDefined();
+    expect(filesLine).not.toContain('"path"');
   });
 });

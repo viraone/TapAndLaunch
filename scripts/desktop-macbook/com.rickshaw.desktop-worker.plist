@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Polls TapAndLaunch for Desktop list/read/save requests from the private Ask AI chat.
+  install.sh replaces __HOME__ before loading.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.rickshaw.desktop-worker</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/bin/python3</string>
+    <string>__HOME__/Library/Application Support/RickshawDesktop/desktop_worker.py</string>
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>StartInterval</key>
+  <integer>10</integer>
+  <key>StandardOutPath</key>
+  <string>__HOME__/.config/rickshaw-desktop/worker.log</string>
+  <key>StandardErrorPath</key>
+  <string>__HOME__/.config/rickshaw-desktop/worker.log</string>
+</dict>
+</plist>

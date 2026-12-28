@@ -2,17 +2,12 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isAppEditor } from "@/lib/org";
 import { isClientRequestsApp } from "@/lib/client-requests/config";
-import { askDeepSeek, type DeepSeekTurn } from "@/lib/ai/deepseek";
-import { loadAppContext, loadEarlierContext } from "@/lib/client-requests/notes";
-import {
-  buildDeepSeekSystemPrompt,
-  loadProjectKnowledgeFile,
-  SendDeepSeekMessageSchema,
-  type FeatureChangeContextView,
-  type FeatureRequestSummaryView,
-  type OwnerAiMessageView,
-} from "@/lib/client-requests/deepseek-chat";
+import { askDeepSeek } from "@/lib/ai/deepseek";
+import { SendDeepSeekMessageSchema, type OwnerAiMessageView } from "@/lib/client-requests/deepseek-chat";
 import { parseDeepSeekOpenItemOps, type OpenItemView } from "@/lib/client-requests/open-items";
+import { loadOwnerChatContext } from "@/lib/desktop/chat";
+import { queueDesktopJobs, hasPendingDesktopJobs, expireDesktopJobs } from "@/lib/desktop/jobs";
+import { parseDesktopOps, desktopAccessAllowed } from "@/lib/desktop/ops";
 
 function toView(row: { id: string; role: "user" | "assistant"; body: string; created_at: string }): OwnerAiMessageView {
   return {
@@ -49,15 +44,36 @@ export async function GET(_request: Request, { params }: { params: Promise<{ app
     return guardResult.error;
   }
 
+  const { user } = guardResult;
   const admin = createAdminClient();
+  const desktopOn = desktopAccessAllowed(user.id);
+  const visible = `private_to.is.null,private_to.eq.${user.id}`;
+
+  if (desktopOn && await expireDesktopJobs(admin, appId, user.id) > 0) {
+    await admin
+      .from("owner_ai_chat_messages")
+      .insert({
+        app_id: appId,
+        role: "assistant",
+        body: "Your Mac didn't answer in time. Check it is awake and online, then ask again.",
+        created_by: user.id,
+        private_to: user.id,
+      });
+  }
+
   const { data } = await admin
     .from("owner_ai_chat_messages")
     .select("id, role, body, created_at")
     .eq("app_id", appId)
-    .order("created_at", { ascending: true })
+    .or(visible)
+    .order("created_at", { ascending: false })
     .limit(60);
 
-  return Response.json({ messages: (data ?? []).map(toView) });
+  return Response.json({
+    // The newest 60, shown oldest first: the other way round, a new Desktop answer would never appear.
+    messages: [...(data ?? [])].reverse().map(toView),
+    desktopPending: desktopOn ? await hasPendingDesktopJobs(admin, appId, user.id) : false,
+  });
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ appId: string }> }) {
@@ -79,10 +95,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ app
   }
 
   const admin = createAdminClient();
+  const desktopOn = desktopAccessAllowed(user.id);
 
   const { data: userRow } = await admin
     .from("owner_ai_chat_messages")
-    .insert({ app_id: appId, role: "user", body: parsed.data.body, created_by: user.id })
+    .insert({ app_id: appId, role: "user", body: parsed.data.body, created_by: user.id, private_to: desktopOn ? user.id : null })
     .select("id, role, body, created_at")
     .single();
 
@@ -90,70 +107,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ app
     return Response.json({ error: "Couldn't save your message." }, { status: 500 });
   }
 
-  const [
-    appRes,
-    linkRes,
-    requestsRes,
-    changesRes,
-    historyRes,
-    openItemsRes,
-  ] = await Promise.all([
-    admin.from("apps").select("id, name, slug, custom_domain, status").eq("id", appId).maybeSingle(),
-    admin.from("client_request_links").select("id, client_name").eq("app_id", appId).is("revoked_at", null).maybeSingle(),
-    admin.from("client_requests").select("message, status, ai_summary, submitted_at").eq("app_id", appId).in("status", ["new", "done"]).not("submitted_at", "is", null).order("submitted_at", { ascending: false }).limit(15),
-    admin.from("client_changes").select("status, edits, applied_at, created_at").eq("app_id", appId).order("created_at", { ascending: false }).limit(15),
-    admin.from("owner_ai_chat_messages").select("role, body").eq("app_id", appId).order("created_at", { ascending: false }).limit(20),
-    admin
-      .from("client_open_items")
-      .select("id, title, note, status, source, created_at, updated_at")
-      .eq("app_id", appId)
-      .limit(60),
-  ]);
-
-  const app = appRes.data;
-  const link = linkRes.data;
-
-  const appContext = app ? await loadAppContext(admin, { id: app.id, slug: app.slug, custom_domain: app.custom_domain, status: app.status }) : null;
-  const recentThread = link ? await loadEarlierContext(admin, link.id, new Date(Date.now() + 60_000).toISOString()) : [];
-
-  const featureRequests: FeatureRequestSummaryView[] = (requestsRes.data ?? [])
-    .filter((r): r is typeof r & { submitted_at: string } => r.submitted_at !== null)
-    .map((r) => ({
-      message: r.message,
-      status: r.status,
-      aiSummary: r.ai_summary,
-      submittedAt: r.submitted_at,
-    }));
-
-  const featureChanges: FeatureChangeContextView[] = (changesRes.data ?? []).map((r) => ({
-    status: r.status,
-    editsCount: Array.isArray(r.edits) ? r.edits.length : 0,
-    appliedAt: r.applied_at,
-    createdAt: r.created_at,
-  }));
-
-  const turns: DeepSeekTurn[] = [...(historyRes.data ?? [])].reverse().map((h) => ({
-    role: h.role,
-    content: h.body,
-  }));
-
-  const openItemsForPrompt = (openItemsRes.data ?? []).map((item) => ({
-    id: item.id,
-    title: item.title,
-    note: item.note,
-    status: item.status,
-  }));
-
-  const system = buildDeepSeekSystemPrompt({
-    appName: app?.name ?? "your app",
-    clientName: link?.client_name ?? "your client",
-    knowledge: loadProjectKnowledgeFile(),
-    appContext,
-    recentThread,
-    featureRequests,
-    featureChanges,
-    openItems: openItemsForPrompt,
-  });
+  const { system, turns, openItemRows, files } = await loadOwnerChatContext(admin, { appId, userId: user.id, desktopOn });
 
   let reply: string;
   try {
@@ -163,12 +117,25 @@ export async function POST(request: Request, { params }: { params: Promise<{ app
     return Response.json({ error: "DeepSeek couldn't answer right now. Try again in a moment." }, { status: 502 });
   }
 
-  const { cleanText, ops } = parseDeepSeekOpenItemOps(reply);
-  const bodyToStore = cleanText || reply.trim();
+  const desktop = parseDesktopOps(reply);
+  const { cleanText, ops } = parseDeepSeekOpenItemOps(desktop.cleanText);
+
+  let queued = 0;
+  const problems: string[] = [];
+  if (desktopOn && desktop.ops.length > 0) {
+    const result = await queueDesktopJobs(admin, { appId, ownerId: user.id, ops: desktop.ops, depth: 1, files });
+    queued = result.queued;
+    problems.push(...result.problems);
+  }
+
+  let bodyToStore = cleanText || (queued > 0 ? "Checking your Mac…" : reply.trim());
+  if (problems.length > 0) {
+    bodyToStore += "\n" + problems.join("\n");
+  }
 
   const { data: assistantRow } = await admin
     .from("owner_ai_chat_messages")
-    .insert({ app_id: appId, role: "assistant", body: bodyToStore, created_by: user.id })
+    .insert({ app_id: appId, role: "assistant", body: bodyToStore, created_by: user.id, private_to: desktopOn ? user.id : null })
     .select("id, role, body, created_at")
     .single();
 
@@ -181,7 +148,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ app
   if (ops.length > 0) {
     try {
       const openTitles = new Set<string>(
-        (openItemsRes.data ?? [])
+        openItemRows
           .filter((item) => item.status === "open")
           .map((item) => item.title.trim().toLowerCase())
       );
@@ -252,6 +219,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ app
       assistantMessage: toView(assistantRow),
       openItemsUpdated: true,
       openItems,
+      desktopPending: queued > 0,
     });
   }
 
@@ -259,6 +227,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ app
     userMessage: toView(userRow),
     assistantMessage: toView(assistantRow),
     openItemsUpdated: false,
+    desktopPending: queued > 0,
   });
 }
 
@@ -269,7 +238,12 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
     return guardResult.error;
   }
 
-  await createAdminClient().from("owner_ai_chat_messages").delete().eq("app_id", appId);
+  const { user } = guardResult;
+  const admin = createAdminClient();
+  const visible = `private_to.is.null,private_to.eq.${user.id}`;
+
+  await admin.from("owner_ai_chat_messages").delete().eq("app_id", appId).or(visible);
+  await admin.from("desktop_jobs").delete().eq("app_id", appId).eq("owner_id", user.id);
 
   return Response.json({ ok: true });
 }

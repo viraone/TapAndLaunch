@@ -1,0 +1,233 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/types/database";
+import { CLIENT_REQUEST_BUCKET } from "@/lib/client-requests/config";
+import { parseClientRequestFiles } from "@/lib/client-requests/paths";
+import {
+  DESKTOP_JOB_TTL_MS,
+  DESKTOP_RESULT_MAX,
+  desktopFileId,
+  type DesktopFileRef,
+  type DesktopOp,
+} from "./ops";
+
+export type DesktopJobRow = Database["public"]["Tables"]["desktop_jobs"]["Row"];
+
+export interface RecentClientFile extends DesktopFileRef {
+  path: string;
+}
+
+export interface WorkerDesktopJob {
+  id: string;
+  op: "list" | "read" | "save";
+  path: string;
+  fileName: string | null;
+  downloadUrl: string | null;
+}
+
+const SIGNED_URL_SECONDS = 600;
+
+export async function listRecentClientFiles(
+  admin: SupabaseClient<Database>,
+  appId: string,
+): Promise<RecentClientFile[]> {
+  const { data, error } = await admin
+    .from("client_requests")
+    .select("id, files, submitted_at")
+    .eq("app_id", appId)
+    .in("status", ["new", "done"])
+    .not("submitted_at", "is", null)
+    .is("files_removed_at", null)
+    .order("submitted_at", { ascending: false })
+    .limit(15);
+  if (error) throw new Error(error.message);
+
+  const result: RecentClientFile[] = [];
+  for (const row of data ?? []) {
+    const files = parseClientRequestFiles(row.files);
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
+      result.push({
+        id: desktopFileId(row.id, i),
+        name: f.name,
+        type: f.type,
+        size: f.size,
+        submittedAt: row.submitted_at!,
+        path: f.path,
+      });
+    }
+  }
+  return result;
+}
+
+export async function queueDesktopJobs(
+  admin: SupabaseClient<Database>,
+  input: {
+    appId: string;
+    ownerId: string;
+    ops: DesktopOp[];
+    depth: number;
+    files: RecentClientFile[];
+  },
+): Promise<{ queued: number; problems: string[] }> {
+  const batchId = crypto.randomUUID();
+  const problems: string[] = [];
+  const rows: Database["public"]["Tables"]["desktop_jobs"]["Insert"][] = [];
+
+  for (const op of input.ops) {
+    if (op.op === "list" || op.op === "read") {
+      rows.push({
+        app_id: input.appId,
+        owner_id: input.ownerId,
+        batch_id: batchId,
+        op: op.op,
+        path: op.path,
+        depth: input.depth,
+        status: "queued",
+      });
+    } else {
+      const file = input.files.find((f) => f.id === op.file);
+      if (!file) {
+        problems.push("I couldn't find that file.");
+        continue;
+      }
+      rows.push({
+        app_id: input.appId,
+        owner_id: input.ownerId,
+        batch_id: batchId,
+        op: "save",
+        path: op.folder,
+        file_path: file.path,
+        file_name: file.name,
+        depth: input.depth,
+        status: "queued",
+      });
+    }
+  }
+
+  if (rows.length === 0) {
+    return { queued: 0, problems };
+  }
+
+  const { error } = await admin.from("desktop_jobs").insert(rows);
+  if (error) {
+    return { queued: 0, problems: [...problems, "Couldn't send that to your Mac."] };
+  }
+
+  return { queued: rows.length, problems };
+}
+
+export async function claimDesktopJobs(
+  admin: SupabaseClient<Database>,
+  ownerId: string | undefined = process.env.DESKTOP_ACCESS_USER_ID,
+  now: Date = new Date(),
+): Promise<WorkerDesktopJob[]> {
+  if (!ownerId || ownerId.trim() === "") {
+    return [];
+  }
+
+  const cutoff = new Date(now.getTime() - DESKTOP_JOB_TTL_MS).toISOString();
+
+  const { data, error } = await admin
+    .from("desktop_jobs")
+    .update({ status: "running", updated_at: now.toISOString() })
+    .eq("status", "queued")
+    .eq("owner_id", ownerId.trim())
+    .gte("created_at", cutoff)
+    .select();
+  if (error) throw new Error(error.message);
+
+  const jobs: WorkerDesktopJob[] = [];
+  for (const row of data ?? []) {
+    let downloadUrl: string | null = null;
+    if (row.op === "save" && row.file_path) {
+      const { data: signed, error: signError } = await admin.storage
+        .from(CLIENT_REQUEST_BUCKET)
+        .createSignedUrl(row.file_path, SIGNED_URL_SECONDS);
+      if (!signError && signed) {
+        downloadUrl = signed.signedUrl;
+      }
+    }
+    jobs.push({
+      id: row.id,
+      op: row.op as "list" | "read" | "save",
+      path: row.path,
+      fileName: row.file_name ?? null,
+      downloadUrl,
+    });
+  }
+
+  return jobs;
+}
+
+export async function finishDesktopJob(
+  admin: SupabaseClient<Database>,
+  id: string,
+  outcome: { ok: boolean; result: string },
+  now: Date = new Date(),
+): Promise<DesktopJobRow | null> {
+  const { data, error } = await admin
+    .from("desktop_jobs")
+    .update({
+      status: outcome.ok ? "done" : "failed",
+      result: outcome.result.slice(0, DESKTOP_RESULT_MAX),
+      updated_at: now.toISOString(),
+    })
+    .eq("id", id)
+    .eq("status", "running")
+    .select()
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return data ?? null;
+}
+
+export async function listBatchJobs(
+  admin: SupabaseClient<Database>,
+  batchId: string,
+): Promise<DesktopJobRow[]> {
+  const { data, error } = await admin
+    .from("desktop_jobs")
+    .select("*")
+    .eq("batch_id", batchId)
+    .order("created_at", { ascending: true })
+    .order("id", { ascending: true });
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
+export async function hasPendingDesktopJobs(
+  admin: SupabaseClient<Database>,
+  appId: string,
+  ownerId: string,
+): Promise<boolean> {
+  const { count, error } = await admin
+    .from("desktop_jobs")
+    .select("id", { count: "exact", head: true })
+    .eq("app_id", appId)
+    .eq("owner_id", ownerId)
+    .in("status", ["queued", "running"]);
+  if (error) throw new Error(error.message);
+  return (count ?? 0) > 0;
+}
+
+export async function expireDesktopJobs(
+  admin: SupabaseClient<Database>,
+  appId: string,
+  ownerId: string,
+  now: Date = new Date(),
+): Promise<number> {
+  const cutoff = new Date(now.getTime() - DESKTOP_JOB_TTL_MS).toISOString();
+  const { data, error } = await admin
+    .from("desktop_jobs")
+    .update({
+      status: "failed",
+      result: "Timed out",
+      updated_at: now.toISOString(),
+    })
+    .eq("app_id", appId)
+    .eq("owner_id", ownerId)
+    .in("status", ["queued", "running"])
+    .lt("created_at", cutoff)
+    .select("id");
+  if (error) throw new Error(error.message);
+  return (data ?? []).length;
+}

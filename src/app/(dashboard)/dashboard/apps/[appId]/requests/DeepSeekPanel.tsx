@@ -16,6 +16,7 @@ export interface DeepSeekPanelProps {
   onClear: () => void;
   sentMessageIds?: ReadonlySet<string>;
   sentReplyTexts?: ReadonlySet<string>;
+  waitingForMac?: boolean;
 }
 
 function renderUserBody(body: string) {
@@ -67,6 +68,7 @@ export default function DeepSeekPanel({
   onClear,
   sentMessageIds,
   sentReplyTexts,
+  waitingForMac,
 }: DeepSeekPanelProps) {
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -247,6 +249,10 @@ export default function DeepSeekPanel({
         <div className="flex items-center gap-2 py-2 text-xs text-white">
           <Loader2 className="h-3.5 w-3.5 animate-spin text-cyan-300" /> Thinking…
         </div>
+      )}
+
+      {waitingForMac && (
+        <p role="status" className="px-1 text-sm text-cyan-200">Waiting for your Mac…</p>
       )}
 
       {error && (
