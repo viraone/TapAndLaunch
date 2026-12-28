@@ -120,4 +120,17 @@ describe("buildDeepSeekSystemPrompt", () => {
     expect(prompt).not.toContain("RECENT FEATURE CHANGES & UPDATES");
     expect(prompt).not.toContain("RECENT CLIENT THREAD");
   });
+
+  it("tells the assistant what it cannot do", () => {
+    const prompt = buildDeepSeekSystemPrompt({
+      appName: "MyApp",
+      clientName: "Acme",
+      knowledge: "",
+      appContext: null,
+      recentThread: [],
+    });
+
+    expect(prompt).toContain("You cannot save, download, move or upload files");
+    expect(prompt).toContain("Never offer or give terminal commands or SQL");
+  });
 });
