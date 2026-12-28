@@ -30,15 +30,16 @@ export async function askDeepSeek(input: {
         temperature: 0,
         max_tokens: input.maxTokens ?? 1200,
         messages: [{ role: "system", content: input.system }, ...input.turns],
-        // voice replies skip the model's reasoning to answer about a second sooner
-        ...(input.thinking === false ? { thinking: { type: "disabled" } } : {}),
+        // voice replies skip the model's reasoning to answer about a second sooner; the retry skips reasoning so it cannot use up the whole reply limit again
+        ...(input.thinking === false || attempt === 1 ? { thinking: { type: "disabled" } } : {}),
       }),
       signal: AbortSignal.timeout(input.timeoutMs ?? 30_000),
     });
-    const body = (await res.json().catch(() => ({}))) as { choices?: Array<{ message?: { content?: string } }> };
+    const body = (await res.json().catch(() => ({}))) as { choices?: Array<{ finish_reason?: string; message?: { content?: string } }> };
     if (!res.ok) throw new Error(`DeepSeek answered ${res.status}.`);
     const content = body.choices?.[0]?.message?.content?.trim() ?? "";
     if (content) return content;
+    console.warn(`DeepSeek empty answer on attempt ${attempt + 1} (finish_reason: ${body.choices?.[0]?.finish_reason ?? "none"}).`);
   }
   throw new Error("DeepSeek returned an empty answer twice.");
 }

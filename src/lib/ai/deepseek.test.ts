@@ -59,4 +59,23 @@ describe("askDeepSeek", () => {
     const sent = JSON.parse(fetchMock.mock.calls[0]![1].body);
     expect(sent.thinking).toBeUndefined();
   });
+
+  it("disables thinking on the retry and logs the empty answer", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const emptyAnswer = new Response(
+      JSON.stringify({ choices: [{ message: { content: "" }, finish_reason: "length" }] }),
+      { status: 200 },
+    );
+    const fetchMock = vi.fn().mockResolvedValueOnce(emptyAnswer).mockResolvedValueOnce(answer("ok"));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(ask()).resolves.toBe("ok");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const first = JSON.parse(fetchMock.mock.calls[0]![1].body);
+    expect(first.thinking).toBeUndefined();
+    const second = JSON.parse(fetchMock.mock.calls[1]![1].body);
+    expect(second.thinking).toEqual({ type: "disabled" });
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    expect(warnSpy.mock.calls[0]![0]).toContain("finish_reason: length");
+    warnSpy.mockRestore();
+  });
 });
