@@ -193,8 +193,8 @@ function Chat({ client, config, userId }: { client: SupabaseClient; config: Open
   async function applyRemoval(
     command: Extract<LineupCommand, { type: "remove" | "no_show" | "back" }>,
     reply: string
-  ): Promise<string> {
-    if (!feed?.show_date) return "The lineup has not loaded yet. Try again in a moment.";
+  ): Promise<{ text: string; saved: boolean }> {
+    if (!feed?.show_date) return { text: "The lineup has not loaded yet. Try again in a moment.", saved: false };
     try {
       const { data } = await client.auth.getSession();
       const res = await fetch("/openmic/lineup-edit", {
@@ -207,11 +207,11 @@ function Chat({ client, config, userId }: { client: SupabaseClient; config: Open
           show_date: feed.show_date,
         }),
       });
-      if (!res.ok) return "That did not save. Check the connection and try again.";
+      if (!res.ok) return { text: "That did not save. Check the connection and try again.", saved: false };
       broadcastLineupRefresh();
-      return reply;
+      return { text: reply, saved: true };
     } catch {
-      return "That did not save. Check the connection and try again.";
+      return { text: "That did not save. Check the connection and try again.", saved: false };
     }
   }
 
@@ -243,13 +243,18 @@ function Chat({ client, config, userId }: { client: SupabaseClient; config: Open
         setTimeout(() => broadcastLineupRefresh(), 31000);
       }
       const command = body.command ?? null;
+      let removalSaved = false;
       const content = isSpotlightCommand(command)
         ? await (async () => {
             if (typeof body.unskip === "string" && body.unskip) await unskipComic(client, spotlight, showYmd, lineup, body.unskip);
             return applySpotlight(command);
           })()
         : isRemovalCommand(command)
-          ? await applyRemoval(command, typeof body.reply === "string" ? body.reply : "Lineup updated.")
+          ? await (async () => {
+              const outcome = await applyRemoval(command, typeof body.reply === "string" ? body.reply : "Lineup updated.");
+              removalSaved = outcome.saved;
+              return outcome.text;
+            })()
           : typeof body.reply === "string"
             ? body.reply
             : "I didn't get an answer. Try again.";
@@ -257,7 +262,11 @@ function Chat({ client, config, userId }: { client: SupabaseClient; config: Open
         await unskipComic(client, spotlight, showYmd, lineup, body.unskip);
         broadcastLineupRefresh();
       }
-      const result: AiResult | undefined = isSpotlightCommand(command) || isRemovalCommand(command) ? undefined : body.changed === true ? { kind: "done", edited: body.edited, before } : body.changed === false ? { kind: "unchanged" } : undefined;
+      const result: AiResult | undefined = isRemovalCommand(command)
+        ? removalSaved ? { kind: "done", edited: command.name, before } : undefined
+        : isSpotlightCommand(command)
+          ? undefined
+          : body.changed === true ? { kind: "done", edited: body.edited, before } : body.changed === false ? { kind: "unchanged" } : undefined;
       setMessages([...next, { role: "assistant", content, result }]);
     } catch {
       setInput(text);
@@ -302,11 +311,20 @@ function ChatScreen({
   useEffect(() => {
     const box = scrollRef.current;
     if (!box || guideOpen || showLog || pastePlan) return;
-    const toBottom = () => { box.scrollTop = box.scrollHeight; };
+    const toBottom = () => {
+      box.scrollTop = box.scrollHeight;
+      // A newest card listing the whole lineup can be taller than the chat: start at its top so the change is readable.
+      const card = box.lastElementChild;
+      if (!card?.querySelector('ol[aria-label="Updated lineup"]')) return;
+      const above = card.getBoundingClientRect().top - box.getBoundingClientRect().top;
+      if (above < 0) box.scrollTop += above;
+    };
     toBottom();
     const frame = requestAnimationFrame(toBottom);
     return () => cancelAnimationFrame(frame);
   }, [messages, pending, guideOpen, showLog, lineupVersion, pastePlan]);
+  // Only the newest done card lists the whole lineup, so earlier changes don't repeat it.
+  const lastDone = messages.reduce((last, message, index) => (message.result?.kind === "done" ? index : last), -1);
   return (
     <div className={PINNED_PAGE}>
       {preview && (
@@ -355,7 +373,7 @@ function ChatScreen({
           <>
             {messages.map((message, index) =>
               message.result ? (
-                <AiResultCard key={index} result={message.result} text={message.content} lineup={lineup} />
+                <AiResultCard key={index} result={message.result} text={message.content} lineup={lineup} showList={index === lastDone} />
               ) : (
                 <div
                   key={index}

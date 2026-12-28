@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AlertTriangle, CheckCircle2, Loader2, XCircle } from "lucide-react";
 import type { LineupEntry } from "@/lib/openmic/selection";
 import { findSpot, lineupKey } from "@/lib/openmic/edit-confirm";
+import { AiLineupList } from "./AiLineupList";
 
 export type AiResultKind = "done" | "unchanged" | "error" | "unknown";
 
@@ -18,10 +19,13 @@ export function AiResultCard({
   result,
   text,
   lineup,
+  showList = false,
 }: {
   result: AiResult;
   text: string;
   lineup: LineupEntry[];
+  /** Only the newest done card shows the whole lineup. */
+  showList?: boolean;
 }) {
   const [late, setLate] = useState(false);
 
@@ -66,7 +70,7 @@ export function AiResultCard({
   return (
     <div
       role="status"
-      className={`mr-auto w-full max-w-[92%] rounded-2xl border-2 px-3.5 py-3 ${borderClass}`}
+      className={`mr-auto w-full ${showList && updated ? "max-w-full" : "max-w-[92%]"} rounded-2xl border-2 px-3.5 py-3 ${borderClass}`}
     >
       <p className="flex items-center gap-2 text-base font-black">
         <Icon className={`h-5 w-5 ${iconColor}`} />
@@ -96,6 +100,7 @@ export function AiResultCard({
               )}
             </p>
           )}
+          {showList && updated && <AiLineupList lineup={lineup} edited={result.edited} />}
           <Link
             href="/"
             className="mt-2.5 inline-flex min-h-11 items-center rounded-full bg-foreground px-4 text-sm font-bold text-background"
