@@ -214,6 +214,13 @@ export async function answerDesktopBatch(
     return;
   }
 
+  if (jobs.every((j) => j.op === "instagram")) {
+    await insertAssistantMessage(
+      jobs.map((j) => (j.status === "done" ? (j.result ?? "") : `Couldn't set up the Instagram post: ${j.result ?? ""}`)).join("\n")
+    );
+    return;
+  }
+
   const apiKey = process.env.DEEPSEEK_API_KEY?.trim();
   const context = await loadOwnerChatContext(admin, {
     appId,

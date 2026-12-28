@@ -1,7 +1,8 @@
 export type DesktopOp =
   | { op: "list"; path: string }
   | { op: "read"; path: string }
-  | { op: "save"; file: string; folder: string };
+  | { op: "save"; file: string; folder: string }
+  | { op: "instagram"; path: string; caption: string };
 
 export interface DesktopFileRef {
   id: string;
@@ -15,6 +16,7 @@ export const DESKTOP_MAX_OPS = 3;
 export const DESKTOP_MAX_DEPTH = 3;
 export const DESKTOP_RESULT_MAX = 20000;
 export const DESKTOP_JOB_TTL_MS = 10 * 60 * 1000;
+export const INSTAGRAM_CAPTION_MAX = 2200;
 
 export function normalizeDesktopPath(input: unknown): string | null {
   if (typeof input !== "string") {
@@ -81,6 +83,7 @@ export function parseDesktopOps(raw: string): { cleanText: string; ops: DesktopO
     if (!Array.isArray(parsed)) {
       continue;
     }
+    let hasInstagram = false;
     for (const item of parsed) {
       if (ops.length >= DESKTOP_MAX_OPS) {
         break;
@@ -114,6 +117,26 @@ export function parseDesktopOps(raw: string): { cleanText: string; ops: DesktopO
           continue;
         }
         ops.push({ op: "save", file: obj.file, folder: normalizedFolder });
+      } else if (obj.op === "instagram") {
+        if (hasInstagram) {
+          continue;
+        }
+        const normalized = normalizeDesktopPath(obj.path);
+        if (normalized === null || normalized === "") {
+          continue;
+        }
+        if (!/\.(mp4|mov|m4v)$/i.test(normalized)) {
+          continue;
+        }
+        if (typeof obj.caption !== "string") {
+          continue;
+        }
+        const trimmedCaption = obj.caption.trim();
+        if (trimmedCaption.length < 1 || trimmedCaption.length > INSTAGRAM_CAPTION_MAX) {
+          continue;
+        }
+        hasInstagram = true;
+        ops.push({ op: "instagram", path: normalized, caption: trimmedCaption });
       }
     }
   }
@@ -150,7 +173,11 @@ export function followUpOps(ops: DesktopOp[], anySucceeded: boolean): DesktopOp[
 }
 
 export function isUnsentDesktopPromise(text: string): boolean {
-  const mentionsMac = /\b(desktop|mac|folder)\b/i.test(text);
+  // "Posting it now" is a promise; general talk about posting on Instagram is not.
+  if (/\b(posting (it|this|that)|(i'll|i will|let me) (post|set up) (it|this|that))\b/i.test(text)) {
+    return true;
+  }
+  const mentionsMac = /\b(desktop|mac|folder|emulator)\b/i.test(text);
   if (!mentionsMac) {
     return false;
   }

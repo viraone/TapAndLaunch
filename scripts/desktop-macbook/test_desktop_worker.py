@@ -2,6 +2,7 @@
 """Tests for desktop_worker.py — no network, uses temp dirs and fake functions."""
 from __future__ import annotations
 
+import fcntl
 import os
 import tempfile
 import unittest
@@ -9,7 +10,9 @@ from pathlib import Path
 
 from desktop_worker import (
     DesktopError,
+    find_video,
     list_folder,
+    post_to_instagram,
     read_text_file,
     resolve_inside,
     run_cycle,
@@ -362,6 +365,83 @@ class TestRunJob(unittest.TestCase):
         ok, text = run_job(self.root, {"op": "delete", "path": ""}, lambda u: b"")
         self.assertFalse(ok)
         self.assertIn("Unknown operation", text)
+
+    def test_instagram_empty_caption(self):
+        ok, text = run_job(
+            self.root,
+            {"op": "instagram", "path": "clip.mp4", "caption": ""},
+            lambda u: b"",
+        )
+        self.assertFalse(ok)
+        self.assertEqual(text, "There was no caption to type.")
+
+
+class TestFindVideo(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_finds_bare_name_in_shortcut(self):
+        (self.root / "RickShawHAHA").mkdir()
+        (self.root / "RickShawHAHA" / "clip.mp4").write_bytes(b"vid")
+        result = find_video(self.root, "clip.mp4")
+        self.assertTrue(result.is_file())
+        self.assertEqual(result.name, "clip.mp4")
+
+    def test_rejects_non_video(self):
+        (self.root / "note.txt").write_text("hello")
+        with self.assertRaises(DesktopError) as ctx:
+            find_video(self.root, "note.txt")
+        self.assertIn("not a video", str(ctx.exception))
+
+
+class TestPostToInstagram(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_calls_stage_fn_with_path_and_caption(self):
+        (self.root / "clip.mp4").write_bytes(b"vid")
+        lock_path = Path(self.tmp.name) / "test.lock"
+        calls = []
+
+        def fake_stage(video, caption):
+            calls.append((video, caption))
+            return "staged ok"
+
+        result = post_to_instagram(
+            self.root, "clip.mp4", "my caption",
+            stage_fn=fake_stage, lock_path=lock_path,
+        )
+        self.assertEqual(result, "staged ok")
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][0], (self.root / "clip.mp4").resolve())
+        self.assertEqual(calls[0][1], "my caption")
+
+    def test_lock_held_raises_without_calling_stage(self):
+        (self.root / "clip.mp4").write_bytes(b"vid")
+        lock_path = Path(self.tmp.name) / "held.lock"
+        stage_called = []
+
+        def fake_stage(video, caption):
+            stage_called.append(True)
+            return "should not reach"
+
+        with open(lock_path, "w") as blocker:
+            fcntl.flock(blocker.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            with self.assertRaises(DesktopError):
+                post_to_instagram(
+                    self.root, "clip.mp4", "cap",
+                    stage_fn=fake_stage, lock_path=lock_path,
+                    wait_seconds=0,
+                )
+        self.assertEqual(stage_called, [])
 
 
 class TestRunCycle(unittest.TestCase):

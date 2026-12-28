@@ -747,10 +747,11 @@ export interface Database {
           owner_id: string;
           batch_id: string;
           depth: number;
-          op: "list" | "read" | "save";
+          op: "list" | "read" | "save" | "instagram";
           path: string;
           file_path: string | null;
           file_name: string | null;
+          caption: string | null;
           status: "queued" | "running" | "done" | "failed";
           result: string | null;
           created_at: string;
@@ -760,7 +761,8 @@ export interface Database {
           app_id: string;
           owner_id: string;
           batch_id: string;
-          op: "list" | "read" | "save";
+          op: "list" | "read" | "save" | "instagram";
+          caption?: string | null;
         };
         Update: Partial<Database["public"]["Tables"]["desktop_jobs"]["Row"]>;
         Relationships: [];

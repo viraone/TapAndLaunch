@@ -121,6 +121,32 @@ describe("queueDesktopJobs", () => {
     expect(result.problems).toContain("I couldn't find that file.");
     expect(insertedRows).toBeNull();
   });
+
+  it("queues an instagram op with path and caption", async () => {
+    let insertedRows: unknown[] = [];
+    const admin = makeFakeAdmin({
+      insert: (rows: unknown[]) => {
+        insertedRows = rows;
+        return Promise.resolve({ error: null });
+      },
+    });
+
+    const result = await queueDesktopJobs(admin, {
+      appId: "app1",
+      ownerId: "owner1",
+      ops: [{ op: "instagram", path: "videos/clip.mp4", caption: "Check this out" }],
+      depth: 1,
+      files,
+    });
+
+    expect(result.queued).toBe(1);
+    expect(result.problems).toEqual([]);
+    expect(insertedRows).toHaveLength(1);
+    const row = insertedRows[0] as Record<string, unknown>;
+    expect(row.op).toBe("instagram");
+    expect(row.path).toBe("videos/clip.mp4");
+    expect(row.caption).toBe("Check this out");
+  });
 });
 
 describe("listRecentClientFiles", () => {

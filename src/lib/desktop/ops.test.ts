@@ -10,6 +10,7 @@ import {
   DESKTOP_MAX_DEPTH,
   DESKTOP_RESULT_MAX,
   DESKTOP_JOB_TTL_MS,
+  INSTAGRAM_CAPTION_MAX,
 } from "./ops";
 
 describe("normalizeDesktopPath", () => {
@@ -213,6 +214,30 @@ describe("parseDesktopOps", () => {
     const result = parseDesktopOps(input);
     expect(result.ops.length).toBe(DESKTOP_MAX_OPS);
   });
+
+  it("parses a valid instagram op", () => {
+    const input = '<<<DESKTOP>>>\n[{"op":"instagram","path":"videos/clip.mp4","caption":"Hello world"}]\n<<<END_DESKTOP>>>';
+    const result = parseDesktopOps(input);
+    expect(result.ops).toEqual([{ op: "instagram", path: "videos/clip.mp4", caption: "Hello world" }]);
+  });
+
+  it("rejects instagram op with non-video path", () => {
+    const input = '<<<DESKTOP>>>\n[{"op":"instagram","path":"photo.png","caption":"Hello"}]\n<<<END_DESKTOP>>>';
+    const result = parseDesktopOps(input);
+    expect(result.ops).toEqual([]);
+  });
+
+  it("rejects instagram op with missing caption", () => {
+    const input = '<<<DESKTOP>>>\n[{"op":"instagram","path":"videos/clip.mp4"}]\n<<<END_DESKTOP>>>';
+    const result = parseDesktopOps(input);
+    expect(result.ops).toEqual([]);
+  });
+
+  it("rejects second instagram op in same block", () => {
+    const input = '<<<DESKTOP>>>\n[{"op":"instagram","path":"a.mp4","caption":"First"},{"op":"instagram","path":"b.mov","caption":"Second"}]\n<<<END_DESKTOP>>>';
+    const result = parseDesktopOps(input);
+    expect(result.ops).toEqual([{ op: "instagram", path: "a.mp4", caption: "First" }]);
+  });
 });
 
 describe("desktopAccessAllowed", () => {
@@ -293,6 +318,16 @@ describe("followUpOps", () => {
       { op: "read", path: "b.txt" },
     ]);
   });
+
+  it("drops instagram ops when anySucceeded is true", () => {
+    const ops = [
+      { op: "instagram" as const, path: "a.mp4", caption: "Hello" },
+      { op: "list" as const, path: "b" },
+    ];
+    expect(followUpOps(ops, true)).toEqual([
+      { op: "list", path: "b" },
+    ]);
+  });
 });
 
 describe("isUnsentDesktopPromise", () => {
@@ -319,6 +354,10 @@ describe("isUnsentDesktopPromise", () => {
   it("returns false for checking lineup (no Mac context)", () => {
     expect(isUnsentDesktopPromise("Checking the lineup for Friday.")).toBe(false);
   });
+
+  it("returns true for posting to Instagram on desktop", () => {
+    expect(isUnsentDesktopPromise("Posting it to Instagram now.")).toBe(true);
+  });
 });
 
 describe("constants", () => {
@@ -327,5 +366,6 @@ describe("constants", () => {
     expect(DESKTOP_MAX_DEPTH).toBe(3);
     expect(DESKTOP_RESULT_MAX).toBe(20000);
     expect(DESKTOP_JOB_TTL_MS).toBe(10 * 60 * 1000);
+    expect(INSTAGRAM_CAPTION_MAX).toBe(2200);
   });
 });

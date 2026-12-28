@@ -13,18 +13,25 @@ import json
 import os
 import stat
 import sys
+import time
 import urllib.request
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import stage_reel
 
 BASE_URL = os.environ.get("DESKTOP_WORKER_BASE", "https://tapandlaunch.com").rstrip("/")
 KEY_FILE = Path.home() / ".config/rickshaw-flyer/worker.key"
 LOCK_FILE = Path.home() / ".config/rickshaw-desktop/worker.lock"
+INSTAGRAM_LOCK = Path.home() / ".config/rickshaw-flyer/worker.lock"
 ROOT = Path(os.environ.get("DESKTOP_ROOT", str(Path.home() / "Desktop")))
 SHORTCUTS = tuple(n.strip() for n in os.environ.get("DESKTOP_SHORTCUTS", "RickShawHAHA").split(",") if n.strip())
 MAX_ENTRIES = 200
 MAX_TEXT_CHARS = 19000
 MAX_TEXT_FILE_BYTES = 2_000_000
 MAX_SAVE_BYTES = 60_000_000
+VIDEO_SUFFIXES = (".mp4", ".mov", ".m4v")
 
 
 class DesktopError(Exception):
@@ -167,6 +174,53 @@ def download_bytes(url: str) -> bytes:
         return resp.read(MAX_SAVE_BYTES + 1)
 
 
+def find_video(root: Path, rel: str) -> Path:
+    """Resolve *rel* to a video file on the Desktop, trying shortcut folders."""
+    candidates = [rel]
+    if "/" not in rel:
+        for name in SHORTCUTS:
+            candidates.append(f"{name}/{rel}")
+    for candidate in candidates:
+        try:
+            resolved = resolve_inside(root, candidate)
+        except DesktopError:
+            continue
+        if resolved.is_file():
+            if resolved.suffix.lower() not in VIDEO_SUFFIXES:
+                raise DesktopError("That file is not a video.")
+            return resolved
+    raise DesktopError(f"I couldn't find {rel} on your Desktop.")
+
+
+def post_to_instagram(
+    root: Path,
+    rel: str,
+    caption: str,
+    stage_fn=None,
+    lock_path: Path | None = None,
+    wait_seconds: float = 60,
+) -> str:
+    """Stage a video for Instagram, holding the emulator lock."""
+    video = find_video(root, rel)
+    stage = stage_fn or stage_reel.stage_reel
+    path = lock_path or INSTAGRAM_LOCK
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w") as lock_file:
+        deadline = time.monotonic() + wait_seconds
+        while True:
+            try:
+                fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() >= deadline:
+                    raise DesktopError(
+                        "The flyer helper is using the emulator right now. "
+                        "Try again in a minute."
+                    )
+                time.sleep(0.5)
+        return stage(video, caption)
+
+
 def run_job(root: Path, job: dict, download_fn) -> tuple[bool, str]:
     """Execute a single job dict. Never raises."""
     try:
@@ -180,9 +234,16 @@ def run_job(root: Path, job: dict, download_fn) -> tuple[bool, str]:
             if not url:
                 return False, "That file is no longer available."
             return True, save_file(root, job["path"], job.get("fileName", ""), url, download_fn)
+        elif op == "instagram":
+            caption = job.get("caption") or ""
+            if not caption.strip():
+                return False, "There was no caption to type."
+            return True, post_to_instagram(root, job["path"], caption)
         else:
             return False, f"Unknown operation: {op}"
     except DesktopError as exc:
+        return False, str(exc)
+    except stage_reel.StageError as exc:
         return False, str(exc)
     except Exception as exc:
         return False, f"Couldn't do that on the Mac: {type(exc).__name__}"
