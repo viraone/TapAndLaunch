@@ -1179,7 +1179,9 @@ export function RequestsManager({
               void sendReply(e);
             }
           }}
-          className="relative z-10 shrink-0 border-t border-white/[0.07] bg-[#09090c]/80 px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3 backdrop-blur-xl"
+          className={`relative z-10 shrink-0 px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3 backdrop-blur-xl ${
+            chatMode === "deepseek" ? "bg-[#09090c]/80" : "border-t border-white/[0.07] bg-[#09090c]/80"
+          }`}
         >
           <div className="mx-auto w-full max-w-3xl">
             {chatMode === "noah" && (
@@ -1220,10 +1222,10 @@ export function RequestsManager({
             )}
 
             <div
-              className={`overflow-hidden rounded-[26px] backdrop-blur-xl ring-1 transition ${
+              className={`overflow-hidden backdrop-blur-xl transition duration-300 ${
                 chatMode === "deepseek"
-                  ? "bg-[#18181e]/95 ring-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.5)] focus-within:ring-cyan-400/50"
-                  : "bg-white/[0.09] ring-white/[0.18] focus-within:ring-purple-400/50"
+                  ? "rounded-[30px] border-[1.5px] border-transparent [background:linear-gradient(#121219,#121219)_padding-box,linear-gradient(110deg,rgba(34,211,238,0.55),rgba(139,92,246,0.3),rgba(217,70,239,0.5))_border-box] shadow-[0_0_36px_-14px_rgba(139,92,246,0.75)] focus-within:[background:linear-gradient(#121219,#121219)_padding-box,linear-gradient(110deg,#22d3ee,#8b5cf6,#d946ef)_border-box] focus-within:shadow-[0_0_46px_-10px_rgba(139,92,246,0.95)]"
+                  : "rounded-[26px] ring-1 bg-white/[0.09] ring-white/[0.18] focus-within:ring-purple-400/50"
               }`}
             >
               {chatMode === "deepseek" && dsQuotes.length > 0 && (
@@ -1245,7 +1247,7 @@ export function RequestsManager({
                         {attach.files.map((file, index) => (
                           <li
                             key={`${file.name}-${file.size}-${index}`}
-                            className="flex min-w-0 max-w-full items-center gap-1.5 rounded-full bg-white/10 py-1 pl-3 pr-1.5 text-xs font-medium text-neutral-300"
+                            className="flex min-w-0 max-w-full items-center gap-1.5 rounded-full bg-gradient-to-r from-cyan-400/15 to-fuchsia-500/15 py-1 pl-3 pr-1.5 text-xs font-medium text-neutral-100 ring-1 ring-inset ring-violet-300/30"
                           >
                             <span className="truncate">{displayFileName(file.name, file.type)}</span>
                             <button
@@ -1326,7 +1328,7 @@ export function RequestsManager({
                   />
                   <label
                     htmlFor="ask-ai-files"
-                    className={`grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full bg-white/[0.06] text-neutral-300 ring-1 ring-white/10 transition hover:bg-white/10 hover:text-white ${
+                    className={`grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full bg-gradient-to-br from-white/[0.13] to-white/[0.03] text-cyan-200 ring-1 ring-inset ring-white/15 transition hover:from-cyan-400/30 hover:to-fuchsia-500/20 hover:text-white active:scale-90 ${
                       dsSending ? "pointer-events-none opacity-40" : ""
                     }`}
                   >
@@ -1363,14 +1365,14 @@ export function RequestsManager({
                     rows={1}
                     aria-label="Ask AI"
                     placeholder={dsQuotes.length > 0 ? (dsQuotes.length > 1 ? "Ask about these messages…" : "Ask about this message…") : "Ask AI (private)…"}
-                    className="min-h-11 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 text-base leading-6 text-white outline-none placeholder:text-neutral-100"
+                    className="min-h-11 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 text-base leading-6 text-white caret-cyan-300 outline-none placeholder:text-neutral-400"
                   />
                   <DictationButton value={dsDraft} onChange={setDsDraft} disabled={dsSending} maxLength={DEEPSEEK_MAX_BODY} />
                   <button
                     type="submit"
                     disabled={dsSending || (!dsDraft.trim() && attach.files.length === 0)}
                     aria-label="Ask AI"
-                    className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-cyan-500 via-indigo-500 to-purple-500 text-white shadow-lg shadow-indigo-500/40 transition active:scale-95 disabled:opacity-35"
+                    className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 text-white ring-1 ring-inset ring-white/25 shadow-[0_8px_24px_-6px_rgba(168,85,247,0.95)] transition hover:brightness-125 active:scale-90 disabled:bg-none disabled:bg-white/[0.07] disabled:text-neutral-500 disabled:shadow-none disabled:ring-white/10"
                   >
                     {dsSending ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowUp className="h-5 w-5" strokeWidth={2.5} />}
                   </button>
