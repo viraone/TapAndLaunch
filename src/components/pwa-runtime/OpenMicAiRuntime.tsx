@@ -296,7 +296,7 @@ function ChatScreen({
   const [showGuide, setShowGuide] = useState(false);
   const [showLog, setShowLog] = useState(false);
   const pastePlan = paste?.plan ?? null;
-  const guideOpen = !showLog && (messages.length === 0 || showGuide) && !pastePlan;
+  const guideOpen = !showLog && showGuide && !pastePlan;
   const scrollRef = useRef<HTMLDivElement>(null);
   const lineupVersion = lineupKey(lineup);
   useEffect(() => {
@@ -322,17 +322,15 @@ function ChatScreen({
             <p className="mt-1 text-base text-foreground/90">Ask about the lineup, or tell me to add, move or remove a comic.</p>
           </div>
           <div className="flex shrink-0 flex-col items-end gap-1.5">
-            {messages.length > 0 && (
-              <button
-                type="button"
-                onClick={() => { setShowGuide((open) => !open); setShowLog(false); }}
-                aria-pressed={showGuide}
-                className="mt-0.5 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-foreground/15 bg-muted/80 px-3 text-[12px] font-semibold text-foreground transition hover:bg-muted active:scale-[0.97]"
-              >
-                {showGuide ? <X className="h-3.5 w-3.5" aria-hidden="true" /> : <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />}
-                {showGuide ? "Close" : "Guide"}
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => { setShowGuide((open) => !open); setShowLog(false); }}
+              aria-pressed={showGuide}
+              className="mt-0.5 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-foreground/15 bg-muted/80 px-3 text-[12px] font-semibold text-foreground transition hover:bg-muted active:scale-[0.97]"
+            >
+              {showGuide ? <X className="h-3.5 w-3.5" aria-hidden="true" /> : <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />}
+              {showGuide ? "Close" : "Guide"}
+            </button>
             {getToken && (
               <button
                 type="button"
