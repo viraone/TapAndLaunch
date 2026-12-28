@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy, Loader2, Lock, Send, Sparkles, Trash2 } from "lucide-react";
+import { Check, Copy, Laptop, Loader2, Lock, Send, Sparkles, Trash2 } from "lucide-react";
 import type { OwnerAiFileView, OwnerAiMessageView } from "@/lib/client-requests/deepseek-types";
 import { parseDeepSeekAnswer, stripSimpleMarkdown } from "@/lib/client-requests/deepseek-reply";
+import { parseSavedNotice } from "@/lib/desktop/saved-notice";
+import SavedFileCards from "./SavedFileCards";
 
 export interface DeepSeekPanelProps {
   clientFirstName: string;
@@ -28,7 +30,7 @@ function renderUserBody(body: string) {
       <>
         {lead && <span className="whitespace-pre-wrap break-words">{lead}</span>}
         {lead && <span>{"\n\n"}</span>}
-        <span className="block border-l-2 border-cyan-300/80 pl-3 text-[14px] text-white whitespace-pre-wrap break-words">
+        <span className="block border-l-2 border-white/70 pl-3 text-[14px] text-white whitespace-pre-wrap break-words">
           {quoted}
         </span>
       </>
@@ -45,7 +47,7 @@ function renderUserBody(body: string) {
         <>
           {lead && <span className="whitespace-pre-wrap break-words">{lead}</span>}
           {lead && <span>{"\n"}</span>}
-          <span className="block border-l-2 border-cyan-300/80 pl-3 text-[14px] text-white whitespace-pre-wrap break-words">
+          <span className="block border-l-2 border-white/70 pl-3 text-[14px] text-white whitespace-pre-wrap break-words">
             {quoted}
           </span>
           {rest && <span>{"\n\n"}</span>}
@@ -104,6 +106,18 @@ function renderMessageFile(file: OwnerAiFileView) {
 
   return <span className="break-all">{name}</span>;
 }
+
+function AiOrb({ pulse = false }: { pulse?: boolean }) {
+  return (
+    <span
+      className={`grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gradient-to-br from-cyan-400 via-indigo-500 to-fuchsia-500 text-white ring-1 ring-inset ring-white/30 shadow-[0_0_20px_rgba(129,140,248,0.55)] ${pulse ? "animate-pulse motion-reduce:animate-none" : ""}`}
+    >
+      <Sparkles className="h-3.5 w-3.5" />
+    </span>
+  );
+}
+
+const ENTER = "animate-in fade-in slide-in-from-bottom-2 duration-300 motion-reduce:animate-none";
 
 export default function DeepSeekPanel({
   clientFirstName,
@@ -191,11 +205,11 @@ export default function DeepSeekPanel({
         </div>
       )}
 
-      <ul className="space-y-6">
+      <ul className="space-y-5">
         {messages.map((msg) =>
           msg.role === "user" ? (
-            <li key={msg.id} className="flex flex-col items-end">
-              <div className="max-w-[82%] rounded-2xl rounded-br-sm bg-white/[0.11] px-4 py-3 text-[15px] leading-relaxed text-white ring-1 ring-white/[0.16] backdrop-blur-md whitespace-pre-wrap break-words">
+            <li key={msg.id} className={`flex flex-col items-end ${ENTER}`}>
+              <div className="max-w-[82%] rounded-3xl rounded-br-lg bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 px-4 py-3 text-[15px] leading-relaxed text-white ring-1 ring-inset ring-white/20 shadow-[0_14px_34px_-14px_rgba(168,85,247,0.75)] whitespace-pre-wrap break-words">
                 {renderUserBody(msg.body)}
                 {msg.files && msg.files.length > 0 && (
                   <div className="mt-2 flex flex-col gap-2">
@@ -209,42 +223,47 @@ export default function DeepSeekPanel({
               </div>
             </li>
           ) : (
-            <li key={msg.id} className="flex flex-col items-start">
+            <li key={msg.id} className={`flex flex-col items-start ${ENTER}`}>
               {(() => {
+                const saved = parseSavedNotice(msg.body);
+                if (saved) return <SavedFileCards files={saved} />;
                 const parsed = parseDeepSeekAnswer(msg.body);
                 const cleanNotes = stripSimpleMarkdown(parsed.notes);
                 return (
-                  <div className="w-full max-w-[92%]">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5">
-                        <Sparkles className="h-3.5 w-3.5 text-cyan-300" />
-                        <span className="text-xs font-semibold text-white">AI</span>
-                        <span className="text-[11px] text-neutral-100">· private</span>
+                  <div className="w-full max-w-[92%] rounded-3xl rounded-tl-lg bg-gradient-to-br from-cyan-400/45 via-violet-500/25 to-white/[0.07] p-px shadow-[0_22px_60px_-28px_rgba(99,102,241,0.8)]">
+                    <div className="rounded-[23px] rounded-tl-[7px] bg-[#101017] bg-gradient-to-b from-white/[0.035] to-transparent px-4 pb-4 pt-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <AiOrb />
+                          <span className="bg-gradient-to-r from-cyan-200 to-violet-300 bg-clip-text text-sm font-bold text-transparent">AI</span>
+                          <span className="inline-flex items-center gap-1 rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-neutral-300 ring-1 ring-inset ring-white/10">
+                            <Lock className="h-2.5 w-2.5" /> Private
+                          </span>
+                        </div>
+                        {cleanNotes && (
+                          <button
+                            type="button"
+                            onClick={() => void copyNotes(msg.id, cleanNotes)}
+                            aria-label="Copy AI note"
+                            className="inline-flex min-h-11 -my-2 -mr-2 items-center gap-1.5 rounded-full px-3 text-[11px] font-medium text-neutral-400 transition hover:bg-white/10 hover:text-white active:scale-95"
+                          >
+                            {copiedId === msg.id ? (
+                              <>
+                                <Check className="h-3.5 w-3.5 text-emerald-300" /> Copied
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="h-3.5 w-3.5" /> Copy
+                              </>
+                            )}
+                          </button>
+                        )}
                       </div>
                       {cleanNotes && (
-                        <button
-                          type="button"
-                          onClick={() => void copyNotes(msg.id, cleanNotes)}
-                          aria-label="Copy AI note"
-                          className="inline-flex min-h-11 -my-2.5 items-center gap-1 rounded-full px-2.5 text-[11px] font-medium text-neutral-100 transition hover:bg-white/10 hover:text-white active:scale-95"
-                        >
-                          {copiedId === msg.id ? (
-                            <>
-                              <Check className="h-3.5 w-3.5 text-emerald-300" /> Copied
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="h-3.5 w-3.5" /> Copy
-                            </>
-                          )}
-                        </button>
+                        <p className="mt-2.5 whitespace-pre-wrap break-words text-[15px] leading-[1.65] text-neutral-100">
+                          {cleanNotes}
+                        </p>
                       )}
-                    </div>
-                    {cleanNotes && (
-                      <p className="mt-2 whitespace-pre-wrap break-words text-[15px] leading-[1.65] text-white">
-                        {cleanNotes}
-                      </p>
-                    )}
                     {parsed.reply !== null && (
                       <div className="mt-3.5 rounded-3xl bg-gradient-to-br from-cyan-400/75 via-violet-500/45 to-white/5 p-[1.5px] shadow-[0_18px_50px_rgba(34,211,238,0.10)]">
                         <div className="rounded-[22.5px] bg-[#111116] p-4">
@@ -294,6 +313,7 @@ export default function DeepSeekPanel({
                         </div>
                       </div>
                     )}
+                    </div>
                   </div>
                 );
               })()}
@@ -303,13 +323,21 @@ export default function DeepSeekPanel({
       </ul>
 
       {sending && (
-        <div className="flex items-center gap-2 py-2 text-xs text-white">
-          <Loader2 className="h-3.5 w-3.5 animate-spin text-cyan-300" /> Thinking…
+        <div role="status" className={`mt-5 flex items-center gap-2.5 ${ENTER}`}>
+          <AiOrb pulse />
+          <span className="flex items-center gap-1 rounded-full bg-white/[0.06] px-3.5 py-3 ring-1 ring-inset ring-white/10">
+            {["[animation-delay:-300ms]", "[animation-delay:-150ms]", ""].map((delay, i) => (
+              <span key={i} className={`h-1.5 w-1.5 animate-bounce rounded-full bg-cyan-300 motion-reduce:animate-none ${delay}`} />
+            ))}
+          </span>
+          <span className="sr-only">Thinking…</span>
         </div>
       )}
 
       {waitingForMac && (
-        <p role="status" className="px-1 text-sm text-cyan-200">Waiting for your Mac…</p>
+        <p role="status" className="mt-3 inline-flex items-center gap-2 self-start rounded-full bg-cyan-400/10 px-3.5 py-2 text-xs font-semibold text-cyan-200 ring-1 ring-inset ring-cyan-300/25">
+          <Laptop className="h-3.5 w-3.5 animate-pulse motion-reduce:animate-none" /> Waiting for your Mac…
+        </p>
       )}
 
       {error && (
