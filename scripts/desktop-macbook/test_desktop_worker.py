@@ -7,6 +7,7 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from desktop_worker import (
     DesktopError,
@@ -18,6 +19,7 @@ from desktop_worker import (
     run_cycle,
     run_job,
     save_file,
+    share_instagram,
 )
 
 
@@ -442,6 +444,56 @@ class TestPostToInstagram(unittest.TestCase):
                     wait_seconds=0,
                 )
         self.assertEqual(stage_called, [])
+
+
+class TestShareInstagram(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_calls_share_fn_under_lock(self):
+        lock_path = Path(self.tmp.name) / "test.lock"
+        calls = []
+
+        def fake_share():
+            calls.append(True)
+            return "shared ok"
+
+        result = share_instagram(
+            share_fn=fake_share, lock_path=lock_path,
+        )
+        self.assertEqual(result, "shared ok")
+        self.assertEqual(len(calls), 1)
+
+    def test_lock_held_raises_without_calling_share(self):
+        lock_path = Path(self.tmp.name) / "held.lock"
+        share_called = []
+
+        def fake_share():
+            share_called.append(True)
+            return "should not reach"
+
+        with open(lock_path, "w") as blocker:
+            fcntl.flock(blocker.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            with self.assertRaises(DesktopError):
+                share_instagram(
+                    share_fn=fake_share,
+                    lock_path=lock_path,
+                    wait_seconds=0,
+                )
+        self.assertEqual(share_called, [])
+
+
+class TestRunJobInstagramShare(unittest.TestCase):
+    def test_instagram_share_op(self):
+        with patch("desktop_worker.share_instagram", return_value="shared ok"):
+            ok, text = run_job(
+                Path("/tmp"), {"op": "instagram_share"}, lambda u: b"",
+            )
+        self.assertTrue(ok)
+        self.assertEqual(text, "shared ok")
 
 
 class TestRunCycle(unittest.TestCase):

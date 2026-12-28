@@ -6,6 +6,7 @@ import {
   desktopFileId,
   followUpOps,
   isUnsentDesktopPromise,
+  guardShareOps,
   DESKTOP_MAX_OPS,
   DESKTOP_MAX_DEPTH,
   DESKTOP_RESULT_MAX,
@@ -238,6 +239,24 @@ describe("parseDesktopOps", () => {
     const result = parseDesktopOps(input);
     expect(result.ops).toEqual([{ op: "instagram", path: "a.mp4", caption: "First" }]);
   });
+
+  it("parses a valid instagram_share op", () => {
+    const input = '<<<DESKTOP>>>\n[{"op":"instagram_share"}]\n<<<END_DESKTOP>>>';
+    const result = parseDesktopOps(input);
+    expect(result.ops).toEqual([{ op: "instagram_share" }]);
+  });
+
+  it("drops instagram_share when an instagram op is in the same block", () => {
+    const input = '<<<DESKTOP>>>\n[{"op":"instagram_share"},{"op":"instagram","path":"a.mp4","caption":"Hi"}]\n<<<END_DESKTOP>>>';
+    const result = parseDesktopOps(input);
+    expect(result.ops).toEqual([{ op: "instagram", path: "a.mp4", caption: "Hi" }]);
+  });
+
+  it("allows at most one instagram_share per block", () => {
+    const input = '<<<DESKTOP>>>\n[{"op":"instagram_share"},{"op":"instagram_share"}]\n<<<END_DESKTOP>>>';
+    const result = parseDesktopOps(input);
+    expect(result.ops).toEqual([{ op: "instagram_share" }]);
+  });
 });
 
 describe("desktopAccessAllowed", () => {
@@ -328,6 +347,16 @@ describe("followUpOps", () => {
       { op: "list", path: "b" },
     ]);
   });
+
+  it("drops instagram_share ops when anySucceeded is true", () => {
+    const ops = [
+      { op: "instagram_share" as const },
+      { op: "list" as const, path: "b" },
+    ];
+    expect(followUpOps(ops, true)).toEqual([
+      { op: "list", path: "b" },
+    ]);
+  });
 });
 
 describe("isUnsentDesktopPromise", () => {
@@ -357,6 +386,38 @@ describe("isUnsentDesktopPromise", () => {
 
   it("returns true for posting to Instagram on desktop", () => {
     expect(isUnsentDesktopPromise("Posting it to Instagram now.")).toBe(true);
+  });
+
+  it("returns true for sharing it now", () => {
+    expect(isUnsentDesktopPromise("Sharing it now.")).toBe(true);
+  });
+
+  it("returns true for I'll share it", () => {
+    expect(isUnsentDesktopPromise("I'll share it for you.")).toBe(true);
+  });
+});
+
+describe("guardShareOps", () => {
+  it("keeps instagram_share when owner message contains share", () => {
+    const ops = [{ op: "instagram_share" as const }];
+    expect(guardShareOps(ops, "click Share for me!")).toEqual([{ op: "instagram_share" }]);
+  });
+
+  it("removes instagram_share when owner message has no share word", () => {
+    const ops = [{ op: "instagram_share" as const }];
+    expect(guardShareOps(ops, "list my desktop")).toEqual([]);
+  });
+
+  it("removes instagram_share when the message names a video to set up", () => {
+    const ops = [{ op: "instagram_share" as const }];
+    expect(guardShareOps(ops, "post 12-28-2026.mov to Instagram")).toEqual([]);
+    expect(guardShareOps(ops, "share clip.mp4 on Instagram")).toEqual([]);
+    expect(guardShareOps(ops, "ok post it")).toEqual(ops);
+  });
+
+  it("keeps non-share ops regardless of message", () => {
+    const ops = [{ op: "list" as const, path: "a" }];
+    expect(guardShareOps(ops, "list my desktop")).toEqual([{ op: "list", path: "a" }]);
   });
 });
 

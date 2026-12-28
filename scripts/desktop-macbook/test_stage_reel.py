@@ -1,7 +1,10 @@
 """Tests for stage_reel — no real adb calls."""
 from __future__ import annotations
 
+import json
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import reel_ui
@@ -182,6 +185,131 @@ class TestCrossPostingOff(unittest.TestCase):
         # Only the switch itself (centre 50,550) is tapped, never the dialog button.
         taps = [c for c in device.calls if "tap" in c]
         self.assertEqual(taps, [("shell", "input", "tap", "50", "550")])
+
+
+class TestShareReel(unittest.TestCase):
+    """Tests for share_reel — no real adb calls."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.state_file = Path(self.tmp.name) / "staged_reel.json"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _write_state(self, caption="my caption"):
+        self.state_file.write_text(
+            json.dumps({"caption": caption, "at": 1234567890})
+        )
+
+    @patch.object(stage_reel, "cross_posting_off")
+    def test_missing_state_file_raises_no_adb(self, _mock_cross):
+        device = FakeDevice()
+        with self.assertRaises(stage_reel.StageError):
+            stage_reel.share_reel(
+                device=device, state_file=self.state_file,
+            )
+        self.assertEqual(device.calls, [])
+
+    @patch.object(stage_reel, "cross_posting_off")
+    def test_caption_mismatch_raises_no_tap(self, _mock_cross):
+        self._write_state("my caption")
+        device = FakeDevice()
+        box = _make_node(
+            rid="caption_input_text_view",
+            text="different caption",
+            bounds=(0, 0, 500, 100),
+        )
+        share = _make_node(
+            rid="share_button",
+            bounds=(0, 100, 200, 200),
+        )
+        device._node_queue.append([box, share])
+        with self.assertRaises(stage_reel.StageError):
+            stage_reel.share_reel(
+                device=device, state_file=self.state_file,
+            )
+        tap_calls = [c for c in device.calls if "tap" in c]
+        self.assertEqual(len(tap_calls), 0)
+
+    @patch.object(stage_reel, "cross_posting_off")
+    def test_dry_run_no_tap_keeps_file(self, _mock_cross):
+        self._write_state("my caption")
+        device = FakeDevice()
+        box = _make_node(
+            rid="caption_input_text_view",
+            text="my caption",
+            bounds=(0, 0, 500, 100),
+        )
+        share = _make_node(
+            rid="share_button",
+            bounds=(0, 100, 200, 200),
+        )
+        device._node_queue.append([box, share])
+        device._node_queue.append([share])
+        result = stage_reel.share_reel(
+            device=device, state_file=self.state_file, dry_run=True,
+        )
+        self.assertEqual(result, "Dry run: ready to share.")
+        tap_calls = [c for c in device.calls if "tap" in c]
+        self.assertEqual(len(tap_calls), 0)
+        self.assertTrue(self.state_file.exists())
+
+    @patch.object(stage_reel, "cross_posting_off")
+    def test_success_taps_once_removes_file(self, _mock_cross):
+        self._write_state("my caption")
+        device = FakeDevice()
+        box = _make_node(
+            rid="caption_input_text_view",
+            text="my caption",
+            bounds=(0, 0, 500, 100),
+        )
+        share = _make_node(
+            rid="share_button",
+            bounds=(0, 100, 200, 200),
+        )
+        feed_tab = _make_node(
+            rid="feed_tab",
+            bounds=(0, 0, 100, 100),
+        )
+        device._node_queue.append([box, share])
+        device._node_queue.append([share])
+        device._node_queue.append([feed_tab])
+        result = stage_reel.share_reel(
+            device=device, state_file=self.state_file,
+        )
+        self.assertEqual(
+            result,
+            "Shared. Your Reel is posting on @therickshawhaha now.",
+        )
+        tap_calls = [c for c in device.calls if "tap" in c]
+        self.assertEqual(len(tap_calls), 1)
+        self.assertEqual(tap_calls[0], ("shell", "input", "tap", "100", "150"))
+        self.assertFalse(self.state_file.exists())
+
+    @patch.object(stage_reel, "cross_posting_off")
+    def test_no_confirmation_raises_after_one_tap(self, _mock_cross):
+        self._write_state("my caption")
+        device = FakeDevice()
+        box = _make_node(
+            rid="caption_input_text_view",
+            text="my caption",
+            bounds=(0, 0, 500, 100),
+        )
+        share = _make_node(
+            rid="share_button",
+            bounds=(0, 100, 200, 200),
+        )
+        device._node_queue.append([box, share])
+        device._node_queue.append([share])
+        for _ in range(30):
+            device._node_queue.append([share])
+        with self.assertRaises(stage_reel.StageError):
+            stage_reel.share_reel(
+                device=device, state_file=self.state_file,
+            )
+        tap_calls = [c for c in device.calls if "tap" in c]
+        self.assertEqual(len(tap_calls), 1)
 
 
 if __name__ == "__main__":

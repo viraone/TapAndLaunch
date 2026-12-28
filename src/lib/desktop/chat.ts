@@ -214,9 +214,13 @@ export async function answerDesktopBatch(
     return;
   }
 
-  if (jobs.every((j) => j.op === "instagram")) {
+  if (jobs.every((j) => j.op === "instagram" || j.op === "instagram_share")) {
     await insertAssistantMessage(
-      jobs.map((j) => (j.status === "done" ? (j.result ?? "") : `Couldn't set up the Instagram post: ${j.result ?? ""}`)).join("\n")
+      jobs.map((j) => {
+        if (j.status === "done") return j.result ?? "";
+        if (j.op === "instagram_share") return `Couldn't share the Reel: ${j.result ?? ""}`;
+        return `Couldn't set up the Instagram post: ${j.result ?? ""}`;
+      }).join("\n")
     );
     return;
   }

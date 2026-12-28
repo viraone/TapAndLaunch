@@ -7,7 +7,7 @@ import { SendDeepSeekMessageSchema, type OwnerAiMessageView } from "@/lib/client
 import { parseDeepSeekOpenItemOps, type OpenItemView } from "@/lib/client-requests/open-items";
 import { loadOwnerChatContext } from "@/lib/desktop/chat";
 import { queueDesktopJobs, hasPendingDesktopJobs, expireDesktopJobs } from "@/lib/desktop/jobs";
-import { parseDesktopOps, desktopAccessAllowed, isUnsentDesktopPromise } from "@/lib/desktop/ops";
+import { parseDesktopOps, desktopAccessAllowed, isUnsentDesktopPromise, guardShareOps } from "@/lib/desktop/ops";
 import { isOwnAiFilePath, aiMessageBody } from "@/lib/client-requests/ai-files";
 
 async function toView(row: { id: string; role: "user" | "assistant"; body: string; created_at: string; files?: { name: string; type: string; size: number; path: string }[] | null }): Promise<OwnerAiMessageView> {
@@ -173,6 +173,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ app
   }
 
   let desktop = parseDesktopOps(reply);
+  desktop.ops = guardShareOps(desktop.ops, body);
   let { cleanText, ops } = parseDeepSeekOpenItemOps(desktop.cleanText);
 
   if (desktopOn && desktop.ops.length === 0 && isUnsentDesktopPromise(cleanText)) {
@@ -194,6 +195,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ app
         timeoutMs: 45_000,
       });
       const retryDesktop = parseDesktopOps(retryReply);
+      retryDesktop.ops = guardShareOps(retryDesktop.ops, body);
       const retryParsed = parseDeepSeekOpenItemOps(retryDesktop.cleanText);
       if (retryDesktop.ops.length > 0 || !isUnsentDesktopPromise(retryParsed.cleanText)) {
         reply = retryReply;

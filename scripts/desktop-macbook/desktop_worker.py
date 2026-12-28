@@ -7,6 +7,7 @@ strictly inside the Desktop folder (~/Desktop by default).
 """
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 import fcntl
 import json
@@ -192,17 +193,9 @@ def find_video(root: Path, rel: str) -> Path:
     raise DesktopError(f"I couldn't find {rel} on your Desktop.")
 
 
-def post_to_instagram(
-    root: Path,
-    rel: str,
-    caption: str,
-    stage_fn=None,
-    lock_path: Path | None = None,
-    wait_seconds: float = 60,
-) -> str:
-    """Stage a video for Instagram, holding the emulator lock."""
-    video = find_video(root, rel)
-    stage = stage_fn or stage_reel.stage_reel
+@contextlib.contextmanager
+def emulator_lock(lock_path: Path | None = None, wait_seconds: float = 60):
+    """Hold the emulator lock, yielding once acquired."""
     path = lock_path or INSTAGRAM_LOCK
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w") as lock_file:
@@ -218,7 +211,33 @@ def post_to_instagram(
                         "Try again in a minute."
                     )
                 time.sleep(0.5)
+        yield
+
+
+def post_to_instagram(
+    root: Path,
+    rel: str,
+    caption: str,
+    stage_fn=None,
+    lock_path: Path | None = None,
+    wait_seconds: float = 60,
+) -> str:
+    """Stage a video for Instagram, holding the emulator lock."""
+    video = find_video(root, rel)
+    stage = stage_fn or stage_reel.stage_reel
+    with emulator_lock(lock_path, wait_seconds):
         return stage(video, caption)
+
+
+def share_instagram(
+    share_fn=None,
+    lock_path: Path | None = None,
+    wait_seconds: float = 60,
+) -> str:
+    """Share a staged Reel on Instagram, holding the emulator lock."""
+    share = share_fn or stage_reel.share_reel
+    with emulator_lock(lock_path, wait_seconds):
+        return share()
 
 
 def run_job(root: Path, job: dict, download_fn) -> tuple[bool, str]:
@@ -239,6 +258,8 @@ def run_job(root: Path, job: dict, download_fn) -> tuple[bool, str]:
             if not caption.strip():
                 return False, "There was no caption to type."
             return True, post_to_instagram(root, job["path"], caption)
+        elif op == 'instagram_share':
+            return True, share_instagram()
         else:
             return False, f"Unknown operation: {op}"
     except DesktopError as exc:

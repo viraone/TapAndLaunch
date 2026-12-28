@@ -1,6 +1,7 @@
 """Set up an Instagram Reel on the Android emulator, stopping before Share."""
 from __future__ import annotations
 
+import json
 import os
 import re
 import shlex
@@ -25,6 +26,7 @@ SHARE_ACTIVITY = (
     "com.instagram.android/"
     "com.instagram.share.handleractivity.ReelShareHandlerActivity"
 )
+STATE_FILE = Path.home() / '.config/rickshaw-desktop/staged_reel.json'
 
 
 class StageError(RuntimeError):
@@ -155,7 +157,7 @@ def open_profile(device: Device) -> None:
     ):
         raise StageError(
             "Instagram already has a post waiting for Share. "
-            "Share or discard it on the emulator, then ask again.",
+            "Tell me to share it, or discard it on the emulator, then ask again.",
         )
     for _ in range(5):
         profile = next(
@@ -310,6 +312,7 @@ def stage_reel(
     video: Path,
     caption: str,
     device: Device | None = None,
+    state_file: Path | None = None,
 ) -> str:
     """Set up a Reel on the emulator and return a confirmation message."""
     caption = reel_ui.clean_caption(caption)
@@ -341,10 +344,85 @@ def stage_reel(
     device.swipe(540, 600, 540, 2000)
     device.pause(1)
     device.swipe(540, 600, 540, 2000)
+    path = state_file or STATE_FILE
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"caption": caption, "at": int(time.time())}))
     return (
         "Your Reel is set up on the emulator for @therickshawhaha "
         "with the caption typed in. Threads and Facebook are off for "
-        "this post. Check it and tap Share."
+        "this post. Check it, then tell me to share it or tap Share yourself."
+    )
+
+
+def share_reel(
+    device: Device | None = None,
+    state_file: Path | None = None,
+    dry_run: bool = False,
+) -> str:
+    """Share a previously staged Reel on the emulator."""
+    path = state_file or STATE_FILE
+    try:
+        data = json.loads(path.read_text())
+    except (OSError, json.JSONDecodeError):
+        raise StageError(
+            "I only share a Reel that I set up. "
+            "Ask me to set one up first, or tap Share yourself."
+        )
+    caption = data.get("caption")
+    if not isinstance(caption, str) or not caption:
+        raise StageError(
+            "I only share a Reel that I set up. "
+            "Ask me to set one up first, or tap Share yourself."
+        )
+    device = device or Device(find_serial())
+    device.adb(
+        'shell', 'monkey', '-p', PACKAGE,
+        '-c', 'android.intent.category.LAUNCHER', '1',
+    )
+    device.pause(6)
+    device.swipe(540, 600, 540, 2000)
+    device.pause(1)
+    device.swipe(540, 600, 540, 2000)
+    device.pause(2)
+    nodes = device.nodes()
+    box = reel_ui.find(nodes, rid='caption_input_text_view')
+    if box is None or reel_ui.find(nodes, rid='share_button') is None:
+        raise StageError(
+            "There's no Reel waiting for Share on the emulator."
+        )
+    if not reel_ui.same_caption(box.text, caption):
+        raise StageError(
+            "The Reel on the emulator has a different caption "
+            "from the one I set up, so I didn't share it. "
+            "Check it and tap Share yourself."
+        )
+    cross_posting_off(device)
+    nodes = device.nodes()
+    share = reel_ui.find(nodes, rid='share_button')
+    if share is None or not reel_ui.visible(share):
+        raise StageError(
+            "I couldn't find the Share button. Check the emulator."
+        )
+    if dry_run:
+        return 'Dry run: ready to share.'
+    x, y = reel_ui.center(share)
+    device.adb('shell', 'input', 'tap', str(x), str(y))
+    path.unlink(missing_ok=True)
+    for _ in range(30):
+        device.pause(3)
+        nodes = device.nodes()
+        if (
+            reel_ui.find(nodes, rid='feed_tab') is not None
+            and reel_ui.visible(reel_ui.find(nodes, rid='feed_tab'))
+            or reel_ui.find(nodes, rid='profile_tab') is not None
+            and reel_ui.visible(reel_ui.find(nodes, rid='profile_tab'))
+        ) and reel_ui.find(nodes, rid='share_button') is None:
+            return (
+                'Shared. Your Reel is posting on @therickshawhaha now.'
+            )
+    raise StageError(
+        "I tapped Share but couldn't confirm it went out. "
+        "Check Instagram before asking again."
     )
 
 

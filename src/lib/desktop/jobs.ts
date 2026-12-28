@@ -19,7 +19,7 @@ export interface RecentClientFile extends DesktopFileRef {
 
 export interface WorkerDesktopJob {
   id: string;
-  op: "list" | "read" | "save" | "instagram";
+  op: "list" | "read" | "save" | "instagram" | "instagram_share";
   path: string;
   fileName: string | null;
   caption: string | null;
@@ -127,6 +127,16 @@ export async function queueDesktopJobs(
         depth: input.depth,
         status: "queued",
       });
+    } else if (op.op === "instagram_share") {
+      rows.push({
+        app_id: input.appId,
+        owner_id: input.ownerId,
+        batch_id: batchId,
+        op: "instagram_share",
+        path: "",
+        depth: input.depth,
+        status: "queued",
+      });
     } else {
       const file = input.files.find((f) => f.id === op.file);
       if (!file) {
@@ -192,7 +202,7 @@ export async function claimDesktopJobs(
     }
     jobs.push({
       id: row.id,
-      op: row.op as "list" | "read" | "save" | "instagram",
+      op: row.op as "list" | "read" | "save" | "instagram" | "instagram_share",
       path: row.path,
       fileName: row.file_name ?? null,
       caption: row.caption ?? null,

@@ -147,6 +147,31 @@ describe("queueDesktopJobs", () => {
     expect(row.path).toBe("videos/clip.mp4");
     expect(row.caption).toBe("Check this out");
   });
+
+  it("queues an instagram_share op with empty path", async () => {
+    let insertedRows: unknown[] = [];
+    const admin = makeFakeAdmin({
+      insert: (rows: unknown[]) => {
+        insertedRows = rows;
+        return Promise.resolve({ error: null });
+      },
+    });
+
+    const result = await queueDesktopJobs(admin, {
+      appId: "app1",
+      ownerId: "owner1",
+      ops: [{ op: "instagram_share" }],
+      depth: 1,
+      files,
+    });
+
+    expect(result.queued).toBe(1);
+    expect(result.problems).toEqual([]);
+    expect(insertedRows).toHaveLength(1);
+    const row = insertedRows[0] as Record<string, unknown>;
+    expect(row.op).toBe("instagram_share");
+    expect(row.path).toBe("");
+  });
 });
 
 describe("listRecentClientFiles", () => {

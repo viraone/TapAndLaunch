@@ -2,7 +2,8 @@ export type DesktopOp =
   | { op: "list"; path: string }
   | { op: "read"; path: string }
   | { op: "save"; file: string; folder: string }
-  | { op: "instagram"; path: string; caption: string };
+  | { op: "instagram"; path: string; caption: string }
+  | { op: "instagram_share" };
 
 export interface DesktopFileRef {
   id: string;
@@ -17,6 +18,17 @@ export const DESKTOP_MAX_DEPTH = 3;
 export const DESKTOP_RESULT_MAX = 20000;
 export const DESKTOP_JOB_TTL_MS = 10 * 60 * 1000;
 export const INSTAGRAM_CAPTION_MAX = 2200;
+
+export const SHARE_WORDS = /\b(share|publish|post (it|this|that|the reel|now))\b/i;
+// Naming a video means "set this one up", never "publish the one that is waiting".
+const VIDEO_NAME = /\.(mp4|mov|m4v)\b/i;
+
+export function guardShareOps(ops: DesktopOp[], ownerMessage: string): DesktopOp[] {
+  if (SHARE_WORDS.test(ownerMessage) && !VIDEO_NAME.test(ownerMessage)) {
+    return ops;
+  }
+  return ops.filter((o) => o.op !== "instagram_share");
+}
 
 export function normalizeDesktopPath(input: unknown): string | null {
   if (typeof input !== "string") {
@@ -84,6 +96,7 @@ export function parseDesktopOps(raw: string): { cleanText: string; ops: DesktopO
       continue;
     }
     let hasInstagram = false;
+    let hasInstagramShare = false;
     for (const item of parsed) {
       if (ops.length >= DESKTOP_MAX_OPS) {
         break;
@@ -137,8 +150,20 @@ export function parseDesktopOps(raw: string): { cleanText: string; ops: DesktopO
         }
         hasInstagram = true;
         ops.push({ op: "instagram", path: normalized, caption: trimmedCaption });
+      } else if (obj.op === "instagram_share") {
+        if (hasInstagramShare) {
+          continue;
+        }
+        hasInstagramShare = true;
+        ops.push({ op: "instagram_share" });
       }
     }
+  }
+
+  const hasInstagramOp = ops.some((o) => o.op === "instagram");
+  if (hasInstagramOp) {
+    const filtered = ops.filter((o) => o.op !== "instagram_share");
+    return { cleanText: cleanText.trim(), ops: filtered };
   }
 
   return { cleanText: cleanText.trim(), ops };
@@ -174,7 +199,7 @@ export function followUpOps(ops: DesktopOp[], anySucceeded: boolean): DesktopOp[
 
 export function isUnsentDesktopPromise(text: string): boolean {
   // "Posting it now" is a promise; general talk about posting on Instagram is not.
-  if (/\b(posting (it|this|that)|(i'll|i will|let me) (post|set up) (it|this|that))\b/i.test(text)) {
+  if (/\b(posting (it|this|that)|(i'll|i will|let me) (post|set up) (it|this|that)|sharing it now|i'll share it)\b/i.test(text)) {
     return true;
   }
   const mentionsMac = /\b(desktop|mac|folder|emulator)\b/i.test(text);
