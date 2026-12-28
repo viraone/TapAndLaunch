@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
-import { queueDesktopJobs, claimDesktopJobs } from "./jobs";
+import { queueDesktopJobs, claimDesktopJobs, listRecentClientFiles } from "./jobs";
 import type { RecentClientFile } from "./jobs";
 
 function makeFakeAdmin(overrides: Record<string, unknown> = {}): SupabaseClient<Database> {
@@ -61,6 +61,45 @@ describe("queueDesktopJobs", () => {
     expect(row.op).toBe("save");
   });
 
+  it("saves an AI-chat attachment by its short id", async () => {
+    let insertedRows: unknown[] = [];
+    const admin = makeFakeAdmin({
+      insert: (rows: unknown[]) => {
+        insertedRows = rows;
+        return Promise.resolve({ error: null });
+      },
+    });
+
+    const aiFiles: RecentClientFile[] = [
+      {
+        id: "msg12345-0",
+        name: "screenshot.png",
+        type: "image/png",
+        size: 2048,
+        submittedAt: "2025-06-01T12:00:00Z",
+        path: "app1/chat/screenshot.png",
+        label: "attached by Viradeth in the AI chat",
+      },
+    ];
+
+    const result = await queueDesktopJobs(admin, {
+      appId: "app1",
+      ownerId: "owner1",
+      ops: [{ op: "save", file: "msg12345-0", folder: "screenshots" }],
+      depth: 0,
+      files: aiFiles,
+    });
+
+    expect(result.queued).toBe(1);
+    expect(result.problems).toEqual([]);
+    expect(insertedRows).toHaveLength(1);
+    const row = insertedRows[0] as Record<string, unknown>;
+    expect(row.file_path).toBe("app1/chat/screenshot.png");
+    expect(row.file_name).toBe("screenshot.png");
+    expect(row.path).toBe("screenshots");
+    expect(row.op).toBe("save");
+  });
+
   it("reports an unknown id as a problem and inserts no row", async () => {
     let insertedRows: unknown[] | null = null;
     const admin = makeFakeAdmin({
@@ -81,6 +120,114 @@ describe("queueDesktopJobs", () => {
     expect(result.queued).toBe(0);
     expect(result.problems).toContain("I couldn't find that file.");
     expect(insertedRows).toBeNull();
+  });
+});
+
+describe("listRecentClientFiles", () => {
+  it("includes AI-chat attachments when userId is given", async () => {
+    const admin = {
+      from: (table: string) => {
+        if (table === "owner_ai_chat_messages") {
+          return {
+            select: () => ({
+              eq: () => ({
+                eq: () => ({
+                  eq: () => ({
+                    order: () => ({
+                      limit: () =>
+                        Promise.resolve({
+                          data: [
+                            {
+                              id: "msg12345-aaaa-bbbb-cccc",
+                              files: [
+                                {
+                                  name: "screenshot.png",
+                                  type: "image/png",
+                                  size: 2048,
+                                  path: "app1/chat/screenshot.png",
+                                },
+                              ],
+                              created_at: "2025-06-01T12:00:00Z",
+                            },
+                          ],
+                          error: null,
+                        }),
+                    }),
+                  }),
+                }),
+              }),
+            }),
+          };
+        }
+        return {
+          select: () => ({
+            eq: () => ({
+              in: () => ({
+                not: () => ({
+                  is: () => ({
+                    order: () => ({
+                      limit: () =>
+                        Promise.resolve({ data: [], error: null }),
+                    }),
+                  }),
+                }),
+              }),
+            }),
+          }),
+        };
+      },
+    } as unknown as SupabaseClient<Database>;
+
+    const result = await listRecentClientFiles(admin, "app1", "user1");
+
+    expect(result).toHaveLength(1);
+    expect(result[0].id).toBe("msg12345-0");
+    expect(result[0].name).toBe("screenshot.png");
+    expect(result[0].label).toBe("attached by Viradeth in the AI chat");
+    expect(result[0].path).toBe("app1/chat/screenshot.png");
+  });
+
+  it("returns only client-request files when userId is omitted", async () => {
+    const admin = {
+      from: () => ({
+        select: () => ({
+          eq: () => ({
+            in: () => ({
+              not: () => ({
+                is: () => ({
+                  order: () => ({
+                    limit: () =>
+                      Promise.resolve({
+                        data: [
+                          {
+                            id: "req-1",
+                            files: [
+                              {
+                                name: "doc.pdf",
+                                type: "application/pdf",
+                                size: 512,
+                                path: "app1/req1/doc.pdf",
+                              },
+                            ],
+                            submitted_at: "2025-05-01T00:00:00Z",
+                          },
+                        ],
+                        error: null,
+                      }),
+                  }),
+                }),
+              }),
+            }),
+          }),
+        }),
+      }),
+    } as unknown as SupabaseClient<Database>;
+
+    const result = await listRecentClientFiles(admin, "app1");
+
+    expect(result).toHaveLength(1);
+    expect(result[0].name).toBe("doc.pdf");
+    expect(result[0].label).toBeUndefined();
   });
 });
 

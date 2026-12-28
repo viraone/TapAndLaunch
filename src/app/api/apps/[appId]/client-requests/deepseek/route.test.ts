@@ -20,9 +20,13 @@ vi.mock("@/lib/org", () => ({
   isAppEditor: vi.fn(),
 }));
 
-vi.mock("@/lib/client-requests/config", () => ({
-  isClientRequestsApp: vi.fn(),
-}));
+vi.mock("@/lib/client-requests/config", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/client-requests/config")>();
+  return {
+    ...actual,
+    isClientRequestsApp: vi.fn(),
+  };
+});
 
 vi.mock("@/lib/ai/deepseek", () => ({
   askDeepSeek: vi.fn(),

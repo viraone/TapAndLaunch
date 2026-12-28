@@ -14,6 +14,7 @@ export type DesktopJobRow = Database["public"]["Tables"]["desktop_jobs"]["Row"];
 
 export interface RecentClientFile extends DesktopFileRef {
   path: string;
+  label?: string;
 }
 
 export interface WorkerDesktopJob {
@@ -29,7 +30,38 @@ const SIGNED_URL_SECONDS = 600;
 export async function listRecentClientFiles(
   admin: SupabaseClient<Database>,
   appId: string,
+  userId?: string,
 ): Promise<RecentClientFile[]> {
+  const result: RecentClientFile[] = [];
+
+  if (userId) {
+    const { data: chatData, error: chatError } = await admin
+      .from("owner_ai_chat_messages")
+      .select("id, files, created_at")
+      .eq("app_id", appId)
+      .eq("role", "user")
+      .eq("created_by", userId)
+      .order("created_at", { ascending: false })
+      .limit(15);
+    if (chatError) throw new Error(chatError.message);
+
+    for (const row of chatData ?? []) {
+      const files = parseClientRequestFiles(row.files);
+      for (let i = 0; i < files.length; i++) {
+        const f = files[i];
+        result.push({
+          id: row.id.slice(0, 8) + "-" + i,
+          name: f.name,
+          type: f.type,
+          size: f.size,
+          submittedAt: row.created_at!,
+          path: f.path,
+          label: "attached by Viradeth in the AI chat",
+        });
+      }
+    }
+  }
+
   const { data, error } = await admin
     .from("client_requests")
     .select("id, files, submitted_at")
@@ -41,7 +73,6 @@ export async function listRecentClientFiles(
     .limit(15);
   if (error) throw new Error(error.message);
 
-  const result: RecentClientFile[] = [];
   for (const row of data ?? []) {
     const files = parseClientRequestFiles(row.files);
     for (let i = 0; i < files.length; i++) {

@@ -708,6 +708,7 @@ export interface Database {
           app_id: string;
           role: "user" | "assistant";
           body: string;
+          files: ClientRequestFile[];
           created_by: string | null;
           private_to: string | null;
           created_at: string;

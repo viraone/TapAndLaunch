@@ -16,6 +16,8 @@ import type { ChatFileView, OwnerChatMessage } from "@/lib/client-requests/chat-
 import { keepFileUrls, type FileUrlCache } from "@/lib/client-requests/stable-urls";
 import { displayFileName } from "@/lib/client-requests/file-label";
 import { CLIENT_REQUEST_TYPE_HINT, resolveClientRequestType } from "@/lib/client-requests/validation";
+import { AI_FILE_ACCEPT } from "@/lib/client-requests/ai-files";
+import { useAiAttachments } from "./useAiAttachments";
 import { getLatestOwnerReplyAt, shouldShowSuggestedReply } from "@/lib/client-requests/suggested-reply";
 import { ChangeCard } from "./ChangeCard";
 import { isFlyerImageFile } from "@/lib/client-requests/flyer-caption";
@@ -138,6 +140,7 @@ export function RequestsManager({
   const [openItems, setOpenItems] = useState<OpenItemView[]>([]);
   const [openItemsLoading, setOpenItemsLoading] = useState(false);
   const [openItemsError, setOpenItemsError] = useState<string | null>(null);
+  const attach = useAiAttachments(appId);
 
   // The owner's browser needs the same direct-to-Supabase upload the client's form uses.
   const supabase = useMemo(
@@ -319,13 +322,21 @@ export function RequestsManager({
     }
   }
 
-  async function sendDeepSeek(text: string): Promise<boolean> {
+  async function sendDeepSeek(text: string, withFiles = false): Promise<boolean> {
     const trimmed = text.trim();
-    if (!trimmed || dsSending) return false;
+    if ((!trimmed && (!withFiles || attach.files.length === 0)) || dsSending) return false;
     setDsSending(true);
     setDsError(null);
     try {
+      let uploadedFiles: Awaited<ReturnType<typeof attach.upload>> = null;
+      if (withFiles && attach.files.length > 0) {
+        uploadedFiles = await attach.upload();
+        if (uploadedFiles === null) return false;
+      }
       const payload: SendDeepSeekMessageBody = { body: trimmed };
+      if (uploadedFiles && uploadedFiles.length > 0) {
+        (payload as Record<string, unknown>).files = uploadedFiles;
+      }
       const res = await fetch(`/api/apps/${appId}/client-requests/deepseek`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -355,6 +366,7 @@ export function RequestsManager({
       }
       setDsWaiting(Boolean(body?.desktopPending));
       setDsDraft("");
+      if (withFiles) attach.clear();
       return true;
     } catch {
       setDsError("Couldn't reach AI.");
@@ -381,7 +393,13 @@ export function RequestsManager({
   }
 
   useDesktopPoll(appId, dsWaiting, ({ messages, desktopPending }) => {
-    setDsMessages(messages);
+    // Keep the links already on screen, or each check would reload pictures and restart a playing video.
+    setDsMessages((previous) =>
+      messages.map((message) => {
+        const files = previous.find((old) => old.id === message.id)?.files;
+        return files ? { ...message, files } : message;
+      })
+    );
     setDsWaiting(desktopPending);
   });
 
@@ -1149,11 +1167,12 @@ export function RequestsManager({
             e.preventDefault();
             if (chatMode === "deepseek") {
               const trimmed = dsDraft.trim();
-              if (!trimmed) return;
+              const hasAttachFiles = attach.files.length > 0;
+              if (!trimmed && !hasAttachFiles) return;
               const text = dsQuotes.length > 0
                 ? attachQuoteToDeepSeekBody(formatQuotedMessagesText(dsQuotes), trimmed, clientFirstName, DEEPSEEK_MAX_BODY)
                 : trimmed;
-              void sendDeepSeek(text).then((sent) => {
+              void sendDeepSeek(text, true).then((sent) => {
                 if (sent) setDsQuotes([]);
               });
             } else {
@@ -1219,6 +1238,36 @@ export function RequestsManager({
                   onDismiss={() => setDsQuotes([])}
                 />
               )}
+              {chatMode === "deepseek" && (attach.files.length > 0 || attach.error) && (
+                <div className="px-3 pt-2">
+                    {attach.files.length > 0 && (
+                      <ul className="mb-2 flex flex-wrap gap-1.5">
+                        {attach.files.map((file, index) => (
+                          <li
+                            key={`${file.name}-${file.size}-${index}`}
+                            className="flex min-w-0 max-w-full items-center gap-1.5 rounded-full bg-white/10 py-1 pl-3 pr-1.5 text-xs font-medium text-neutral-300"
+                          >
+                            <span className="truncate">{displayFileName(file.name, file.type)}</span>
+                            <button
+                              type="button"
+                              onClick={() => attach.remove(index)}
+                              disabled={dsSending}
+                              aria-label={`Remove ${file.name}`}
+                              className="grid h-11 w-11 -my-2 -mr-1.5 shrink-0 place-items-center rounded-full text-neutral-400 transition hover:bg-white/10 hover:text-white disabled:opacity-50"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {attach.error && (
+                      <p role="alert" className="mb-2 text-sm text-red-400">
+                        {attach.error}
+                      </p>
+                    )}
+                </div>
+              )}
               <div className="flex items-end gap-1.5 p-1.5">
               {chatMode === "noah" && (
                 <>
@@ -1263,10 +1312,37 @@ export function RequestsManager({
               )}
               {chatMode === "deepseek" && (
                 <>
+                  <input
+                    type="file"
+                    multiple
+                    accept={AI_FILE_ACCEPT}
+                    id="ask-ai-files"
+                    className="sr-only"
+                    onChange={(event) => {
+                      const fileList = event.target.files;
+                      if (fileList) attach.add(Array.from(fileList));
+                      event.target.value = "";
+                    }}
+                  />
+                  <label
+                    htmlFor="ask-ai-files"
+                    className={`grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full bg-white/[0.06] text-neutral-300 ring-1 ring-white/10 transition hover:bg-white/10 hover:text-white ${
+                      dsSending ? "pointer-events-none opacity-40" : ""
+                    }`}
+                  >
+                    <Plus className="h-6 w-6" />
+                  </label>
                   <textarea
                     ref={replyRef}
                     value={dsDraft}
                     onChange={(event) => setDsDraft(event.target.value)}
+                    onPaste={(event) => {
+                      const pastedFiles = event.clipboardData?.files;
+                      if (pastedFiles && pastedFiles.length > 0) {
+                        event.preventDefault();
+                        attach.add(Array.from(pastedFiles));
+                      }
+                    }}
                     onKeyDown={(event) => {
                       if (event.repeat) return;
                       if (
@@ -1278,7 +1354,7 @@ export function RequestsManager({
                         })
                       ) {
                         event.preventDefault();
-                        if (!dsSending && dsDraft.trim()) {
+                        if (!dsSending && (dsDraft.trim() || attach.files.length > 0)) {
                           event.currentTarget.form?.requestSubmit();
                         }
                       }
@@ -1292,7 +1368,7 @@ export function RequestsManager({
                   <DictationButton value={dsDraft} onChange={setDsDraft} disabled={dsSending} maxLength={DEEPSEEK_MAX_BODY} />
                   <button
                     type="submit"
-                    disabled={dsSending || !dsDraft.trim()}
+                    disabled={dsSending || (!dsDraft.trim() && attach.files.length === 0)}
                     aria-label="Ask AI"
                     className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-cyan-500 via-indigo-500 to-purple-500 text-white shadow-lg shadow-indigo-500/40 transition active:scale-95 disabled:opacity-35"
                   >
@@ -1416,6 +1492,8 @@ function MessageFiles({
             <img src={file.url} alt={file.name} className="max-h-[420px] w-full bg-black/40 object-contain" />
           ) : file.type.startsWith("video/") ? (
             <video src={file.url} controls playsInline preload="metadata" className="max-h-[420px] w-full bg-black" />
+          ) : file.type.startsWith("audio/") ? (
+            <audio controls preload="metadata" src={file.url} className="w-full min-w-56" />
           ) : null}
           <div className="flex items-center justify-between gap-3 px-3 py-1.5 text-xs">
             <span className="min-w-0 truncate text-neutral-400">

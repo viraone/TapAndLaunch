@@ -17,6 +17,7 @@ import { keepFileUrls, type FileUrlCache } from "@/lib/client-requests/stable-ur
 import { CLIENT_REQUEST_TYPE_HINT, resolveClientRequestType } from "@/lib/client-requests/validation";
 import { ChatDaySeparator, ChatTime } from "@/components/dashboard/ChatStamp";
 import { QuickStarters } from "./QuickStarters";
+import { VoiceRecordButton } from "./VoiceRecordButton";
 
 interface UploadSlot {
   path: string;
@@ -140,11 +141,54 @@ export function ClientChat({ token, appName }: { token: string; appName: string 
     box.style.height = `${Math.min(box.scrollHeight, 160)}px`;
   }, [message]);
 
+  /**
+   * Validates new files against the shared limits and returns the ones that pass, or null when the first
+   * problem is reported through `setError`. Used by both the file picker and the voice recorder so the
+   * checks cannot drift apart.
+   */
+  function validateFiles(newFiles: File[], alreadyPicked: number): File[] | null {
+    if (newFiles.length === 0) return [];
+    if (alreadyPicked + newFiles.length > CLIENT_REQUEST_MAX_FILES) {
+      setError(`Send up to ${CLIENT_REQUEST_MAX_FILES} files at a time.`);
+      return null;
+    }
+    const result: File[] = [];
+    for (const file of newFiles) {
+      const type = resolveClientRequestType(file.name, file.type);
+      if (!type) {
+        setError(`"${file.name}" isn't a photo, video or audio file we can take (${CLIENT_REQUEST_TYPE_HINT}).`);
+        return null;
+      }
+      if (file.size <= 0) {
+        setError(`"${file.name}" came through empty. Please choose it again.`);
+        return null;
+      }
+      if (file.size > CLIENT_REQUEST_MAX_FILE_BYTES) {
+        setError(`"${file.name}" is ${formatSize(file.size)}. Each file needs to be 50 MB or smaller.`);
+        return null;
+      }
+      result.push(file);
+    }
+    return result;
+  }
+
   function pickFiles(event: React.ChangeEvent<HTMLInputElement>) {
-    setFiles(Array.from(event.target.files ?? []));
-    setError(null);
+    const picked = Array.from(event.target.files ?? []);
     // Let the same file be chosen again after it was removed.
     event.target.value = "";
+    if (picked.length === 0) return;
+    const valid = validateFiles(picked, 0); // picking replaces what was there
+    if (valid) {
+      setFiles(valid);
+      setError(null);
+    }
+  }
+
+  function addFiles(newFiles: File[]) {
+    const valid = validateFiles(newFiles, files.length);
+    if (!valid) return;
+    setFiles((current) => [...current, ...valid]);
+    setError(null);
   }
 
   function removeFile(index: number) {
@@ -165,24 +209,11 @@ export function ClientChat({ token, appName }: { token: string; appName: string 
       setError(`Keep the message under ${CLIENT_REQUEST_MAX_MESSAGE.toLocaleString("en-US")} characters.`);
       return;
     }
-    if (files.length > CLIENT_REQUEST_MAX_FILES) {
-      setError(`Send up to ${CLIENT_REQUEST_MAX_FILES} files at a time.`);
-      return;
-    }
-
     const types: string[] = [];
     for (const file of files) {
       const type = resolveClientRequestType(file.name, file.type);
       if (!type) {
-        setError(`"${file.name}" isn't a photo or video we can take (${CLIENT_REQUEST_TYPE_HINT}).`);
-        return;
-      }
-      if (file.size <= 0) {
-        setError(`"${file.name}" came through empty. Please choose it again.`);
-        return;
-      }
-      if (file.size > CLIENT_REQUEST_MAX_FILE_BYTES) {
-        setError(`"${file.name}" is ${formatSize(file.size)}. Each file needs to be 50 MB or smaller.`);
+        setError(`"${file.name}" isn't a photo, video or audio file we can take (${CLIENT_REQUEST_TYPE_HINT}).`);
         return;
       }
       types.push(type);
@@ -326,7 +357,7 @@ export function ClientChat({ token, appName }: { token: string; appName: string 
                   key={`${file.name}-${file.size}-${index}`}
                   className="flex min-w-0 max-w-full items-center gap-1.5 rounded-full bg-white/10 py-1 pl-3 pr-1.5 text-xs font-medium text-neutral-200 ring-1 ring-white/10"
                 >
-                  <span className="truncate">{displayFileName(file.name, file.type)}</span>
+                  <span className="truncate">{file.type.startsWith("audio/") ? "Voice message" : displayFileName(file.name, file.type)}</span>
                   <button
                     type="button"
                     onClick={() => removeFile(index)}
@@ -390,6 +421,7 @@ export function ClientChat({ token, appName }: { token: string; appName: string 
               aria-label="Message"
               className="min-h-11 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 text-base leading-6 text-neutral-100 outline-none placeholder:text-neutral-400"
             />
+            <VoiceRecordButton disabled={sending} onRecorded={(file) => addFiles([file])} onError={(message) => setError(message)} />
             <button
               type="submit"
               aria-label="Send message"
@@ -468,6 +500,10 @@ function ChatFiles({ files, removed, from }: { files: ChatFileView[]; removed: b
             <img src={file.url} alt={file.name} className="max-h-[420px] w-full bg-black/30 object-contain" />
           ) : file.url && file.type.startsWith("video/") ? (
             <video src={file.url} controls playsInline preload="metadata" className="max-h-[420px] w-full bg-black" />
+          ) : file.url && file.type.startsWith("audio/") ? (
+            <div className="px-3 pt-3">
+              <audio controls preload="metadata" src={file.url} className="w-full min-w-56" />
+            </div>
           ) : null}
           <div className="flex items-center justify-between gap-3 px-3 py-1.5 text-xs">
             <span className="min-w-0 truncate text-neutral-200">

@@ -4,6 +4,14 @@ export interface DeepSeekTurn {
   content: string;
 }
 
+export type DeepSeekPart =
+  | { type: "text"; text: string }
+  | { type: "image_url"; image_url: { url: string } };
+
+export type DeepSeekInput =
+  | DeepSeekTurn
+  | { role: "user"; content: DeepSeekPart[] };
+
 /**
  * One answer from DeepSeek. Used by StageTime's lineup helper. The caller supplies the key; this function never logs
  * it and only puts the status, never the key, in an error.
@@ -14,7 +22,7 @@ export interface DeepSeekTurn {
  */
 export async function askDeepSeek(input: {
   system: string;
-  turns: DeepSeekTurn[];
+  turns: DeepSeekInput[];
   apiKey: string;
   maxTokens?: number;
   timeoutMs?: number;

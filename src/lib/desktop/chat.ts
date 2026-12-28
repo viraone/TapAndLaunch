@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
-import { askDeepSeek, type DeepSeekTurn } from "@/lib/ai/deepseek";
+import { askDeepSeek, type DeepSeekInput } from "@/lib/ai/deepseek";
 import { loadAppContext, loadEarlierContext } from "@/lib/client-requests/notes";
 import {
   buildDeepSeekSystemPrompt,
@@ -11,6 +11,11 @@ import {
 import { parseDeepSeekOpenItemOps } from "@/lib/client-requests/open-items";
 import { listRecentClientFiles, listBatchJobs, queueDesktopJobs } from "@/lib/desktop/jobs";
 import { parseDesktopOps, followUpOps, desktopAccessAllowed, DESKTOP_MAX_DEPTH, DESKTOP_RESULT_MAX } from "@/lib/desktop/ops";
+import { isSeeableImage } from "@/lib/client-requests/ai-files";
+
+const CLIENT_REQUEST_BUCKET = "client-requests";
+const SIGNABLE_IMAGE_LIMIT = 4;
+const SIGNED_URL_TTL = 600;
 
 export async function loadOwnerChatContext(
   admin: SupabaseClient<Database>,
@@ -28,7 +33,7 @@ export async function loadOwnerChatContext(
     admin.from("client_request_links").select("id, client_name").eq("app_id", input.appId).is("revoked_at", null).maybeSingle(),
     admin.from("client_requests").select("message, status, ai_summary, submitted_at").eq("app_id", input.appId).in("status", ["new", "done"]).not("submitted_at", "is", null).order("submitted_at", { ascending: false }).limit(15),
     admin.from("client_changes").select("status, edits, applied_at, created_at").eq("app_id", input.appId).order("created_at", { ascending: false }).limit(15),
-    admin.from("owner_ai_chat_messages").select("role, body").eq("app_id", input.appId).or(`private_to.is.null,private_to.eq.${input.userId}`).order("created_at", { ascending: false }).limit(20),
+    admin.from("owner_ai_chat_messages").select("id, role, body, files").eq("app_id", input.appId).or(`private_to.is.null,private_to.eq.${input.userId}`).order("created_at", { ascending: false }).limit(20),
     admin
       .from("client_open_items")
       .select("id, title, note, status, source, created_at, updated_at")
@@ -58,10 +63,85 @@ export async function loadOwnerChatContext(
     createdAt: r.created_at,
   }));
 
-  const turns: DeepSeekTurn[] = [...(historyRes.data ?? [])].reverse().map((h) => ({
-    role: h.role,
-    content: h.body,
-  }));
+  const history = [...(historyRes.data ?? [])].reverse();
+
+  const turns: DeepSeekInput[] = await Promise.all(
+    history.map(async (h) => {
+      if (h.role !== "user" || !Array.isArray(h.files) || h.files.length === 0) {
+        return { role: h.role as "user" | "assistant", content: h.body };
+      }
+
+      const fileLines = h.files.map(
+        (f: { name: string; type: string }, i: number) =>
+          `[Attached: ${f.name} (${f.type}), file id ${h.id.slice(0, 8)}-${i}]`,
+      );
+      const text = h.body + "\n" + fileLines.join("\n");
+
+      const signableFiles = h.files
+        .map((f: { name: string; type: string; size: number; path: string }, i: number) => ({ ...f, index: i }))
+        .filter((f: { type: string; size: number }) => isSeeableImage(f.type, f.size));
+
+      if (signableFiles.length === 0) {
+        return { role: "user" as const, content: text };
+      }
+
+      const contentParts: Array<{ type: "text"; text: string } | { type: "image_url"; image_url: { url: string } }> = [
+        { type: "text" as const, text },
+      ];
+
+      for (const f of signableFiles) {
+        try {
+          const { data: signed } = await admin.storage
+            .from(CLIENT_REQUEST_BUCKET)
+            .createSignedUrl(f.path, SIGNED_URL_TTL);
+          if (signed?.signedUrl) {
+            contentParts.push({
+              type: "image_url" as const,
+              image_url: { url: signed.signedUrl },
+            });
+          }
+        } catch {
+          // signing failed – skip this image
+        }
+      }
+
+      return { role: "user" as const, content: contentParts };
+    }),
+  );
+
+  // Keep only the last SIGNABLE_IMAGE_LIMIT images across the whole history
+  let imageCount = 0;
+  for (let i = turns.length - 1; i >= 0; i--) {
+    const turn = turns[i];
+    if (turn.role === "user" && Array.isArray(turn.content)) {
+      const imageParts = turn.content.filter((p) => p.type === "image_url");
+      if (imageParts.length > 0) {
+        const remaining = SIGNABLE_IMAGE_LIMIT - imageCount;
+        if (remaining <= 0) {
+          turns[i] = {
+            role: "user",
+            content: turn.content
+              .filter((p) => p.type === "text")
+              .map((p) => p.text)
+              .join("\n"),
+          };
+        } else if (imageParts.length > remaining) {
+          let kept = 0;
+          turns[i] = {
+            role: "user",
+            content: turn.content.filter((p) => {
+              if (p.type === "text") return true;
+              kept++;
+              return kept <= remaining;
+            }),
+          };
+          imageCount += remaining;
+        } else {
+          imageCount += imageParts.length;
+        }
+      }
+    }
+  }
 
   const openItemsForPrompt = (openItemsRes.data ?? []).map((item) => ({
     id: item.id,
@@ -72,7 +152,7 @@ export async function loadOwnerChatContext(
 
   let files: Awaited<ReturnType<typeof listRecentClientFiles>> = [];
   if (input.desktopOn) {
-    files = await listRecentClientFiles(admin, input.appId);
+    files = await listRecentClientFiles(admin, input.appId, input.userId);
   }
 
   const system = buildDeepSeekSystemPrompt({
@@ -146,7 +226,7 @@ export async function answerDesktopBatch(
     .join("\n\n")
     .slice(0, DESKTOP_RESULT_MAX);
 
-  const turns: DeepSeekTurn[] = [
+  const turns: DeepSeekInput[] = [
     ...context.turns,
     {
       role: "user",

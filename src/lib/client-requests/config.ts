@@ -30,7 +30,7 @@ export const CLIENT_REPLY_EMAIL_WINDOW_MS = 10 * 60 * 1000;
 export const CLIENT_REQUEST_RATE_LIMIT = 20;
 export const CLIENT_REQUEST_RATE_WINDOW_MS = 60 * 60 * 1000;
 
-/** The image and video types the private bucket accepts. */
+/** The image, video and audio types the private bucket accepts. */
 export const CLIENT_REQUEST_ALLOWED_TYPES = [
   "image/jpeg",
   "image/png",
@@ -41,6 +41,10 @@ export const CLIENT_REQUEST_ALLOWED_TYPES = [
   "video/mp4",
   "video/quicktime",
   "video/webm",
+  "audio/mp4",
+  "audio/webm",
+  "audio/mpeg",
+  "audio/ogg",
 ] as const;
 
 export type ClientRequestAllowedType = (typeof CLIENT_REQUEST_ALLOWED_TYPES)[number];

@@ -60,6 +60,22 @@ describe("askDeepSeek", () => {
     expect(sent.thinking).toBeUndefined();
   });
 
+  it("sends a turn with parts in the fetch body as the same array", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(answer("ok"));
+    vi.stubGlobal("fetch", fetchMock);
+    const parts = [
+      { type: "text" as const, text: "describe" },
+      { type: "image_url" as const, image_url: { url: "https://example.com/img.png" } },
+    ];
+    await askDeepSeek({
+      system: "s",
+      turns: [{ role: "user", content: parts }],
+      apiKey: "secret-key",
+    });
+    const sent = JSON.parse(fetchMock.mock.calls[0]![1].body);
+    expect(sent.messages[1].content).toEqual(parts);
+  });
+
   it("disables thinking on the retry and logs the empty answer", async () => {
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
     const emptyAnswer = new Response(

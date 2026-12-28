@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AiFileRefSchema, AI_FILES_MAX } from "./ai-files";
 
 export const DEEPSEEK_MAX_BODY = 8000;
 
@@ -6,17 +7,28 @@ export const SendDeepSeekMessageSchema = z.object({
   body: z
     .string()
     .trim()
-    .min(1, "Type a message first.")
-    .max(DEEPSEEK_MAX_BODY),
+    .max(DEEPSEEK_MAX_BODY)
+    .optional(),
+  files: z.array(AiFileRefSchema).max(AI_FILES_MAX).optional(),
+}).refine((data) => (data.body && data.body.length > 0) || (data.files && data.files.length > 0), {
+  message: "Type a message first.",
 });
 
 export type SendDeepSeekMessageBody = z.input<typeof SendDeepSeekMessageSchema>;
+
+export interface OwnerAiFileView {
+  name: string;
+  type: string;
+  size: number;
+  url: string | null;
+}
 
 export interface OwnerAiMessageView {
   id: string;
   role: "user" | "assistant";
   body: string;
   createdAt: string;
+  files?: OwnerAiFileView[];
 }
 
 export interface FeatureChangeContextView {

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Check, Copy, Loader2, Lock, Send, Sparkles, Trash2 } from "lucide-react";
-import type { OwnerAiMessageView } from "@/lib/client-requests/deepseek-types";
+import type { OwnerAiFileView, OwnerAiMessageView } from "@/lib/client-requests/deepseek-types";
 import { parseDeepSeekAnswer, stripSimpleMarkdown } from "@/lib/client-requests/deepseek-reply";
 
 export interface DeepSeekPanelProps {
@@ -55,6 +55,54 @@ function renderUserBody(body: string) {
     }
   }
   return <span className="whitespace-pre-wrap break-words">{body}</span>;
+}
+
+function renderMessageFile(file: OwnerAiFileView) {
+  const { name, type, url } = file;
+  const mime = type.toLowerCase();
+
+  if (url && mime.startsWith("image/")) {
+    return (
+      <img
+        src={url}
+        alt={name}
+        className="max-h-64 w-full rounded-2xl object-contain"
+      />
+    );
+  }
+
+  if (url && mime.startsWith("video/")) {
+    return (
+      <video
+        src={url}
+        controls
+        playsInline
+        preload="metadata"
+        className="max-h-64 w-full rounded-2xl"
+      />
+    );
+  }
+
+  if (url && mime.startsWith("audio/")) {
+    return (
+      <audio src={url} controls className="w-full" />
+    );
+  }
+
+  if (url) {
+    return (
+      <a
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="underline underline-offset-2 break-all"
+      >
+        {name}
+      </a>
+    );
+  }
+
+  return <span className="break-all">{name}</span>;
 }
 
 export default function DeepSeekPanel({
@@ -149,6 +197,15 @@ export default function DeepSeekPanel({
             <li key={msg.id} className="flex flex-col items-end">
               <div className="max-w-[82%] rounded-2xl rounded-br-sm bg-white/[0.11] px-4 py-3 text-[15px] leading-relaxed text-white ring-1 ring-white/[0.16] backdrop-blur-md whitespace-pre-wrap break-words">
                 {renderUserBody(msg.body)}
+                {msg.files && msg.files.length > 0 && (
+                  <div className="mt-2 flex flex-col gap-2">
+                    {msg.files.map((file, idx) => (
+                      <div key={idx}>
+                        {renderMessageFile(file)}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </li>
           ) : (

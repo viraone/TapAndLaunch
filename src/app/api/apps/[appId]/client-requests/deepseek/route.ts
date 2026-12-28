@@ -1,21 +1,38 @@
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isAppEditor } from "@/lib/org";
-import { isClientRequestsApp } from "@/lib/client-requests/config";
+import { isClientRequestsApp, CLIENT_REQUEST_BUCKET } from "@/lib/client-requests/config";
 import { askDeepSeek } from "@/lib/ai/deepseek";
 import { SendDeepSeekMessageSchema, type OwnerAiMessageView } from "@/lib/client-requests/deepseek-chat";
 import { parseDeepSeekOpenItemOps, type OpenItemView } from "@/lib/client-requests/open-items";
 import { loadOwnerChatContext } from "@/lib/desktop/chat";
 import { queueDesktopJobs, hasPendingDesktopJobs, expireDesktopJobs } from "@/lib/desktop/jobs";
 import { parseDesktopOps, desktopAccessAllowed, isUnsentDesktopPromise } from "@/lib/desktop/ops";
+import { isOwnAiFilePath, aiMessageBody } from "@/lib/client-requests/ai-files";
 
-function toView(row: { id: string; role: "user" | "assistant"; body: string; created_at: string }): OwnerAiMessageView {
-  return {
+async function toView(row: { id: string; role: "user" | "assistant"; body: string; created_at: string; files?: { name: string; type: string; size: number; path: string }[] | null }): Promise<OwnerAiMessageView> {
+  const view: OwnerAiMessageView = {
     id: row.id,
     role: row.role,
     body: row.body,
     createdAt: row.created_at,
   };
+  if (row.files && row.files.length > 0) {
+    const admin = createAdminClient();
+    view.files = await Promise.all(
+      row.files.map(async (f) => {
+        let url: string | null = null;
+        try {
+          const { data } = await admin.storage.from(CLIENT_REQUEST_BUCKET).createSignedUrl(f.path, 3600);
+          url = data?.signedUrl ?? null;
+        } catch {
+          // url stays null
+        }
+        return { name: f.name, type: f.type, size: f.size, url };
+      }),
+    );
+  }
+  return view;
 }
 
 async function guard(appId: string) {
@@ -63,15 +80,19 @@ export async function GET(_request: Request, { params }: { params: Promise<{ app
 
   const { data } = await admin
     .from("owner_ai_chat_messages")
-    .select("id, role, body, created_at")
+    .select("id, role, body, created_at, files")
     .eq("app_id", appId)
     .or(visible)
     .order("created_at", { ascending: false })
     .limit(60);
 
+  const messages = await Promise.all(
+    [...(data ?? [])].reverse().map(toView),
+  );
+
   return Response.json({
     // The newest 60, shown oldest first: the other way round, a new Desktop answer would never appear.
-    messages: [...(data ?? [])].reverse().map(toView),
+    messages,
     desktopPending: desktopOn ? await hasPendingDesktopJobs(admin, appId, user.id) : false,
   });
 }
@@ -97,10 +118,44 @@ export async function POST(request: Request, { params }: { params: Promise<{ app
   const admin = createAdminClient();
   const desktopOn = desktopAccessAllowed(user.id);
 
+  // Validate file refs
+  if (parsed.data.files && parsed.data.files.length > 0) {
+    for (const ref of parsed.data.files) {
+      if (!isOwnAiFilePath(ref.path, appId, user.id)) {
+        return Response.json({ error: "That attachment didn't upload. Try again." }, { status: 400 });
+      }
+      const { data: info } = await admin.storage.from(CLIENT_REQUEST_BUCKET).info(ref.path);
+      if (!info || info.size !== ref.size) {
+        return Response.json({ error: "That attachment didn't upload. Try again." }, { status: 400 });
+      }
+    }
+  }
+
+  const body = aiMessageBody(parsed.data.body ?? "", parsed.data.files ?? []);
+  const filesToStore = parsed.data.files && parsed.data.files.length > 0 ? parsed.data.files : undefined;
+
+  const insertPayload: {
+    app_id: string;
+    role: "user";
+    body: string;
+    created_by: string;
+    private_to: string | null;
+    files?: typeof filesToStore;
+  } = {
+    app_id: appId,
+    role: "user",
+    body,
+    created_by: user.id,
+    private_to: desktopOn ? user.id : null,
+  };
+  if (filesToStore) {
+    insertPayload.files = filesToStore;
+  }
+
   const { data: userRow } = await admin
     .from("owner_ai_chat_messages")
-    .insert({ app_id: appId, role: "user", body: parsed.data.body, created_by: user.id, private_to: desktopOn ? user.id : null })
-    .select("id, role, body, created_at")
+    .insert(insertPayload)
+    .select("id, role, body, created_at, files")
     .single();
 
   if (!userRow) {
@@ -169,7 +224,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ app
   const { data: assistantRow } = await admin
     .from("owner_ai_chat_messages")
     .insert({ app_id: appId, role: "assistant", body: bodyToStore, created_by: user.id, private_to: desktopOn ? user.id : null })
-    .select("id, role, body, created_at")
+    .select("id, role, body, created_at, files")
     .single();
 
   if (!assistantRow) {
@@ -248,8 +303,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ app
     ];
 
     return Response.json({
-      userMessage: toView(userRow),
-      assistantMessage: toView(assistantRow),
+      userMessage: await toView(userRow),
+      assistantMessage: await toView(assistantRow),
       openItemsUpdated: true,
       openItems,
       desktopPending: queued > 0,
@@ -257,8 +312,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ app
   }
 
   return Response.json({
-    userMessage: toView(userRow),
-    assistantMessage: toView(assistantRow),
+    userMessage: await toView(userRow),
+    assistantMessage: await toView(assistantRow),
     openItemsUpdated: false,
     desktopPending: queued > 0,
   });
@@ -274,6 +329,31 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
   const { user } = guardResult;
   const admin = createAdminClient();
   const visible = `private_to.is.null,private_to.eq.${user.id}`;
+
+  // Remove attached files from storage before deleting rows
+  const { data: rowsWithFiles } = await admin
+    .from("owner_ai_chat_messages")
+    .select("files")
+    .eq("app_id", appId)
+    .or(visible);
+
+  if (rowsWithFiles && rowsWithFiles.length > 0) {
+    const paths: string[] = [];
+    for (const row of rowsWithFiles) {
+      if (row.files && Array.isArray(row.files)) {
+        for (const f of row.files) {
+          if (f.path) paths.push(f.path);
+        }
+      }
+    }
+    if (paths.length > 0) {
+      try {
+        await admin.storage.from(CLIENT_REQUEST_BUCKET).remove(paths);
+      } catch (e) {
+        console.error("Failed to remove files from storage:", e);
+      }
+    }
+  }
 
   await admin.from("owner_ai_chat_messages").delete().eq("app_id", appId).or(visible);
   await admin.from("desktop_jobs").delete().eq("app_id", appId).eq("owner_id", user.id);
