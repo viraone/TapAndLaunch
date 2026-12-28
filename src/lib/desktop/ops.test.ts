@@ -4,6 +4,7 @@ import {
   parseDesktopOps,
   desktopAccessAllowed,
   desktopFileId,
+  followUpOps,
   DESKTOP_MAX_OPS,
   DESKTOP_MAX_DEPTH,
   DESKTOP_RESULT_MAX,
@@ -260,6 +261,36 @@ describe("desktopFileId", () => {
 
   it("handles short requestId", () => {
     expect(desktopFileId("abc", 1)).toBe("abc-1");
+  });
+});
+
+describe("followUpOps", () => {
+  it("returns [] when anySucceeded is false", () => {
+    const ops = [
+      { op: "list" as const, path: "a" },
+      { op: "read" as const, path: "b.txt" },
+      { op: "save" as const, file: "abcdef12-0", folder: "out" },
+    ];
+    expect(followUpOps(ops, false)).toEqual([]);
+  });
+
+  it("removes save ops when anySucceeded is true", () => {
+    const ops = [
+      { op: "save" as const, file: "abcdef12-0", folder: "out" },
+    ];
+    expect(followUpOps(ops, true)).toEqual([]);
+  });
+
+  it("keeps list and read ops when anySucceeded is true", () => {
+    const ops = [
+      { op: "list" as const, path: "a" },
+      { op: "read" as const, path: "b.txt" },
+      { op: "save" as const, file: "abcdef12-0", folder: "out" },
+    ];
+    expect(followUpOps(ops, true)).toEqual([
+      { op: "list", path: "a" },
+      { op: "read", path: "b.txt" },
+    ]);
   });
 });
 

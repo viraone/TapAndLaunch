@@ -73,6 +73,46 @@ class TestResolveInside(unittest.TestCase):
             import shutil
             shutil.rmtree(outside, ignore_errors=True)
 
+    def test_named_shortcut_symlink_allowed(self):
+        outside = Path(self.tmp.name + "_outside")
+        outside.mkdir(exist_ok=True)
+        try:
+            link = self.root / "RickShawHAHA"
+            link.symlink_to(outside)
+            result = resolve_inside(self.root, "RickShawHAHA/file.txt")
+            self.assertEqual(result, (outside / "file.txt").resolve())
+        finally:
+            import shutil
+            shutil.rmtree(outside, ignore_errors=True)
+
+    def test_unnamed_symlink_outside_still_rejected(self):
+        outside = Path(self.tmp.name + "_outside2")
+        outside.mkdir(exist_ok=True)
+        try:
+            link = self.root / "OtherLink"
+            link.symlink_to(outside)
+            with self.assertRaises(DesktopError):
+                resolve_inside(self.root, "OtherLink/file.txt")
+        finally:
+            import shutil
+            shutil.rmtree(outside, ignore_errors=True)
+
+    def test_symlink_inside_shortcut_target_pointing_outside_rejected(self):
+        outside = Path(self.tmp.name + "_outside3")
+        outside.mkdir(exist_ok=True)
+        shortcut_target = Path(self.tmp.name + "_shortcut_target")
+        shortcut_target.mkdir(exist_ok=True)
+        try:
+            link = self.root / "RickShawHAHA"
+            link.symlink_to(shortcut_target)
+            (shortcut_target / "evil").symlink_to(outside)
+            with self.assertRaises(DesktopError):
+                resolve_inside(self.root, "RickShawHAHA/evil/file.txt")
+        finally:
+            import shutil
+            shutil.rmtree(outside, ignore_errors=True)
+            shutil.rmtree(shortcut_target, ignore_errors=True)
+
 
 class TestListFolder(unittest.TestCase):
     def setUp(self):
@@ -120,6 +160,19 @@ class TestListFolder(unittest.TestCase):
         self.assertNotIn("broken", result)
         self.assertIn("real.txt", result)
 
+    def test_lists_named_shortcut_symlink(self):
+        outside = Path(self.tmp.name + "_outside_list")
+        outside.mkdir(exist_ok=True)
+        try:
+            (outside / "inner.txt").write_text("hi")
+            link = self.root / "RickShawHAHA"
+            link.symlink_to(outside)
+            result = list_folder(self.root, "")
+            self.assertIn("RickShawHAHA", result)
+        finally:
+            import shutil
+            shutil.rmtree(outside, ignore_errors=True)
+
 
 class TestReadTextFile(unittest.TestCase):
     def setUp(self):
@@ -156,6 +209,19 @@ class TestReadTextFile(unittest.TestCase):
     def test_rejects_missing_file(self):
         with self.assertRaises(DesktopError):
             read_text_file(self.root, "nope.txt")
+
+    def test_reads_through_named_shortcut(self):
+        outside = Path(self.tmp.name + "_outside_read")
+        outside.mkdir(exist_ok=True)
+        try:
+            (outside / "note.txt").write_text("shortcut content")
+            link = self.root / "RickShawHAHA"
+            link.symlink_to(outside)
+            result = read_text_file(self.root, "RickShawHAHA/note.txt")
+            self.assertEqual(result, "shortcut content")
+        finally:
+            import shutil
+            shutil.rmtree(outside, ignore_errors=True)
 
 
 class TestSaveFile(unittest.TestCase):
@@ -214,6 +280,37 @@ class TestSaveFile(unittest.TestCase):
 
         with self.assertRaises(DesktopError):
             save_file(self.root, "", "big.bin", "https://example.com/big.bin", fake_download)
+
+    def test_saves_through_named_shortcut(self):
+        outside = Path(self.tmp.name + "_outside_save")
+        outside.mkdir(exist_ok=True)
+        try:
+            link = self.root / "RickShawHAHA"
+            link.symlink_to(outside)
+
+            def fake_download(url):
+                return b"saved via shortcut"
+
+            result = save_file(self.root, "RickShawHAHA", "test.txt", "https://example.com/f.txt", fake_download)
+            self.assertEqual(result, "Saved to Desktop/RickShawHAHA/test.txt")
+            self.assertTrue((outside / "test.txt").exists())
+        finally:
+            import shutil
+            shutil.rmtree(outside, ignore_errors=True)
+
+    def test_save_message_with_folder(self):
+        def fake_download(url):
+            return b"data"
+
+        result = save_file(self.root, "docs", "f.txt", "https://example.com/f.txt", fake_download)
+        self.assertEqual(result, "Saved to Desktop/docs/f.txt")
+
+    def test_save_message_without_folder(self):
+        def fake_download(url):
+            return b"data"
+
+        result = save_file(self.root, "", "f.txt", "https://example.com/f.txt", fake_download)
+        self.assertEqual(result, "Saved to Desktop/f.txt")
 
 
 class TestRunJob(unittest.TestCase):

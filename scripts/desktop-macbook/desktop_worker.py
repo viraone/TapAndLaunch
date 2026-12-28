@@ -20,6 +20,7 @@ BASE_URL = os.environ.get("DESKTOP_WORKER_BASE", "https://tapandlaunch.com").rst
 KEY_FILE = Path.home() / ".config/rickshaw-flyer/worker.key"
 LOCK_FILE = Path.home() / ".config/rickshaw-desktop/worker.lock"
 ROOT = Path(os.environ.get("DESKTOP_ROOT", str(Path.home() / "Desktop")))
+SHORTCUTS = tuple(n.strip() for n in os.environ.get("DESKTOP_SHORTCUTS", "RickShawHAHA").split(",") if n.strip())
 MAX_ENTRIES = 200
 MAX_TEXT_CHARS = 19000
 MAX_TEXT_FILE_BYTES = 2_000_000
@@ -61,13 +62,20 @@ def resolve_inside(root: Path, rel: str) -> Path:
         if part.startswith("."):
             raise DesktopError("Hidden files and folders are not allowed.")
     root_resolved = root.resolve()
+    bases = [root_resolved]
+    for name in SHORTCUTS:
+        candidate = root / name
+        if candidate.is_symlink():
+            bases.append(candidate.resolve())
     target = (root_resolved / rel).resolve()
-    if target != root_resolved and not target.is_relative_to(root_resolved):
+    base = None
+    for b in bases:
+        if target == b or target.is_relative_to(b):
+            base = b
+            break
+    if base is None:
         raise DesktopError("That path is not inside the Desktop folder.")
-    try:
-        relative = target.relative_to(root_resolved)
-    except ValueError:
-        raise DesktopError("That path is not inside the Desktop folder.")
+    relative = target.relative_to(base)
     for part in relative.parts:
         if part.startswith("."):
             raise DesktopError("Hidden files and folders are not allowed.")
@@ -147,13 +155,9 @@ def save_file(root: Path, folder: str, name: str, url: str, download_fn) -> str:
         counter += 1
     with open(dest, "xb") as fh:
         fh.write(data)
-    root_resolved = root.resolve()
-    dest_resolved = dest.resolve()
-    try:
-        rel = dest_resolved.relative_to(root_resolved)
-    except ValueError:
-        rel = dest_resolved
-    return f"Saved to Desktop/{rel}"
+    if folder:
+        return f"Saved to Desktop/{folder}/{dest.name}"
+    return f"Saved to Desktop/{dest.name}"
 
 
 def download_bytes(url: str) -> bytes:

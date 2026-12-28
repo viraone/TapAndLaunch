@@ -141,3 +141,10 @@ export function desktopAccessAllowed(
 export function desktopFileId(requestId: string, index: number): string {
   return `${requestId.slice(0, 8)}-${index}`;
 }
+
+export function followUpOps(ops: DesktopOp[], anySucceeded: boolean): DesktopOp[] {
+  if (!anySucceeded) {
+    return [];
+  }
+  return ops.filter((o) => o.op === "list" || o.op === "read");
+}
