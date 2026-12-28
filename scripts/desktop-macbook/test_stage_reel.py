@@ -312,5 +312,119 @@ class TestShareReel(unittest.TestCase):
         self.assertEqual(len(tap_calls), 1)
 
 
+class TestPickCoverFraction(unittest.TestCase):
+    """Tests for pick_cover_fraction."""
+
+    def test_blank_first_frame_returns_fraction(self):
+        stats = (
+            "frame:0    pts:0       pts_time:0\n"
+            "lavfi.signalstats.YLOW=28\n"
+            "lavfi.signalstats.YHIGH=39\n"
+            "frame:1    pts:1       pts_time:0.2\n"
+            "lavfi.signalstats.YLOW=16\n"
+            "lavfi.signalstats.YHIGH=77\n"
+        )
+        result = stage_reel.pick_cover_fraction(stats, 36.5)
+        self.assertAlmostEqual(result, 1.2 / 36.5)
+
+    def test_first_frame_not_blank_returns_none(self):
+        stats = (
+            "frame:0    pts:0       pts_time:0\n"
+            "lavfi.signalstats.YLOW=16\n"
+            "lavfi.signalstats.YHIGH=77\n"
+        )
+        self.assertIsNone(stage_reel.pick_cover_fraction(stats, 36.5))
+
+    def test_all_blank_returns_none(self):
+        stats = (
+            "frame:0    pts:0       pts_time:0\n"
+            "lavfi.signalstats.YLOW=28\n"
+            "lavfi.signalstats.YHIGH=39\n"
+            "frame:1    pts:1       pts_time:0.2\n"
+            "lavfi.signalstats.YLOW=30\n"
+            "lavfi.signalstats.YHIGH=40\n"
+        )
+        self.assertIsNone(stage_reel.pick_cover_fraction(stats, 36.5))
+
+    def test_empty_stats_returns_none(self):
+        self.assertIsNone(stage_reel.pick_cover_fraction("", 36.5))
+
+    def test_zero_duration_returns_none(self):
+        stats = (
+            "frame:0    pts:0       pts_time:0\n"
+            "lavfi.signalstats.YLOW=28\n"
+            "lavfi.signalstats.YHIGH=39\n"
+        )
+        self.assertIsNone(stage_reel.pick_cover_fraction(stats, 0))
+
+
+class TestSetCover(unittest.TestCase):
+    """Tests for set_cover with FakeDevice."""
+
+    def test_no_edit_cover_button_returns_false_no_tap(self):
+        device = FakeDevice()
+        for _ in range(5):
+            device._node_queue.append([])
+        result = stage_reel.set_cover(device, 0.5)
+        self.assertFalse(result)
+        tap_calls = [c for c in device.calls if "tap" in c]
+        self.assertEqual(len(tap_calls), 0)
+
+    def test_taps_strip_at_correct_x_returns_true(self):
+        device = FakeDevice()
+        edit_btn = _make_node(text='Edit cover', bounds=(0, 900, 200, 1000))
+        strip = _make_node(
+            rid='filmstrip_frames_container',
+            bounds=(32, 1766, 1048, 1960),
+        )
+        bar = _make_node(rid='action_bar', bounds=(0, 0, 1080, 300))
+        share = _make_node(rid='share_button', bounds=(0, 0, 100, 100))
+        device._node_queue.extend([
+            [edit_btn],   # set_cover: button lookup nodes()
+            [strip],      # wait_for: iteration 0
+            [strip],      # wait_for: iteration 1
+            [],           # device.tap(away, cy) calls nodes()
+            [],           # device.tap(x, cy) calls nodes()
+            [bar],        # set_cover: nodes() after pause
+            [share],      # wait_for share_button: iteration 0
+            [share],      # wait_for share_button: iteration 1
+        ])
+        result = stage_reel.set_cover(device, 0.0)
+        self.assertTrue(result)
+        tap_calls = [c for c in device.calls if "tap" in c]
+        self.assertIn(("shell", "input", "tap", "641", "1863"), tap_calls)
+        self.assertIn(("shell", "input", "tap", "104", "1863"), tap_calls)
+
+    def test_button_hidden_under_top_bar_is_not_tapped(self):
+        device = FakeDevice()
+        hidden = _make_node(text='Edit cover', bounds=(378, 130, 578, 145))
+        for _ in range(5):
+            device._node_queue.append([hidden])
+        self.assertFalse(stage_reel.set_cover(device, 0.5))
+        self.assertEqual([c for c in device.calls if "tap" in c], [])
+
+    def test_strip_never_appears_returns_false_presses_back(self):
+        device = FakeDevice()
+        edit_btn = _make_node(text='Edit cover', bounds=(0, 900, 200, 1000))
+        device._node_queue.extend([
+            [edit_btn],   # set_cover: initial nodes()
+            [],           # wait_for: iteration 0
+            [],           # wait_for: iteration 1
+            [],           # wait_for: iteration 2
+            [],           # wait_for: iteration 3
+            [],           # wait_for: iteration 4
+            [],           # wait_for: iteration 5
+            [],           # wait_for: iteration 6
+            [],           # wait_for: iteration 7
+            [],           # wait_for: iteration 8
+            [],           # wait_for: iteration 9
+            [],           # except: nodes() for share_button check
+        ])
+        result = stage_reel.set_cover(device, 0.5)
+        self.assertFalse(result)
+        keyevent_calls = [c for c in device.calls if "keyevent" in c]
+        self.assertTrue(any("4" in c for c in keyevent_calls))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -19,6 +19,7 @@ ADB = os.environ.get(
     str(Path.home() / "Library/Android/sdk/platform-tools/adb"),
 )
 FFMPEG = os.environ.get("FFMPEG", "/opt/homebrew/bin/ffmpeg")
+FFPROBE = os.environ.get('FFPROBE', '/opt/homebrew/bin/ffprobe')
 AVD = "Pixel_9_API_36"
 ACCOUNT = "therickshawhaha"
 PACKAGE = "com.instagram.android"
@@ -264,6 +265,116 @@ def type_caption(device: Device, caption: str) -> None:
     device.pause(3)
 
 
+def pick_cover_fraction(stats: str, duration: float) -> float | None:
+    """Return the cover fraction for a video whose first frame is blank."""
+    if duration <= 0:
+        return None
+    frames: list[tuple[float, bool]] = []
+    current_time: float | None = None
+    current_ylow: int | None = None
+    current_yhigh: int | None = None
+    for line in stats.splitlines():
+        line = line.strip()
+        if line.startswith("frame:"):
+            if current_time is not None:
+                blank = (current_yhigh or 0) - (current_ylow or 0) < 25
+                frames.append((current_time, blank))
+            current_time = None
+            current_ylow = None
+            current_yhigh = None
+            match = re.search(r"pts_time:([\d.]+)", line)
+            if match:
+                current_time = float(match.group(1))
+        elif "YLOW=" in line:
+            match = re.search(r"YLOW=(\d+)", line)
+            if match:
+                current_ylow = int(match.group(1))
+        elif "YHIGH=" in line:
+            match = re.search(r"YHIGH=(\d+)", line)
+            if match:
+                current_yhigh = int(match.group(1))
+    if current_time is not None:
+        blank = (current_yhigh or 0) - (current_ylow or 0) < 25
+        frames.append((current_time, blank))
+    if not frames:
+        return None
+    if not frames[0][1]:
+        return None
+    for t, blank in frames:
+        if not blank:
+            result = t + 1.0
+            result = min(result, max(0.0, duration - 0.1))
+            return result / duration
+    return None
+
+
+def cover_fraction(video: Path) -> float | None:
+    """Analyse *video* and return the cover fraction, or None."""
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = Path(tmp) / ("in" + video.suffix.lower())
+            shutil.copyfile(video, copy)
+            duration = float(subprocess.run(
+                [FFPROBE, '-v', 'error', '-show_entries',
+                 'format=duration', '-of', 'csv=p=0', str(copy)],
+                capture_output=True, text=True, timeout=60, check=True,
+            ).stdout.strip())
+            stats = subprocess.run(
+                [FFMPEG, '-v', 'error', '-i', str(copy), '-t', '10',
+                 '-vf', 'fps=5,scale=64:-2,signalstats,metadata=print:file=-',
+                 '-an', '-f', 'null', '-'],
+                capture_output=True, text=True, timeout=120, check=True,
+            ).stdout
+        return pick_cover_fraction(stats, duration)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+
+
+def set_cover(device: Device, fraction: float) -> bool:
+    """Try to set the Reel cover; return True on success."""
+    try:
+        button = None
+        # Typing leaves the screen scrolled, with the button hidden under the top bar.
+        device.swipe(540, 600, 540, 2000)
+        device.pause(2)
+        for _ in range(5):
+            nodes = device.nodes()
+            button = reel_ui.find(nodes, text='Edit cover')
+            if button is not None and reel_ui.visible(button) and reel_ui.center(button)[1] > 300:
+                break
+            button = None
+            device.pause(2)
+        if button is None:
+            print('cover: no Edit cover button', file=sys.stderr)
+            return False
+        device.tap(*reel_ui.center(button), nodes)
+        strip = wait_for(device, 'filmstrip_frames_container', 20)
+        x1, y1, x2, y2 = strip.bounds
+        width = x2 - x1
+        selector = width * 144 / 1016
+        x = int(x1 + selector / 2 + fraction * (width - selector))
+        away = int(x1 + width * (0.6 if fraction < 0.4 else 0.15))
+        cy = (y1 + y2) // 2
+        device.pause(3)
+        device.tap(away, cy)
+        device.pause(2)
+        device.tap(x, cy)
+        device.pause(3)
+        nodes = device.nodes()
+        bar = reel_ui.find(nodes, rid='action_bar')
+        tx, ty = (bar.bounds[2] - 95, (bar.bounds[1] + bar.bounds[3]) // 2) if bar else (985, 215)
+        device.tap(tx, ty, nodes)
+        wait_for(device, 'share_button', 20)
+        return True
+    except StageError as exc:
+        print(f'cover: {exc}', file=sys.stderr)
+        nodes = device.nodes()
+        if reel_ui.find(nodes, rid='share_button') is None:
+            device.adb('shell', 'input', 'keyevent', '4')
+            device.pause(2)
+        return False
+
+
 def cross_posting_off(device: Device) -> None:
     """Scroll to the cross-posting section and turn off every toggle."""
     device.swipe(540, 1900, 540, 500)
@@ -318,6 +429,7 @@ def stage_reel(
     caption = reel_ui.clean_caption(caption)
     if not caption:
         raise StageError("There was no caption to type.")
+    fraction = cover_fraction(video)
     device = device or Device(find_serial())
     open_profile(device)
     media_id = push_video(device, video)
@@ -340,6 +452,7 @@ def stage_reel(
     nxt = wait_for(device, "clips_right_action_button", 60)
     device.tap(*reel_ui.center(nxt))
     type_caption(device, caption)
+    cover_ok = True if fraction is None else set_cover(device, fraction)
     cross_posting_off(device)
     device.swipe(540, 600, 540, 2000)
     device.pause(1)
@@ -347,11 +460,17 @@ def stage_reel(
     path = state_file or STATE_FILE
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"caption": caption, "at": int(time.time())}))
-    return (
+    message = (
         "Your Reel is set up on the emulator for @therickshawhaha "
         "with the caption typed in. Threads and Facebook are off for "
         "this post. Check it, then tell me to share it or tap Share yourself."
     )
+    if not cover_ok:
+        message += (
+            ' I could not change the cover, and the video starts on a'
+            ' blank frame, so use Edit cover before sharing.'
+        )
+    return message
 
 
 def share_reel(
