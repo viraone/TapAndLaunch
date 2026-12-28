@@ -230,7 +230,7 @@ function Chat({ client, config, userId }: { client: SupabaseClient; config: Open
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ token: data.session?.access_token, messages: next.filter((m) => m.result?.kind !== "error" && m.result?.kind !== "unknown").slice(-12).map(({ role, content }) => ({ role, content })), status, skipped: skippedNames(spotlight?.sets, lineup) }),
       });
-      const body = (await res.json().catch(() => ({}))) as { reply?: string; error?: string; command?: LineupCommand | null; changed?: boolean; unskip?: string; edited?: string };
+      const body = (await res.json().catch(() => ({}))) as { reply?: string; error?: string; command?: LineupCommand | null; changed?: boolean; unskip?: string; edited?: string; lineup?: LineupEntry[] };
       if (!res.ok) {
         // The server's own words (signed out, too fast, the AI didn't answer), with the question still in the box.
         setInput(text);
@@ -240,6 +240,7 @@ function Chat({ client, config, userId }: { client: SupabaseClient; config: Open
       if (body.changed === true) {
         // The lineup feed caches for 30 s, so reload now and again when the cache has turned over.
         broadcastLineupRefresh();
+        setTimeout(() => broadcastLineupRefresh(), 5000);
         setTimeout(() => broadcastLineupRefresh(), 31000);
       }
       const command = body.command ?? null;
@@ -266,7 +267,7 @@ function Chat({ client, config, userId }: { client: SupabaseClient; config: Open
         ? removalSaved ? { kind: "done", edited: command.name, before } : undefined
         : isSpotlightCommand(command)
           ? undefined
-          : body.changed === true ? { kind: "done", edited: body.edited, before } : body.changed === false ? { kind: "unchanged" } : undefined;
+          : body.changed === true ? { kind: "done", edited: body.edited, before, after: body.lineup } : body.changed === false ? { kind: "unchanged" } : undefined;
       setMessages([...next, { role: "assistant", content, result }]);
     } catch {
       setInput(text);

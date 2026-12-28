@@ -13,6 +13,8 @@ export interface AiResult {
   kind: AiResultKind;
   edited?: string;
   before?: string;
+  /** The lineup the server read right after the change; used until the live lineup catches up. */
+  after?: LineupEntry[];
 }
 
 export function AiResultCard({
@@ -64,8 +66,11 @@ export function AiResultCard({
         : "text-amber-400";
 
   const tracking = Boolean(result.edited) && result.before !== undefined;
-  const updated = tracking && lineupKey(lineup) !== result.before;
-  const spot = updated ? findSpot(lineup, result.edited!) : null;
+  const liveChanged = tracking && lineupKey(lineup) !== result.before;
+  const sentChanged = tracking && !!result.after && lineupKey(result.after) !== result.before;
+  const shown = liveChanged ? lineup : sentChanged ? result.after! : null;
+  const updated = shown !== null;
+  const spot = shown ? findSpot(shown, result.edited!) : null;
 
   return (
     <div
@@ -100,7 +105,7 @@ export function AiResultCard({
               )}
             </p>
           )}
-          {showList && updated && <AiLineupList lineup={lineup} edited={result.edited} />}
+          {showList && shown && <AiLineupList lineup={shown} edited={result.edited} />}
           <Link
             href="/"
             className="mt-2.5 inline-flex min-h-11 items-center rounded-full bg-foreground px-4 text-sm font-bold text-background"

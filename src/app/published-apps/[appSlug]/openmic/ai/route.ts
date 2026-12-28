@@ -21,6 +21,8 @@ import {
 import { editSheet, setLineup } from "@/lib/openmic/sheet-edit-server";
 import { PastedLineupSchema } from "@/lib/openmic/lineup-paste";
 import { applyRemovals, readLineupRemoved } from "@/lib/openmic/removed";
+import { freshUrl } from "@/lib/openmic/lineup-refresh";
+import { lineupKey } from "@/lib/openmic/edit-confirm";
 import type { LineupFeed } from "@/lib/openmic/selection";
 import { allowSearch } from "@/lib/domains/search-limit";
 import { askLineupAi } from "@/lib/ai/lineup-ai";
@@ -54,10 +56,10 @@ async function aiConfigFor(appId: string): Promise<OpenMicSignupBlockConfig | nu
 }
 
 /** The lineup the model may see: names, set lengths and times only, never emails and never the viewer's row. */
-async function readLineup(url: string | undefined): Promise<LineupFeed | null> {
+async function readLineup(url: string | undefined, timeoutMs = 8000): Promise<LineupFeed | null> {
   if (!url) return null;
   try {
-    const res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(8000) });
+    const res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(timeoutMs) });
     if (!res.ok) return null;
     const feed = (await res.json()) as Partial<LineupFeed> | null;
     if (!feed || !Array.isArray(feed.lineup)) return null;
@@ -205,13 +207,18 @@ export async function POST(request: Request, context: { params: Promise<{ appSlu
       command: resolveSheetCommand(command, feed?.lineup ?? []),
       hostRow: config.host_row === true,
     });
-    const sheetReply = result.ok ? `${result.text} The lineup updates within a minute.` : result.text;
+    // The sheet is already changed, so read it now and send the new lineup with the reply.
+    const fresh = result.ok && config.lineup_url ? await readLineup(freshUrl(config.lineup_url), 3000) : null;
+    const next = fresh ? applyRemovals(fresh, stored && stored.show_date === fresh.show_date ? stored : null).lineup : null;
+    const after = next && next.length > 0 && lineupKey(next) !== lineupKey(feed?.lineup ?? []) ? next : undefined;
+    const sheetReply = result.ok && !after ? `${result.text} The lineup updates within a minute.` : result.text;
     await record(result.ok ? "command" : "refused", sheetReply, result.ok ? command : null);
     return Response.json({
       reply: sheetReply,
       command: null,
       changed: result.ok,
       edited: result.ok ? resolveSheetCommand(command, feed?.lineup ?? []).name : undefined,
+      lineup: after,
       unskip: result.ok ? (skipTarget(command, feed?.lineup ?? [], skipped) ?? undefined) : undefined,
     });
   }
