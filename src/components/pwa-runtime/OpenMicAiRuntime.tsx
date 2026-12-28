@@ -326,9 +326,9 @@ function ChatScreen({
               type="button"
               onClick={() => { setShowGuide((open) => !open); setShowLog(false); }}
               aria-pressed={showGuide}
-              className="mt-0.5 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-foreground/15 bg-muted/80 px-3 text-[12px] font-semibold text-foreground transition hover:bg-muted active:scale-[0.97]"
+              className="inline-flex h-12 shrink-0 items-center gap-2 rounded-full bg-primary px-4 text-[16px] font-extrabold text-primary-foreground shadow-lg shadow-primary/30 transition hover:bg-primary/90 active:scale-[0.97] min-[375px]:px-5 min-[375px]:text-[17px]"
             >
-              {showGuide ? <X className="h-3.5 w-3.5" aria-hidden="true" /> : <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />}
+              {showGuide ? <X className="h-5 w-5" aria-hidden="true" /> : <BookOpen className="h-5 w-5" aria-hidden="true" />}
               {showGuide ? "Close" : "Guide"}
             </button>
             {getToken && (
