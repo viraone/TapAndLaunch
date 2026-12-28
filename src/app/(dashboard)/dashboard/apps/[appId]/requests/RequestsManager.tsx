@@ -35,6 +35,7 @@ import { OpenItemsTray } from "./OpenItemsTray";
 import { ChatHeader } from "./ChatHeader";
 import type { CreateOpenItemBody, OpenItemView, UpdateOpenItemBody } from "@/lib/client-requests/open-items";
 import { seenCookie } from "@/lib/client-requests/seen";
+import { shouldSendOnEnter } from "@/lib/client-requests/send-on-enter";
 
 export interface ClientRequestLinkView {
   id: string;
@@ -1266,6 +1267,22 @@ export function RequestsManager({
                     ref={replyRef}
                     value={dsDraft}
                     onChange={(event) => setDsDraft(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.repeat) return;
+                      if (
+                        shouldSendOnEnter({
+                          key: event.key,
+                          shiftKey: event.shiftKey,
+                          isComposing: event.nativeEvent.isComposing,
+                          finePointer: window.matchMedia("(pointer: fine)").matches,
+                        })
+                      ) {
+                        event.preventDefault();
+                        if (!dsSending && dsDraft.trim()) {
+                          event.currentTarget.form?.requestSubmit();
+                        }
+                      }
+                    }}
                     maxLength={DEEPSEEK_MAX_BODY}
                     rows={1}
                     aria-label="Ask AI"

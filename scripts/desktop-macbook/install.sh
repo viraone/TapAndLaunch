@@ -20,6 +20,35 @@ fi
 cp "$SRC/desktop_worker.py" "$APP_DIR/"
 chmod 755 "$APP_DIR/desktop_worker.py"
 
+APP="$APP_DIR/Rickshaw Desktop Helper.app"
+HELPER="$APP/Contents/MacOS/desktop-helper"
+
+if [ ! -f "$HELPER" ] || [ "$SRC/launcher.c" -nt "$HELPER" ]; then
+  mkdir -p "$APP/Contents/MacOS"
+  xcrun clang -O2 -o "$HELPER" "$SRC/launcher.c"
+  cat > "$APP/Contents/Info.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key>
+  <string>com.rickshaw.desktop-helper</string>
+  <key>CFBundleName</key>
+  <string>Rickshaw Desktop Helper</string>
+  <key>CFBundleExecutable</key>
+  <string>desktop-helper</string>
+  <key>CFBundlePackageType</key>
+  <string>APPL</string>
+  <key>LSUIElement</key>
+  <true/>
+  <key>NSDesktopFolderUsageDescription</key>
+  <string>Lets your private Ask AI chat list, read and save files on your Desktop.</string>
+</dict>
+</plist>
+PLIST
+  codesign --force --sign - "$APP"
+fi
+
 sed "s|__HOME__|$HOME|g" "$SRC/com.rickshaw.desktop-worker.plist" > "$PLIST_DEST"
 
 launchctl bootout "gui/$(id -u)/com.rickshaw.desktop-worker" 2>/dev/null || true

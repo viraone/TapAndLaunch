@@ -7,7 +7,7 @@ import { SendDeepSeekMessageSchema, type OwnerAiMessageView } from "@/lib/client
 import { parseDeepSeekOpenItemOps, type OpenItemView } from "@/lib/client-requests/open-items";
 import { loadOwnerChatContext } from "@/lib/desktop/chat";
 import { queueDesktopJobs, hasPendingDesktopJobs, expireDesktopJobs } from "@/lib/desktop/jobs";
-import { parseDesktopOps, desktopAccessAllowed } from "@/lib/desktop/ops";
+import { parseDesktopOps, desktopAccessAllowed, isUnsentDesktopPromise } from "@/lib/desktop/ops";
 
 function toView(row: { id: string; role: "user" | "assistant"; body: string; created_at: string }): OwnerAiMessageView {
   return {
@@ -117,8 +117,41 @@ export async function POST(request: Request, { params }: { params: Promise<{ app
     return Response.json({ error: "DeepSeek couldn't answer right now. Try again in a moment." }, { status: 502 });
   }
 
-  const desktop = parseDesktopOps(reply);
-  const { cleanText, ops } = parseDeepSeekOpenItemOps(desktop.cleanText);
+  let desktop = parseDesktopOps(reply);
+  let { cleanText, ops } = parseDeepSeekOpenItemOps(desktop.cleanText);
+
+  if (desktopOn && desktop.ops.length === 0 && isUnsentDesktopPromise(cleanText)) {
+    try {
+      const retryMessages = [
+        ...turns,
+        { role: "assistant" as const, content: reply },
+        {
+          role: "user" as const,
+          content:
+            "You said you were doing that on the Mac but included no <<<DESKTOP>>> block, so nothing happened. Send your answer again with the block at the end, or say you cannot.",
+        },
+      ];
+      const retryReply = await askDeepSeek({
+        system,
+        turns: retryMessages,
+        apiKey,
+        maxTokens: 1600,
+        timeoutMs: 45_000,
+      });
+      const retryDesktop = parseDesktopOps(retryReply);
+      const retryParsed = parseDeepSeekOpenItemOps(retryDesktop.cleanText);
+      if (retryDesktop.ops.length > 0 || !isUnsentDesktopPromise(retryParsed.cleanText)) {
+        reply = retryReply;
+        desktop = retryDesktop;
+        cleanText = retryParsed.cleanText;
+        ops = retryParsed.ops;
+      } else {
+        cleanText = `${cleanText}\n\n(Nothing was sent to your Mac with this answer.)`;
+      }
+    } catch {
+      cleanText = `${cleanText}\n\n(Nothing was sent to your Mac with this answer.)`;
+    }
+  }
 
   let queued = 0;
   const problems: string[] = [];

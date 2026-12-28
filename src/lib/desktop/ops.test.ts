@@ -5,6 +5,7 @@ import {
   desktopAccessAllowed,
   desktopFileId,
   followUpOps,
+  isUnsentDesktopPromise,
   DESKTOP_MAX_OPS,
   DESKTOP_MAX_DEPTH,
   DESKTOP_RESULT_MAX,
@@ -291,6 +292,32 @@ describe("followUpOps", () => {
       { op: "list", path: "a" },
       { op: "read", path: "b.txt" },
     ]);
+  });
+});
+
+describe("isUnsentDesktopPromise", () => {
+  it("returns true for trying desktop listing", () => {
+    expect(isUnsentDesktopPromise("Trying the Desktop listing again in case the permission was granted.")).toBe(true);
+  });
+
+  it("returns true for I'll check Desktop", () => {
+    expect(isUnsentDesktopPromise("I'll check your Desktop now.")).toBe(true);
+  });
+
+  it("returns true for checking Mac", () => {
+    expect(isUnsentDesktopPromise("Checking your Mac…")).toBe(true);
+  });
+
+  it("returns false for question about checking folder", () => {
+    expect(isUnsentDesktopPromise("Want me to check the folder?")).toBe(false);
+  });
+
+  it("returns false for past report about folder", () => {
+    expect(isUnsentDesktopPromise("The folder has one file.")).toBe(false);
+  });
+
+  it("returns false for checking lineup (no Mac context)", () => {
+    expect(isUnsentDesktopPromise("Checking the lineup for Friday.")).toBe(false);
   });
 });
 

@@ -148,3 +148,15 @@ export function followUpOps(ops: DesktopOp[], anySucceeded: boolean): DesktopOp[
   }
   return ops.filter((o) => o.op === "list" || o.op === "read");
 }
+
+export function isUnsentDesktopPromise(text: string): boolean {
+  const mentionsMac = /\b(desktop|mac|folder)\b/i.test(text);
+  if (!mentionsMac) {
+    return false;
+  }
+
+  const hasActionVerb = /\b(trying|retrying|checking|listing|looking|reading|saving|opening)\b/i.test(text);
+  const hasFutureAction = /\b(i'll|i will|let me)\s+(try|check|list|look|read|save|open)\b/i.test(text);
+
+  return hasActionVerb || hasFutureAction;
+}
