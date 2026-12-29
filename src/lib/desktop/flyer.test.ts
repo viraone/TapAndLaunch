@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  JOBS_APP_SLUG,
   RICKSHAW_JOB_START,
   FLYER_HASHTAGS,
   normalizeHandle,
@@ -18,7 +17,6 @@ function seededRandom(seed: number): () => number {
 
 describe("constants", () => {
   it("exports expected values", () => {
-    expect(JOBS_APP_SLUG).toBe("stagetimepnw");
     expect(RICKSHAW_JOB_START).toBe("Start the rickshaw-ig-post job.");
     expect(FLYER_HASHTAGS.length).toBe(6);
   });

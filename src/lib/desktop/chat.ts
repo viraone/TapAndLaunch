@@ -12,7 +12,7 @@ import { parseDeepSeekOpenItemOps } from "@/lib/client-requests/open-items";
 import { listRecentClientFiles, listBatchJobs, queueDesktopJobs } from "@/lib/desktop/jobs";
 import { parseDesktopOps, followUpOps, desktopAccessAllowed, DESKTOP_MAX_DEPTH, DESKTOP_RESULT_MAX } from "@/lib/desktop/ops";
 import { isSeeableImage } from "@/lib/client-requests/ai-files";
-import { JOBS_APP_SLUG } from "@/lib/desktop/flyer";
+import { isClientFlyerApp } from "@/lib/client-requests/config";
 
 const CLIENT_REQUEST_BUCKET = "client-requests";
 const SIGNABLE_IMAGE_LIMIT = 4;
@@ -166,7 +166,7 @@ export async function loadOwnerChatContext(
     featureChanges,
     openItems: openItemsForPrompt,
     desktop: input.desktopOn ? { files } : null,
-    jobsEnabled: app?.slug === JOBS_APP_SLUG,
+    jobsEnabled: isClientFlyerApp(input.appId),
   });
 
   return {
@@ -174,7 +174,7 @@ export async function loadOwnerChatContext(
     turns,
     openItemRows: openItemsRes.data ?? [],
     files,
-    jobsEnabled: app?.slug === JOBS_APP_SLUG,
+    jobsEnabled: isClientFlyerApp(input.appId),
   };
 }
 

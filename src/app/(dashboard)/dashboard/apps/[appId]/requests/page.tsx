@@ -8,7 +8,6 @@ import { loadOwnerThread } from "@/lib/client-requests/chat";
 import type { OwnerChatMessage } from "@/lib/client-requests/chat-types";
 import { siteOrigin } from "@/lib/site";
 import { desktopAccessAllowed } from "@/lib/desktop/ops";
-import { JOBS_APP_SLUG } from "@/lib/desktop/flyer";
 import { RequestsManager, type ClientRequestLinkView } from "./RequestsManager";
 import type { QuickReplyLink } from "./QuickReplyModal";
 
@@ -51,7 +50,7 @@ export default async function ClientRequestsPage({ params }: { params: Params })
   // The page check: RLS lets members read the app row, but only an editor may hand out a link or read the chat.
   if (!(await isAppEditor(supabase, appId))) notFound();
 
-  const jobsEnabled = user ? desktopAccessAllowed(user.id) && app.slug === JOBS_APP_SLUG : false;
+  const jobsEnabled = user ? desktopAccessAllowed(user.id) && isClientFlyerApp(appId) : false;
 
   // The chat tables are service-role only; the check above is the authorization.
   const admin = createAdminClient();

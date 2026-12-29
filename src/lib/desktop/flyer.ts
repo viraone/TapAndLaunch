@@ -1,5 +1,3 @@
-export const JOBS_APP_SLUG = "stagetimepnw";
-
 export const RICKSHAW_JOB_START = "Start the rickshaw-ig-post job.";
 
 const HANDLE_PATTERN = /^[A-Za-z0-9._]{1,30}$/;
