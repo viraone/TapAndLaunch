@@ -35,6 +35,7 @@ export function buildDeepSeekSystemPrompt(input: {
   featureChanges?: FeatureChangeContextView[];
   openItems?: Pick<OpenItemView, "id" | "title" | "note" | "status">[];
   desktop?: { files: DesktopFileRef[] } | null;
+  jobsEnabled?: boolean;
 }): string {
   const lines: string[] = [];
 
@@ -91,6 +92,16 @@ export function buildDeepSeekSystemPrompt(input: {
     lines.push(
       "- Use the instagram op only when Viradeth's own message asks for it."
     );
+    if (input.jobsEnabled) {
+      lines.push(
+        "JOB rickshaw-ig-post (the weekly Rickshaw flyer post and Story):\n" +
+        "- When Viradeth says to start it, do not emit any block. Ask: who is headlining and who is featuring (their Instagram handles). If they give two handles with no labels, the first is featuring and the last is headlining. Never invent or correct a handle.\n" +
+        "- Once you have both handles, answer with one short line and emit {\"op\":\"flyer_post\",\"headliner\":\"handle\",\"featuring\":\"handle\"}. The Mac picks this Friday's flyer, writes the fixed caption and sets up the post; do not write a caption yourself.\n" +
+        "- After the post is set up, Viradeth picks the song on the emulator and types \"share it\": emit {\"op\":\"instagram_share\"}. That shares the post and then sets up the Story.\n" +
+        "- If Viradeth asks to make the Story on its own, emit {\"op\":\"flyer_story\"}. After picking the song, \"share it\" shares the Story too, with instagram_share.\n" +
+        "- Never put flyer_post or flyer_story in the same block as instagram_share."
+      );
+    }
   } else {
     lines.push(
       "- You can only write replies here. You cannot save, download, move or upload files, run commands, query the database or change the app, and you cannot see Viradeth's computer."
@@ -115,12 +126,14 @@ export function buildDeepSeekSystemPrompt(input: {
       input.clientName +
       " is needed (pure internal question), omit <<<REPLY>>> completely."
   );
-  lines.push(
-    "When Viradeth asks to track/update/review open items OR the discussion clearly adds/completes a concrete client ask, append an optional block at the very end:\n<<<TODOS>>>\n[{\"op\":\"add\",\"title\":\"Short title\",\"note\":\"Optional context\"},{\"op\":\"done\",\"id\":\"<existing id>\"},{\"op\":\"reopen\",\"id\":\"<existing id>\"}]\n<<<END_TODOS>>>"
-  );
-  lines.push(
-    "Never duplicate an item already listed under OPEN ITEMS (TO-DO LIST). Only include done/reopen using an exact id from OPEN ITEMS. Omit <<<TODOS>>> when no list change is needed."
-  );
+  if (!input.jobsEnabled) {
+    lines.push(
+      "When Viradeth asks to track/update/review open items OR the discussion clearly adds/completes a concrete client ask, append an optional block at the very end:\n<<<TODOS>>>\n[{\"op\":\"add\",\"title\":\"Short title\",\"note\":\"Optional context\"},{\"op\":\"done\",\"id\":\"<existing id>\"},{\"op\":\"reopen\",\"id\":\"<existing id>\"}]\n<<<END_TODOS>>>"
+    );
+    lines.push(
+      "Never duplicate an item already listed under OPEN ITEMS (TO-DO LIST). Only include done/reopen using an exact id from OPEN ITEMS. Omit <<<TODOS>>> when no list change is needed."
+    );
+  }
 
   if (input.knowledge) {
     lines.push("");
@@ -146,7 +159,7 @@ export function buildDeepSeekSystemPrompt(input: {
     );
   }
 
-  if (input.openItems && input.openItems.length > 0) {
+  if (!input.jobsEnabled && input.openItems && input.openItems.length > 0) {
     lines.push("");
     lines.push(`OPEN ITEMS (TO-DO LIST, JSON):\n${JSON.stringify(input.openItems)}`);
   }

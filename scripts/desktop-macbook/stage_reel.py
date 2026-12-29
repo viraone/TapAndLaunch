@@ -20,7 +20,7 @@ ADB = os.environ.get(
 )
 FFMPEG = os.environ.get("FFMPEG", "/opt/homebrew/bin/ffmpeg")
 FFPROBE = os.environ.get('FFPROBE', '/opt/homebrew/bin/ffprobe')
-AVD = "Pixel_9_API_36"
+AVD = "Instagram_API_36"
 ACCOUNT = "therickshawhaha"
 PACKAGE = "com.instagram.android"
 SHARE_ACTIVITY = (
@@ -28,6 +28,7 @@ SHARE_ACTIVITY = (
     "com.instagram.share.handleractivity.ReelShareHandlerActivity"
 )
 STATE_FILE = Path.home() / '.config/rickshaw-desktop/staged_reel.json'
+PROFILE_LINK = "instagram://user?username=therickshawhaha"
 
 
 class StageError(RuntimeError):
@@ -85,7 +86,7 @@ class Device:
 
 
 def find_serial() -> str:
-    """Return the serial of the running Pixel 9 emulator."""
+    """Return the serial of the running Instagram emulator."""
     try:
         result = subprocess.run(
             [ADB, "devices"],
@@ -110,7 +111,7 @@ def find_serial() -> str:
     except (subprocess.SubprocessError, OSError):
         pass
     raise StageError(
-        "Your Pixel 9 emulator isn't running. Open it, then ask again.",
+        "Your Instagram emulator isn't running. Open it, then ask again.",
     )
 
 
@@ -139,6 +140,18 @@ def wait_for(
     )
 
 
+def show_own_profile(device: Device) -> None:
+    """Open the owner's profile via deep link (works even when the feed is busy)."""
+    device.adb(
+        # clear-task drops a home feed whose playing video would block screen reads
+        "shell", "am", "start", "--activity-clear-task",
+        "-a", "android.intent.action.VIEW",
+        "-d", PROFILE_LINK,
+        "-p", PACKAGE,
+    )
+    device.pause(5)
+
+
 def open_profile(device: Device) -> None:
     """Launch Instagram and navigate to the owner's profile tab."""
     device.adb(
@@ -155,27 +168,28 @@ def open_profile(device: Device) -> None:
     if (
         reel_ui.find(nodes, rid="share_button")
         or reel_ui.find(nodes, rid="caption_input_text_view")
+        or reel_ui.find(nodes, rid="story_share_recipient_picker_button")
     ):
         raise StageError(
             "Instagram already has a post waiting for Share. "
             "Tell me to share it, or discard it on the emulator, then ask again.",
         )
-    for _ in range(5):
-        profile = next(
-            (n for n in nodes if n.rid == "profile_tab" and reel_ui.visible(n)),
-            None,
-        )
-        if profile is not None:
-            break
-        device.pause(3)
-        nodes = device.nodes()
-    else:
-        device.adb("shell", "input", "keyevent", "4")
-        device.pause(2)
-    profile = wait_for(device, "profile_tab", 20)
-    device.tap(*reel_ui.center(profile))
+    show_own_profile(device)
     title = wait_for(device, "action_bar_title", 20)
     if title.text.strip() != ACCOUNT:
+        raise StageError(
+            "Instagram on the emulator isn't signed in as @therickshawhaha.",
+        )
+    for _ in range(5):
+        nodes = device.nodes()
+        edit_btn = next(
+            (n for n in nodes if n.text == "Edit profile" and reel_ui.visible(n)),
+            None,
+        )
+        if edit_btn is not None:
+            break
+        device.pause(2)
+    else:
         raise StageError(
             "Instagram on the emulator isn't signed in as @therickshawhaha.",
         )
@@ -530,12 +544,23 @@ def share_reel(
     for _ in range(30):
         device.pause(3)
         nodes = device.nodes()
-        if (
-            reel_ui.find(nodes, rid='feed_tab') is not None
-            and reel_ui.visible(reel_ui.find(nodes, rid='feed_tab'))
-            or reel_ui.find(nodes, rid='profile_tab') is not None
-            and reel_ui.visible(reel_ui.find(nodes, rid='profile_tab'))
-        ) and reel_ui.find(nodes, rid='share_button') is None:
+        if not nodes:
+            show_own_profile(device)
+            continue
+        share_gone = reel_ui.find(nodes, rid='share_button') is None
+        tab_seen = (
+            (reel_ui.find(nodes, rid='feed_tab') is not None
+             and reel_ui.visible(reel_ui.find(nodes, rid='feed_tab')))
+            or (reel_ui.find(nodes, rid='profile_tab') is not None
+                and reel_ui.visible(reel_ui.find(nodes, rid='profile_tab')))
+        )
+        title_node = reel_ui.find(nodes, rid='action_bar_title')
+        title_ok = (
+            title_node is not None
+            and reel_ui.visible(title_node)
+            and title_node.text.strip() == ACCOUNT
+        )
+        if share_gone and (tab_seen or title_ok):
             return (
                 'Shared. Your Reel is posting on @therickshawhaha now.'
             )

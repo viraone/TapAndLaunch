@@ -19,6 +19,10 @@ FORBIDDEN_RIDS = frozenset({
     "save_draft_button",
     "direct_share_button",
     "igds_alert_dialog_secondary_button",
+    # feed post and Story share buttons: only flyer_share's direct tap may use them
+    "share_footer_button",
+    "your_story_share_shortcut_button",
+    "close_friends_story_share_shortcut_button",
 })
 
 FORBIDDEN_LABELS = frozenset({

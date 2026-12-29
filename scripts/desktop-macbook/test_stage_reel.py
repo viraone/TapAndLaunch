@@ -81,15 +81,22 @@ class TestOpenProfile(unittest.TestCase):
     @patch.object(
         stage_reel,
         "wait_for",
-        side_effect=[
-            _make_node(rid="profile_tab"),
-            _make_node(rid="action_bar_title", text="other_account"),
-        ],
+        return_value=_make_node(rid="action_bar_title", text="other_account"),
     )
     def test_raises_when_wrong_account(self, _mock_wait):
         device = FakeDevice()
-        profile = _make_node(rid="profile_tab", bounds=(0, 0, 100, 100))
-        device._node_queue.append([profile])
+        with self.assertRaises(stage_reel.StageError):
+            stage_reel.open_profile(device)
+
+    @patch.object(
+        stage_reel,
+        "wait_for",
+        return_value=_make_node(rid="action_bar_title", text="therickshawhaha"),
+    )
+    def test_raises_when_edit_profile_missing(self, _mock_wait):
+        device = FakeDevice()
+        for _ in range(5):
+            device._node_queue.append([])
         with self.assertRaises(stage_reel.StageError):
             stage_reel.open_profile(device)
 
@@ -120,13 +127,12 @@ class TestOpenProfileReal(unittest.TestCase):
 
     def test_success_no_keyevent_4(self):
         device = FakeDevice()
-        profile = _make_node(rid="profile_tab", bounds=(0, 0, 100, 100))
         title = _make_node(rid="action_bar_title", text="therickshawhaha", bounds=(0, 0, 100, 100))
+        edit_btn = _make_node(text="Edit profile", bounds=(0, 0, 100, 100))
         device._node_queue.extend([
-            [profile],  # nodes() after launch
-            [profile],  # wait_for profile_tab
-            [profile],  # nodes() inside the tap
+            [],         # nodes() after launch
             [title],    # wait_for action_bar_title
+            [edit_btn], # poll for Edit profile
         ])
         stage_reel.open_profile(device)
         keyevent_calls = [c for c in device.calls if "keyevent" in c]
@@ -310,6 +316,42 @@ class TestShareReel(unittest.TestCase):
             )
         tap_calls = [c for c in device.calls if "tap" in c]
         self.assertEqual(len(tap_calls), 1)
+
+    @patch.object(stage_reel, "cross_posting_off")
+    def test_success_after_empty_dumps_then_profile_shows(self, _mock_cross):
+        self._write_state("my caption")
+        device = FakeDevice()
+        box = _make_node(
+            rid="caption_input_text_view",
+            text="my caption",
+            bounds=(0, 0, 500, 100),
+        )
+        share = _make_node(
+            rid="share_button",
+            bounds=(0, 100, 200, 200),
+        )
+        title = _make_node(
+            rid="action_bar_title",
+            text="therickshawhaha",
+            bounds=(0, 0, 100, 100),
+        )
+        device._node_queue.append([box, share])
+        device._node_queue.append([share])
+        # First two polls return empty (uiautomator dump fails on busy feed)
+        device._node_queue.append([])
+        device._node_queue.append([])
+        # Third poll shows our profile
+        device._node_queue.append([title])
+        result = stage_reel.share_reel(
+            device=device, state_file=self.state_file,
+        )
+        self.assertEqual(
+            result,
+            "Shared. Your Reel is posting on @therickshawhaha now.",
+        )
+        tap_calls = [c for c in device.calls if "tap" in c]
+        self.assertEqual(len(tap_calls), 1)
+        self.assertFalse(self.state_file.exists())
 
 
 class TestPickCoverFraction(unittest.TestCase):

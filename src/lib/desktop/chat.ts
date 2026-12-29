@@ -12,6 +12,7 @@ import { parseDeepSeekOpenItemOps } from "@/lib/client-requests/open-items";
 import { listRecentClientFiles, listBatchJobs, queueDesktopJobs } from "@/lib/desktop/jobs";
 import { parseDesktopOps, followUpOps, desktopAccessAllowed, DESKTOP_MAX_DEPTH, DESKTOP_RESULT_MAX } from "@/lib/desktop/ops";
 import { isSeeableImage } from "@/lib/client-requests/ai-files";
+import { JOBS_APP_SLUG } from "@/lib/desktop/flyer";
 
 const CLIENT_REQUEST_BUCKET = "client-requests";
 const SIGNABLE_IMAGE_LIMIT = 4;
@@ -165,6 +166,7 @@ export async function loadOwnerChatContext(
     featureChanges,
     openItems: openItemsForPrompt,
     desktop: input.desktopOn ? { files } : null,
+    jobsEnabled: app?.slug === JOBS_APP_SLUG,
   });
 
   return {
@@ -172,6 +174,7 @@ export async function loadOwnerChatContext(
     turns,
     openItemRows: openItemsRes.data ?? [],
     files,
+    jobsEnabled: app?.slug === JOBS_APP_SLUG,
   };
 }
 
@@ -214,14 +217,19 @@ export async function answerDesktopBatch(
     return;
   }
 
-  if (jobs.every((j) => j.op === "instagram" || j.op === "instagram_share")) {
-    await insertAssistantMessage(
-      jobs.map((j) => {
-        if (j.status === "done") return j.result ?? "";
-        if (j.op === "instagram_share") return `Couldn't share the Reel: ${j.result ?? ""}`;
-        return `Couldn't set up the Instagram post: ${j.result ?? ""}`;
-      }).join("\n")
-    );
+  if (jobs.every((j) => j.op === "instagram" || j.op === "instagram_share" || j.op === "flyer_post" || j.op === "flyer_story")) {
+    const body = jobs.map((j) => {
+      if (j.status === "done") return j.result ?? "";
+      if (j.op === "instagram_share") return `Couldn't share it: ${j.result ?? ""}`;
+      if (j.op === "flyer_post") return `Couldn't set up the flyer post: ${j.result ?? ""}`;
+      if (j.op === "flyer_story") return `Couldn't set up the flyer Story: ${j.result ?? ""}`;
+      return `Couldn't set up the Instagram post: ${j.result ?? ""}`;
+    }).join("\n");
+    const doneFlyerPost = jobs.find((j) => j.op === "flyer_post" && j.status === "done");
+    const finalBody = doneFlyerPost?.caption
+      ? body + "\n\nCaption:\n" + doneFlyerPost.caption
+      : body;
+    await insertAssistantMessage(finalBody);
     return;
   }
 

@@ -13,6 +13,7 @@ from desktop_worker import (
     DesktopError,
     find_video,
     list_folder,
+    post_flyer,
     post_to_instagram,
     read_text_file,
     resolve_inside,
@@ -20,6 +21,7 @@ from desktop_worker import (
     run_job,
     save_file,
     share_instagram,
+    stage_flyer_story,
 )
 
 
@@ -462,7 +464,9 @@ class TestShareInstagram(unittest.TestCase):
             return "shared ok"
 
         result = share_instagram(
-            share_fn=fake_share, lock_path=lock_path,
+            share_fn=fake_share,
+            read_state_fn=lambda: None,
+            lock_path=lock_path,
         )
         self.assertEqual(result, "shared ok")
         self.assertEqual(len(calls), 1)
@@ -480,10 +484,68 @@ class TestShareInstagram(unittest.TestCase):
             with self.assertRaises(DesktopError):
                 share_instagram(
                     share_fn=fake_share,
+                    read_state_fn=lambda: None,
                     lock_path=lock_path,
                     wait_seconds=0,
                 )
         self.assertEqual(share_called, [])
+
+    def test_uses_flyer_share_for_post_kind(self):
+        lock_path = Path(self.tmp.name) / "post.lock"
+        share_calls = []
+        flyer_calls = []
+
+        def fake_share():
+            share_calls.append(True)
+            return "reel shared"
+
+        def fake_flyer_share(state):
+            flyer_calls.append(state)
+            return "flyer shared"
+
+        result = share_instagram(
+            share_fn=fake_share,
+            flyer_share_fn=fake_flyer_share,
+            read_state_fn=lambda: {"kind": "post"},
+            lock_path=lock_path,
+        )
+        self.assertEqual(result, "flyer shared")
+        self.assertEqual(share_calls, [])
+        self.assertEqual(len(flyer_calls), 1)
+        self.assertEqual(flyer_calls[0]["kind"], "post")
+
+    def test_uses_flyer_share_for_story_kind(self):
+        lock_path = Path(self.tmp.name) / "story.lock"
+        flyer_calls = []
+
+        def fake_flyer_share(state):
+            flyer_calls.append(state)
+            return "story shared"
+
+        result = share_instagram(
+            share_fn=lambda: "reel shared",
+            flyer_share_fn=fake_flyer_share,
+            read_state_fn=lambda: {"kind": "story"},
+            lock_path=lock_path,
+        )
+        self.assertEqual(result, "story shared")
+        self.assertEqual(len(flyer_calls), 1)
+
+    def test_uses_share_reel_when_no_kind(self):
+        lock_path = Path(self.tmp.name) / "reel.lock"
+        share_calls = []
+
+        def fake_share():
+            share_calls.append(True)
+            return "reel shared"
+
+        result = share_instagram(
+            share_fn=fake_share,
+            read_state_fn=lambda: {"path": "/some/reel.mp4"},
+            lock_path=lock_path,
+        )
+        self.assertEqual(result, "reel shared")
+        self.assertEqual(len(share_calls), 1)
 
 
 class TestRunJobInstagramShare(unittest.TestCase):
@@ -494,6 +556,146 @@ class TestRunJobInstagramShare(unittest.TestCase):
             )
         self.assertTrue(ok)
         self.assertEqual(text, "shared ok")
+
+
+class TestPostFlyer(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_passes_found_file_and_caption_to_stage(self):
+        lock_path = Path(self.tmp.name) / "test.lock"
+        calls = []
+        fake_flyer = self.root / "RickShawHAHA" / "01-15-2025" / "flyer.png"
+
+        def fake_find(root, folder):
+            return fake_flyer
+
+        def fake_stage(flyer, caption):
+            calls.append((flyer, caption))
+            return "post staged"
+
+        result = post_flyer(
+            self.root, "01-15-2025", "Show night!",
+            find_fn=fake_find,
+            stage_fn=fake_stage,
+            lock_path=lock_path,
+        )
+        self.assertEqual(result, "post staged")
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][0], fake_flyer)
+        self.assertEqual(calls[0][1], "Show night!")
+
+    def test_lock_held_raises_without_calling_stage(self):
+        lock_path = Path(self.tmp.name) / "held.lock"
+        stage_called = []
+
+        def fake_find(root, folder):
+            return self.root / "flyer.png"
+
+        def fake_stage(flyer, caption):
+            stage_called.append(True)
+            return "should not reach"
+
+        with open(lock_path, "w") as blocker:
+            fcntl.flock(blocker.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            with self.assertRaises(DesktopError):
+                post_flyer(
+                    self.root, "01-15-2025", "cap",
+                    find_fn=fake_find,
+                    stage_fn=fake_stage,
+                    lock_path=lock_path,
+                    wait_seconds=0,
+                )
+        self.assertEqual(stage_called, [])
+
+
+class TestStageFlyerStory(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_passes_found_file_to_stage(self):
+        lock_path = Path(self.tmp.name) / "test.lock"
+        calls = []
+        fake_flyer = self.root / "RickShawHAHA" / "02-20-2025" / "flyer.jpg"
+
+        def fake_find(root, folder):
+            return fake_flyer
+
+        def fake_stage(flyer):
+            calls.append(flyer)
+            return "story staged"
+
+        result = stage_flyer_story(
+            self.root, "02-20-2025",
+            find_fn=fake_find,
+            stage_fn=fake_stage,
+            lock_path=lock_path,
+        )
+        self.assertEqual(result, "story staged")
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0], fake_flyer)
+
+    def test_lock_held_raises_without_calling_stage(self):
+        lock_path = Path(self.tmp.name) / "held.lock"
+        stage_called = []
+
+        def fake_find(root, folder):
+            return self.root / "flyer.png"
+
+        def fake_stage(flyer):
+            stage_called.append(True)
+            return "should not reach"
+
+        with open(lock_path, "w") as blocker:
+            fcntl.flock(blocker.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            with self.assertRaises(DesktopError):
+                stage_flyer_story(
+                    self.root, "02-20-2025",
+                    find_fn=fake_find,
+                    stage_fn=fake_stage,
+                    lock_path=lock_path,
+                    wait_seconds=0,
+                )
+        self.assertEqual(stage_called, [])
+
+
+class TestRunJobFlyer(unittest.TestCase):
+    def test_flyer_post_op(self):
+        with patch("desktop_worker.post_flyer", return_value="post staged"):
+            ok, text = run_job(
+                Path("/tmp"),
+                {"op": "flyer_post", "path": "01-15-2025", "caption": "Show!"},
+                lambda u: b"",
+            )
+        self.assertTrue(ok)
+        self.assertEqual(text, "post staged")
+
+    def test_flyer_post_empty_caption(self):
+        ok, text = run_job(
+            Path("/tmp"),
+            {"op": "flyer_post", "path": "01-15-2025", "caption": ""},
+            lambda u: b"",
+        )
+        self.assertFalse(ok)
+        self.assertEqual(text, "There was no caption to type.")
+
+    def test_flyer_story_op(self):
+        with patch("desktop_worker.stage_flyer_story", return_value="story staged"):
+            ok, text = run_job(
+                Path("/tmp"),
+                {"op": "flyer_story", "path": "02-20-2025"},
+                lambda u: b"",
+            )
+        self.assertTrue(ok)
+        self.assertEqual(text, "story staged")
 
 
 class TestRunCycle(unittest.TestCase):

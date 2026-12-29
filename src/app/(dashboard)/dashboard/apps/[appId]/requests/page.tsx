@@ -7,6 +7,8 @@ import { isClientChangesApp, isClientFlyerApp, isClientRequestsApp } from "@/lib
 import { loadOwnerThread } from "@/lib/client-requests/chat";
 import type { OwnerChatMessage } from "@/lib/client-requests/chat-types";
 import { siteOrigin } from "@/lib/site";
+import { desktopAccessAllowed } from "@/lib/desktop/ops";
+import { JOBS_APP_SLUG } from "@/lib/desktop/flyer";
 import { RequestsManager, type ClientRequestLinkView } from "./RequestsManager";
 import type { QuickReplyLink } from "./QuickReplyModal";
 
@@ -42,11 +44,14 @@ export default async function ClientRequestsPage({ params }: { params: Params })
   if (!isClientRequestsApp(appId)) notFound();
 
   const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
   const { data: app } = await supabase.from("apps").select("id, name, slug, custom_domain, status").eq("id", appId).maybeSingle();
   if (!app) notFound();
 
   // The page check: RLS lets members read the app row, but only an editor may hand out a link or read the chat.
   if (!(await isAppEditor(supabase, appId))) notFound();
+
+  const jobsEnabled = user ? desktopAccessAllowed(user.id) && app.slug === JOBS_APP_SLUG : false;
 
   // The chat tables are service-role only; the check above is the authorization.
   const admin = createAdminClient();
@@ -93,5 +98,5 @@ export default async function ClientRequestsPage({ params }: { params: Params })
     quickLinks.push({ label: "Calendar", url: `${liveOrigin}/calendar` });
   }
 
-  return <RequestsManager appId={appId} appName={app.name} initialLink={initialLink} initialMessages={initialMessages} approveOn={isClientChangesApp(appId)} flyerOn={isClientFlyerApp(appId)} quickLinks={quickLinks} />;
+  return <RequestsManager appId={appId} appName={app.name} initialLink={initialLink} initialMessages={initialMessages} approveOn={isClientChangesApp(appId)} flyerOn={isClientFlyerApp(appId)} quickLinks={quickLinks} jobsEnabled={jobsEnabled} />;
 }

@@ -3,7 +3,7 @@
 <!--
   Polls TapAndLaunch every 10 seconds for queued Rickshaw flyer posts from the client chat.
   When one is queued, it saves the flyer and caption under ~/Desktop/RickShawHAHA/MM-DD-YYYY/
-  (without overwriting) and stages the Instagram feed POST on emulator-5554 up to Add audio.
+  (without overwriting) and stages the Instagram feed POST on the Instagram_API_36 emulator up to Add audio.
   Never presses Share. install.sh replaces __HOME__ before loading.
 -->
 <plist version="1.0">

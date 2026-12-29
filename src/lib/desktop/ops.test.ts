@@ -7,6 +7,7 @@ import {
   followUpOps,
   isUnsentDesktopPromise,
   guardShareOps,
+  guardFlyerOps,
   DESKTOP_MAX_OPS,
   DESKTOP_MAX_DEPTH,
   DESKTOP_RESULT_MAX,
@@ -257,6 +258,54 @@ describe("parseDesktopOps", () => {
     const result = parseDesktopOps(input);
     expect(result.ops).toEqual([{ op: "instagram_share" }]);
   });
+
+  it("parses a valid flyer_post op", () => {
+    const input = '<<<DESKTOP>>>\n[{"op":"flyer_post","headliner":"izilium","featuring":"guest.comic"}]\n<<<END_DESKTOP>>>';
+    const result = parseDesktopOps(input);
+    expect(result.ops).toEqual([{ op: "flyer_post", headliner: "@izilium", featuring: "@guest.comic" }]);
+  });
+
+  it("rejects flyer_post op with invalid headliner handle", () => {
+    const input = '<<<DESKTOP>>>\n[{"op":"flyer_post","headliner":"","featuring":"guest"}]\n<<<END_DESKTOP>>>';
+    const result = parseDesktopOps(input);
+    expect(result.ops).toEqual([]);
+  });
+
+  it("rejects flyer_post op with invalid featuring handle", () => {
+    const input = '<<<DESKTOP>>>\n[{"op":"flyer_post","headliner":"izilium","featuring":"not a handle!"}]\n<<<END_DESKTOP>>>';
+    const result = parseDesktopOps(input);
+    expect(result.ops).toEqual([]);
+  });
+
+  it("allows at most one flyer_post per block", () => {
+    const input = '<<<DESKTOP>>>\n[{"op":"flyer_post","headliner":"a","featuring":"b"},{"op":"flyer_post","headliner":"c","featuring":"d"}]\n<<<END_DESKTOP>>>';
+    const result = parseDesktopOps(input);
+    expect(result.ops).toEqual([{ op: "flyer_post", headliner: "@a", featuring: "@b" }]);
+  });
+
+  it("parses a valid flyer_story op", () => {
+    const input = '<<<DESKTOP>>>\n[{"op":"flyer_story"}]\n<<<END_DESKTOP>>>';
+    const result = parseDesktopOps(input);
+    expect(result.ops).toEqual([{ op: "flyer_story" }]);
+  });
+
+  it("allows at most one flyer_story per block", () => {
+    const input = '<<<DESKTOP>>>\n[{"op":"flyer_story"},{"op":"flyer_story"}]\n<<<END_DESKTOP>>>';
+    const result = parseDesktopOps(input);
+    expect(result.ops).toEqual([{ op: "flyer_story" }]);
+  });
+
+  it("drops instagram_share when flyer_post is in the same block", () => {
+    const input = '<<<DESKTOP>>>\n[{"op":"instagram_share"},{"op":"flyer_post","headliner":"a","featuring":"b"}]\n<<<END_DESKTOP>>>';
+    const result = parseDesktopOps(input);
+    expect(result.ops).toEqual([{ op: "flyer_post", headliner: "@a", featuring: "@b" }]);
+  });
+
+  it("drops instagram_share when flyer_story is in the same block", () => {
+    const input = '<<<DESKTOP>>>\n[{"op":"instagram_share"},{"op":"flyer_story"}]\n<<<END_DESKTOP>>>';
+    const result = parseDesktopOps(input);
+    expect(result.ops).toEqual([{ op: "flyer_story" }]);
+  });
 });
 
 describe("desktopAccessAllowed", () => {
@@ -418,6 +467,65 @@ describe("guardShareOps", () => {
   it("keeps non-share ops regardless of message", () => {
     const ops = [{ op: "list" as const, path: "a" }];
     expect(guardShareOps(ops, "list my desktop")).toEqual([{ op: "list", path: "a" }]);
+  });
+
+  it("drops instagram_share when flyer_post is in the ops list", () => {
+    const ops = [
+      { op: "instagram_share" as const },
+      { op: "flyer_post" as const, headliner: "@a", featuring: "@b" },
+    ];
+    expect(guardShareOps(ops, "share it")).toEqual([
+      { op: "flyer_post", headliner: "@a", featuring: "@b" },
+    ]);
+  });
+
+  it("drops instagram_share when flyer_story is in the ops list", () => {
+    const ops = [
+      { op: "instagram_share" as const },
+      { op: "flyer_story" as const },
+    ];
+    expect(guardShareOps(ops, "share it")).toEqual([{ op: "flyer_story" }]);
+  });
+
+  it("drops instagram_share when instagram is in the ops list", () => {
+    const ops = [
+      { op: "instagram_share" as const },
+      { op: "instagram" as const, path: "a.mp4", caption: "hi" },
+    ];
+    expect(guardShareOps(ops, "share it")).toEqual([
+      { op: "instagram", path: "a.mp4", caption: "hi" },
+    ]);
+  });
+});
+
+describe("guardFlyerOps", () => {
+  it("keeps flyer_post when both handles appear in owner text", () => {
+    const ops = [
+      { op: "flyer_post" as const, headliner: "@izilium", featuring: "@guest.comic" },
+    ];
+    expect(guardFlyerOps(ops, "izilium is featuring, @guest.comic headlines")).toEqual(ops);
+  });
+
+  it("drops flyer_post when one handle is missing from owner text", () => {
+    const ops = [
+      { op: "flyer_post" as const, headliner: "@izilium", featuring: "@guest.comic" },
+    ];
+    expect(guardFlyerOps(ops, "izilium headlines")).toEqual([]);
+  });
+
+  it("drops flyer_post when handle is only part of a longer handle", () => {
+    const ops = [
+      { op: "flyer_post" as const, headliner: "@izi", featuring: "@guest" },
+    ];
+    expect(guardFlyerOps(ops, "izilium is featuring, guest.comic headlines")).toEqual([]);
+  });
+
+  it("keeps non-flyer ops unchanged", () => {
+    const ops = [
+      { op: "list" as const, path: "a" },
+      { op: "flyer_story" as const },
+    ];
+    expect(guardFlyerOps(ops, "nothing here")).toEqual(ops);
   });
 });
 

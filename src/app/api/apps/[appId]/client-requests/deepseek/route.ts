@@ -7,7 +7,7 @@ import { SendDeepSeekMessageSchema, type OwnerAiMessageView } from "@/lib/client
 import { parseDeepSeekOpenItemOps, type OpenItemView } from "@/lib/client-requests/open-items";
 import { loadOwnerChatContext } from "@/lib/desktop/chat";
 import { queueDesktopJobs, hasPendingDesktopJobs, expireDesktopJobs } from "@/lib/desktop/jobs";
-import { parseDesktopOps, desktopAccessAllowed, isUnsentDesktopPromise, guardShareOps } from "@/lib/desktop/ops";
+import { parseDesktopOps, desktopAccessAllowed, isUnsentDesktopPromise, guardShareOps, guardFlyerOps } from "@/lib/desktop/ops";
 import { isOwnAiFilePath, aiMessageBody } from "@/lib/client-requests/ai-files";
 
 async function toView(row: { id: string; role: "user" | "assistant"; body: string; created_at: string; files?: { name: string; type: string; size: number; path: string }[] | null }): Promise<OwnerAiMessageView> {
@@ -162,7 +162,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ app
     return Response.json({ error: "Couldn't save your message." }, { status: 500 });
   }
 
-  const { system, turns, openItemRows, files } = await loadOwnerChatContext(admin, { appId, userId: user.id, desktopOn });
+  const { system, turns, openItemRows, files, jobsEnabled } = await loadOwnerChatContext(admin, { appId, userId: user.id, desktopOn });
 
   let reply: string;
   try {
@@ -174,7 +174,21 @@ export async function POST(request: Request, { params }: { params: Promise<{ app
 
   let desktop = parseDesktopOps(reply);
   desktop.ops = guardShareOps(desktop.ops, body);
+  if (!jobsEnabled) {
+    desktop.ops = desktop.ops.filter((o) => o.op !== "flyer_post" && o.op !== "flyer_story");
+  }
+  const ownerText = [
+    body,
+    ...turns
+      .filter((t) => t.role === "user")
+      .slice(-6)
+      .map((t) => (typeof t.content === "string" ? t.content : t.content.map((p) => p.type === "text" ? p.text : "").join("\n"))),
+  ].join("\n");
+  desktop.ops = guardFlyerOps(desktop.ops, ownerText);
   let { cleanText, ops } = parseDeepSeekOpenItemOps(desktop.cleanText);
+  if (jobsEnabled) {
+    ops = [];
+  }
 
   if (desktopOn && desktop.ops.length === 0 && isUnsentDesktopPromise(cleanText)) {
     try {
@@ -196,7 +210,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ app
       });
       const retryDesktop = parseDesktopOps(retryReply);
       retryDesktop.ops = guardShareOps(retryDesktop.ops, body);
+      if (!jobsEnabled) {
+        retryDesktop.ops = retryDesktop.ops.filter((o) => o.op !== "flyer_post" && o.op !== "flyer_story");
+      }
+      retryDesktop.ops = guardFlyerOps(retryDesktop.ops, ownerText);
       const retryParsed = parseDeepSeekOpenItemOps(retryDesktop.cleanText);
+      if (jobsEnabled) {
+        retryParsed.ops = [];
+      }
       if (retryDesktop.ops.length > 0 || !isUnsentDesktopPromise(retryParsed.cleanText)) {
         reply = retryReply;
         desktop = retryDesktop;

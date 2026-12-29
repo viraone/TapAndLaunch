@@ -9,6 +9,7 @@ import {
   type DesktopFileRef,
   type DesktopOp,
 } from "./ops";
+import { upcomingFriday, buildFlyerCaption } from "./flyer";
 
 export type DesktopJobRow = Database["public"]["Tables"]["desktop_jobs"]["Row"];
 
@@ -19,7 +20,7 @@ export interface RecentClientFile extends DesktopFileRef {
 
 export interface WorkerDesktopJob {
   id: string;
-  op: "list" | "read" | "save" | "instagram" | "instagram_share";
+  op: "list" | "read" | "save" | "instagram" | "instagram_share" | "flyer_post" | "flyer_story";
   path: string;
   fileName: string | null;
   caption: string | null;
@@ -137,6 +138,29 @@ export async function queueDesktopJobs(
         depth: input.depth,
         status: "queued",
       });
+    } else if (op.op === "flyer_post") {
+      const show = upcomingFriday(new Date());
+      rows.push({
+        app_id: input.appId,
+        owner_id: input.ownerId,
+        batch_id: batchId,
+        op: "flyer_post",
+        path: show.folder,
+        caption: buildFlyerCaption({ headliner: op.headliner, featuring: op.featuring, label: show.label }),
+        depth: input.depth,
+        status: "queued",
+      });
+    } else if (op.op === "flyer_story") {
+      const show = upcomingFriday(new Date());
+      rows.push({
+        app_id: input.appId,
+        owner_id: input.ownerId,
+        batch_id: batchId,
+        op: "flyer_story",
+        path: show.folder,
+        depth: input.depth,
+        status: "queued",
+      });
     } else {
       const file = input.files.find((f) => f.id === op.file);
       if (!file) {
@@ -202,7 +226,7 @@ export async function claimDesktopJobs(
     }
     jobs.push({
       id: row.id,
-      op: row.op as "list" | "read" | "save" | "instagram" | "instagram_share",
+      op: row.op as "list" | "read" | "save" | "instagram" | "instagram_share" | "flyer_post" | "flyer_story",
       path: row.path,
       fileName: row.file_name ?? null,
       caption: row.caption ?? null,

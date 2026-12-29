@@ -20,6 +20,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import flyer_common
+import flyer_files
+import flyer_post
+import flyer_share
+import flyer_story
 import stage_reel
 
 BASE_URL = os.environ.get("DESKTOP_WORKER_BASE", "https://tapandlaunch.com").rstrip("/")
@@ -229,14 +234,54 @@ def post_to_instagram(
         return stage(video, caption)
 
 
-def share_instagram(
-    share_fn=None,
+def post_flyer(
+    root: Path,
+    folder: str,
+    caption: str,
+    find_fn=None,
+    stage_fn=None,
     lock_path: Path | None = None,
     wait_seconds: float = 60,
 ) -> str:
-    """Share a staged Reel on Instagram, holding the emulator lock."""
-    share = share_fn or stage_reel.share_reel
+    """Stage a flyer image as an Instagram post, holding the emulator lock."""
+    find = find_fn or flyer_files.find_flyer
+    stage = stage_fn or flyer_post.stage_post
+    flyer = find(root, folder)
     with emulator_lock(lock_path, wait_seconds):
+        return stage(flyer, caption)
+
+
+def stage_flyer_story(
+    root: Path,
+    folder: str,
+    find_fn=None,
+    stage_fn=None,
+    lock_path: Path | None = None,
+    wait_seconds: float = 60,
+) -> str:
+    """Stage a flyer image as an Instagram story, holding the emulator lock."""
+    find = find_fn or flyer_files.find_flyer
+    stage = stage_fn or flyer_story.stage_story
+    flyer = find(root, folder)
+    with emulator_lock(lock_path, wait_seconds):
+        return stage(flyer)
+
+
+def share_instagram(
+    share_fn=None,
+    flyer_share_fn=None,
+    read_state_fn=None,
+    lock_path: Path | None = None,
+    wait_seconds: float = 60,
+) -> str:
+    """Share a staged flyer or Reel on Instagram, holding the emulator lock."""
+    share = share_fn or stage_reel.share_reel
+    share_flyer = flyer_share_fn or flyer_share.share_flyer
+    read_state = read_state_fn or flyer_common.read_state
+    with emulator_lock(lock_path, wait_seconds):
+        state = read_state()
+        if state and state.get("kind") in ("post", "story"):
+            return share_flyer(state)
         return share()
 
 
@@ -258,6 +303,13 @@ def run_job(root: Path, job: dict, download_fn) -> tuple[bool, str]:
             if not caption.strip():
                 return False, "There was no caption to type."
             return True, post_to_instagram(root, job["path"], caption)
+        elif op == "flyer_post":
+            caption = job.get("caption") or ""
+            if not caption.strip():
+                return False, "There was no caption to type."
+            return True, post_flyer(root, job["path"], caption)
+        elif op == "flyer_story":
+            return True, stage_flyer_story(root, job["path"])
         elif op == 'instagram_share':
             return True, share_instagram()
         else:
@@ -265,6 +317,8 @@ def run_job(root: Path, job: dict, download_fn) -> tuple[bool, str]:
     except DesktopError as exc:
         return False, str(exc)
     except stage_reel.StageError as exc:
+        return False, str(exc)
+    except RuntimeError as exc:
         return False, str(exc)
     except Exception as exc:
         return False, f"Couldn't do that on the Mac: {type(exc).__name__}"

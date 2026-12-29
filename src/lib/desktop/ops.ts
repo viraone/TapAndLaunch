@@ -1,9 +1,13 @@
+import { normalizeHandle } from "./flyer";
+
 export type DesktopOp =
   | { op: "list"; path: string }
   | { op: "read"; path: string }
   | { op: "save"; file: string; folder: string }
   | { op: "instagram"; path: string; caption: string }
-  | { op: "instagram_share" };
+  | { op: "instagram_share" }
+  | { op: "flyer_post"; headliner: string; featuring: string }
+  | { op: "flyer_story" };
 
 export interface DesktopFileRef {
   id: string;
@@ -24,10 +28,37 @@ export const SHARE_WORDS = /\b(share|publish|post (it|this|that|the reel|now))\b
 const VIDEO_NAME = /\.(mp4|mov|m4v)\b/i;
 
 export function guardShareOps(ops: DesktopOp[], ownerMessage: string): DesktopOp[] {
+  const hasFlyerOrInstagram = ops.some(
+    (o) => o.op === "instagram" || o.op === "flyer_post" || o.op === "flyer_story",
+  );
+  if (hasFlyerOrInstagram) {
+    return ops.filter((o) => o.op !== "instagram_share");
+  }
   if (SHARE_WORDS.test(ownerMessage) && !VIDEO_NAME.test(ownerMessage)) {
     return ops;
   }
   return ops.filter((o) => o.op !== "instagram_share");
+}
+
+export function guardFlyerOps(ops: DesktopOp[], ownerText: string): DesktopOp[] {
+  return ops.filter((o) => {
+    if (o.op !== "flyer_post") return true;
+    const headlinerName = o.headliner.replace(/^@/, "");
+    const featuringName = o.featuring.replace(/^@/, "");
+    return (
+      handleAppearsInText(headlinerName, ownerText) &&
+      handleAppearsInText(featuringName, ownerText)
+    );
+  });
+}
+
+function handleAppearsInText(handle: string, text: string): boolean {
+  const escaped = handle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const re = new RegExp(
+    `(?<![A-Za-z0-9_])${escaped}(?![A-Za-z0-9_])(?:\\.(?![A-Za-z0-9_]))?`,
+    "i",
+  );
+  return re.test(text);
 }
 
 export function normalizeDesktopPath(input: unknown): string | null {
@@ -97,6 +128,8 @@ export function parseDesktopOps(raw: string): { cleanText: string; ops: DesktopO
     }
     let hasInstagram = false;
     let hasInstagramShare = false;
+    let hasFlyerPost = false;
+    let hasFlyerStory = false;
     for (const item of parsed) {
       if (ops.length >= DESKTOP_MAX_OPS) {
         break;
@@ -156,11 +189,30 @@ export function parseDesktopOps(raw: string): { cleanText: string; ops: DesktopO
         }
         hasInstagramShare = true;
         ops.push({ op: "instagram_share" });
+      } else if (obj.op === "flyer_post") {
+        if (hasFlyerPost) {
+          continue;
+        }
+        const headliner = normalizeHandle(obj.headliner);
+        const featuring = normalizeHandle(obj.featuring);
+        if (headliner === null || featuring === null) {
+          continue;
+        }
+        hasFlyerPost = true;
+        ops.push({ op: "flyer_post", headliner, featuring });
+      } else if (obj.op === "flyer_story") {
+        if (hasFlyerStory) {
+          continue;
+        }
+        hasFlyerStory = true;
+        ops.push({ op: "flyer_story" });
       }
     }
   }
 
-  const hasInstagramOp = ops.some((o) => o.op === "instagram");
+  const hasInstagramOp = ops.some(
+    (o) => o.op === "instagram" || o.op === "flyer_post" || o.op === "flyer_story",
+  );
   if (hasInstagramOp) {
     const filtered = ops.filter((o) => o.op !== "instagram_share");
     return { cleanText: cleanText.trim(), ops: filtered };
@@ -199,7 +251,7 @@ export function followUpOps(ops: DesktopOp[], anySucceeded: boolean): DesktopOp[
 
 export function isUnsentDesktopPromise(text: string): boolean {
   // "Posting it now" is a promise; general talk about posting on Instagram is not.
-  if (/\b(posting (it|this|that)|(i'll|i will|let me) (post|set up) (it|this|that)|sharing it now|i'll share it)\b/i.test(text)) {
+  if (/\b(posting (it|this|that|the flyer)|(i'll|i will|let me) (post|set up) (it|this|that|the flyer)|sharing it now|i'll share it|posting the flyer)\b/i.test(text)) {
     return true;
   }
   const mentionsMac = /\b(desktop|mac|folder|emulator)\b/i.test(text);

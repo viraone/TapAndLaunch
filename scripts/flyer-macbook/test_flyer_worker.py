@@ -33,8 +33,10 @@ from flyer_worker import (
 )
 from stage_flyer import (
     AUTOFILL_DISMISS_POINT,
+    AVD_NAME,
     EMULATOR_SERIAL,
     StageError,
+    find_serial,
     assert_not_in_autofill,
     choose_autofill_dismiss_point,
     get_autofill_rects,
@@ -128,13 +130,53 @@ class StageSafetyTests(unittest.TestCase):
 
     def test_only_matches_emulator_5554_device(self) -> None:
         physical_only = "List of devices attached\nG0W0XJ089416F8H0\tdevice\n"
-        self.assertFalse(is_emulator_connected(physical_only))
+        self.assertFalse(is_emulator_connected(physical_only, "emulator-5554"))
 
-        offline = f"List of devices attached\n{EMULATOR_SERIAL}\toffline\n"
-        self.assertFalse(is_emulator_connected(offline))
+        offline = "List of devices attached\nemulator-5554\toffline\n"
+        self.assertFalse(is_emulator_connected(offline, "emulator-5554"))
 
-        both = f"List of devices attached\nG0W0XJ089416F8H0\tdevice\n{EMULATOR_SERIAL}\tdevice\n"
-        self.assertTrue(is_emulator_connected(both))
+        both = "List of devices attached\nG0W0XJ089416F8H0\tdevice\nemulator-5554\tdevice\n"
+        self.assertTrue(is_emulator_connected(both, "emulator-5554"))
+
+    def test_find_serial_picks_matching_avd_among_two_emulators(self) -> None:
+        devices_output = (
+            "List of devices attached\n"
+            "emulator-5554\tdevice\n"
+            "emulator-5556\tdevice\n"
+        )
+        avd_map = {
+            "emulator-5554": "TikTok_API_36",
+            "emulator-5556": AVD_NAME,
+        }
+        result = find_serial(devices_output, lambda s: avd_map.get(s, ""))
+        self.assertEqual(result, "emulator-5556")
+
+    def test_find_serial_ignores_physical_device_and_offline_emulator(self) -> None:
+        devices_output = (
+            "List of devices attached\n"
+            "G0W0XJ089416F8H0\tdevice\n"
+            "emulator-5554\toffline\n"
+            "emulator-5556\tdevice\n"
+        )
+        avd_map = {
+            "emulator-5556": AVD_NAME,
+        }
+        result = find_serial(devices_output, lambda s: avd_map.get(s, ""))
+        self.assertEqual(result, "emulator-5556")
+
+    def test_find_serial_raises_when_avd_not_running(self) -> None:
+        devices_output = (
+            "List of devices attached\n"
+            "G0W0XJ089416F8H0\tdevice\n"
+            "emulator-5554\tdevice\n"
+        )
+        avd_map = {
+            "emulator-5554": "TikTok_API_36",
+        }
+        with self.assertRaises(StageError) as ctx:
+            find_serial(devices_output, lambda s: avd_map.get(s, ""))
+        self.assertIn(AVD_NAME, str(ctx.exception))
+        self.assertIn("not running", str(ctx.exception))
 
     def test_account_check_and_add_audio_detection(self) -> None:
         home_xml = (

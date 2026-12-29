@@ -4,7 +4,7 @@
 Polls TapAndLaunch for queued flyer jobs (authorized with the worker key stored at
 ~/.config/rickshaw-flyer/worker.key with mode 600), saves each flyer and caption to
 ~/Desktop/RickShawHAHA/MM-DD-YYYY/ without overwriting, and stages the Instagram
-feed POST on emulator-5554 up to Add audio (never pressing Share).
+feed POST on the Instagram_API_36 emulator up to Add audio (never pressing Share).
 """
 from __future__ import annotations
 

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Stage a Rickshaw flyer feed POST on emulator-5554 ONLY, stopping at Add audio.
+"""Stage a Rickshaw flyer feed POST on the Instagram_API_36 emulator ONLY, stopping at Add audio.
 
 Hard safety rules (defense-in-depth):
-- Always passes `-s emulator-5554`; never touches any physical phone.
+- Always passes `-s <Instagram_API_36 serial>`; never touches any physical phone.
 - Verifies Instagram is signed in as @therickshawhaha.
 - Backs out safely from any starting screen, including a Story viewer (never taps edges).
 - Picks a still feed POST (never a Story or Reel).
@@ -27,7 +27,8 @@ from pathlib import Path
 from typing import Callable
 
 ADB = os.environ.get("ADB", "/opt/homebrew/share/android-commandlinetools/platform-tools/adb")
-EMULATOR_SERIAL = "emulator-5554"
+AVD_NAME = "Instagram_API_36"
+EMULATOR_SERIAL = ""
 EXPECTED_ACCOUNT = "therickshawhaha"
 PUSH_STILL_SCRIPT = Path.home() / ".claude/skills/rickshaw-flyer-post/scripts/push_still.sh"
 TYPE_CAPTION_SCRIPT = Path.home() / ".claude/skills/rickshaw-flyer-post/scripts/type_caption.py"
@@ -252,12 +253,30 @@ def is_node_fully_clear(nodes: list[UiNode], node: UiNode) -> bool:
     return True
 
 
-def is_emulator_connected(adb_devices_output: str, serial: str = EMULATOR_SERIAL) -> bool:
+def is_emulator_connected(adb_devices_output: str, serial: str | None = None) -> bool:
+    if serial is None:
+        serial = EMULATOR_SERIAL
+    if not serial:
+        return False
     for line in adb_devices_output.splitlines():
         parts = line.strip().split()
         if len(parts) >= 2 and parts[0] == serial and parts[1] == "device":
             return True
     return False
+
+
+def find_serial(devices_output: str, avd_name_of) -> str:
+    """Return the serial of the running emulator whose AVD name equals AVD_NAME."""
+    for line in devices_output.splitlines():
+        parts = line.strip().split()
+        if len(parts) < 2:
+            continue
+        serial, state = parts[0], parts[1]
+        if not serial.startswith("emulator-") or state != "device":
+            continue
+        if avd_name_of(serial) == AVD_NAME:
+            return serial
+    raise StageError(f"The {AVD_NAME} emulator is not running. Start it and try again.")
 
 
 def is_signed_in_account(nodes: list[UiNode], account: str = EXPECTED_ACCOUNT) -> bool:
@@ -534,6 +553,8 @@ def choose_autofill_dismiss_point(
 
 
 def _adb(*args: str, check: bool = True, capture: bool = False) -> subprocess.CompletedProcess:
+    if not EMULATOR_SERIAL:
+        raise StageError("Emulator serial not resolved yet.")
     cmd = [ADB, "-s", EMULATOR_SERIAL, *args]
     return subprocess.run(cmd, check=check, capture_output=capture)
 
@@ -771,7 +792,8 @@ def _run_helper(cmd: list[str], step: str, env: dict[str, str]) -> None:
 
 
 def stage_flyer_post(flyer_path: Path, caption_path: Path) -> None:
-    """Drive Instagram on emulator-5554 up to the Add audio sheet and STOP."""
+    """Drive Instagram on the Instagram_API_36 emulator up to the Add audio sheet and STOP."""
+    global EMULATOR_SERIAL
     if not flyer_path.is_file():
         raise StageError(f"Flyer file not found: {flyer_path}")
     if not caption_path.is_file():
@@ -780,6 +802,17 @@ def stage_flyer_post(flyer_path: Path, caption_path: Path) -> None:
         raise StageError("Missing helper scripts in ~/.claude/skills/rickshaw-flyer-post/scripts/.")
 
     devices = subprocess.run([ADB, "devices"], check=True, capture_output=True, text=True).stdout
+
+    def _avd_name(serial: str) -> str:
+        proc = subprocess.run(
+            [ADB, "-s", serial, "shell", "getprop", "ro.boot.qemu.avd_name"],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        return proc.stdout.strip()
+
+    EMULATOR_SERIAL = find_serial(devices, _avd_name)
     if not is_emulator_connected(devices, EMULATOR_SERIAL):
         raise StageError(f"{EMULATOR_SERIAL} is not running or connected.")
 

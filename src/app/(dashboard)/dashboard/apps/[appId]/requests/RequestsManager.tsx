@@ -34,10 +34,12 @@ import { formatScheduledTime } from "@/lib/client-requests/reply-polish";
 import { attachQuoteToDeepSeekBody, buildDeepSeekQuotePrompt, buildDeepSeekQuoteText, buildTodoFromQuotes, formatQuotedMessagesText, type DeepSeekQuoteAction, type DeepSeekReplyTone, type QuotedMessageItem } from "@/lib/client-requests/deepseek-reply";
 import { DictationButton } from "@/components/builder/DictationButton";
 import { OpenItemsTray } from "./OpenItemsTray";
+import { JobsTray } from "./JobsTray";
 import { ChatHeader } from "./ChatHeader";
 import type { CreateOpenItemBody, OpenItemView, UpdateOpenItemBody } from "@/lib/client-requests/open-items";
 import { seenCookie } from "@/lib/client-requests/seen";
 import { shouldSendOnEnter } from "@/lib/client-requests/send-on-enter";
+import { RICKSHAW_JOB_START } from "@/lib/desktop/flyer";
 
 export interface ClientRequestLinkView {
   id: string;
@@ -87,6 +89,7 @@ export function RequestsManager({
   approveOn,
   flyerOn = false,
   quickLinks = [],
+  jobsEnabled = false,
 }: {
   appId: string;
   appName: string;
@@ -95,6 +98,7 @@ export function RequestsManager({
   approveOn: boolean;
   flyerOn?: boolean;
   quickLinks?: QuickReplyLink[];
+  jobsEnabled?: boolean;
 }) {
   const [link, setLink] = useState(initialLink);
   const [messages, setMessages] = useState(initialMessages);
@@ -199,10 +203,11 @@ export function RequestsManager({
 
   const hasLink = link !== null;
   useEffect(() => {
+    if (jobsEnabled) return;
     if (!hasLink) return;
     const first = setTimeout(() => void loadOpenItems(), 0);
     return () => clearTimeout(first);
-  }, [hasLink, loadOpenItems]);
+  }, [hasLink, loadOpenItems, jobsEnabled]);
 
   useEffect(() => {
     const first = setTimeout(() => {
@@ -561,6 +566,12 @@ export function RequestsManager({
     );
   }
 
+  function startRickshawJob() {
+    setChatMode("deepseek");
+    void loadDeepSeek();
+    void sendDeepSeek(RICKSHAW_JOB_START);
+  }
+
   function quoteToDeepSeek(message: OwnerChatMessage) {
     const text = buildDeepSeekQuoteText({
       body: message.body,
@@ -912,7 +923,13 @@ export function RequestsManager({
 
       {approveOn && <OwnerAlerts appId={appId} />}
 
-      {link && (
+      {jobsEnabled ? (
+        <JobsTray
+          compact={chatMode === "deepseek"}
+          disabled={dsSending}
+          onStart={startRickshawJob}
+        />
+      ) : link ? (
         <OpenItemsTray
           items={openItems}
           loading={openItemsLoading}
@@ -923,7 +940,7 @@ export function RequestsManager({
           onAskDeepSeekScan={askDeepSeekScanOpenItems}
           compact={chatMode === "deepseek"}
         />
-      )}
+      ) : null}
 
       {link && (
         <div className="px-3 pt-2 empty:hidden">
@@ -1236,7 +1253,7 @@ export function RequestsManager({
                   addingTodo={addingQuotedTodo}
                   onAction={(action, tone) => void sendQuoteAction(action, tone)}
                   onRemoveOne={removeOneQuote}
-                  onAddTodo={() => void addQuotedToOpenItems()}
+                  onAddTodo={jobsEnabled ? undefined : () => void addQuotedToOpenItems()}
                   onDismiss={() => setDsQuotes([])}
                 />
               )}
