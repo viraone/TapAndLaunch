@@ -506,6 +506,10 @@ describe("isUnsentDesktopPromise", () => {
   it("returns true for I'll share it", () => {
     expect(isUnsentDesktopPromise("I'll share it for you.")).toBe(true);
   });
+
+  it("returns true for setting up a Story on the emulator", () => {
+    expect(isUnsentDesktopPromise("Setting up the Story from rickshaw01 with the sign up info again — if the earlier one is still on the emulator you may end up with a second draft; use whichever looks right.")).toBe(true);
+  });
 });
 
 describe("guardShareOps", () => {

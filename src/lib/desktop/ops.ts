@@ -289,7 +289,7 @@ export function isUnsentDesktopPromise(text: string): boolean {
     return false;
   }
 
-  const hasActionVerb = /\b(trying|retrying|checking|listing|looking|reading|saving|opening)\b/i.test(text);
+  const hasActionVerb = /\b(trying|retrying|checking|listing|looking|reading|saving|opening|setting up|staging)\b/i.test(text);
   const hasFutureAction = /\b(i'll|i will|let me)\s+(try|check|list|look|read|save|open)\b/i.test(text);
 
   return hasActionVerb || hasFutureAction;
