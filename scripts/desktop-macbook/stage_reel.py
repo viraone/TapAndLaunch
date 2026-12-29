@@ -438,6 +438,7 @@ def stage_reel(
     caption: str,
     device: Device | None = None,
     state_file: Path | None = None,
+    progress=None,
 ) -> str:
     """Set up a Reel on the emulator and return a confirmation message."""
     caption = reel_ui.clean_caption(caption)
@@ -445,8 +446,14 @@ def stage_reel(
         raise StageError("There was no caption to type.")
     fraction = cover_fraction(video)
     device = device or Device(find_serial())
+    if progress:
+        progress("Opening Instagram on the emulator…")
     open_profile(device)
+    if progress:
+        progress(f"Uploading {video.name} to the emulator…")
     media_id = push_video(device, video)
+    if progress:
+        progress("Opening the Reel editor…")
     device.adb(
         "shell",
         "am",
@@ -465,8 +472,12 @@ def stage_reel(
     device.pause(8)
     nxt = wait_for(device, "clips_right_action_button", 60)
     device.tap(*reel_ui.center(nxt))
+    if progress:
+        progress("Typing the caption…")
     type_caption(device, caption)
     cover_ok = True if fraction is None else set_cover(device, fraction)
+    if progress:
+        progress("Turning off Threads and Facebook…")
     cross_posting_off(device)
     device.swipe(540, 600, 540, 2000)
     device.pause(1)
@@ -474,6 +485,8 @@ def stage_reel(
     path = state_file or STATE_FILE
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"caption": caption, "at": int(time.time())}))
+    if progress:
+        progress("Reel draft is ready (not shared yet)")
     message = (
         "Your Reel is set up on the emulator for @therickshawhaha "
         "with the caption typed in. Threads and Facebook are off for "
@@ -491,6 +504,7 @@ def share_reel(
     device: Device | None = None,
     state_file: Path | None = None,
     dry_run: bool = False,
+    progress=None,
 ) -> str:
     """Share a previously staged Reel on the emulator."""
     path = state_file or STATE_FILE
@@ -538,6 +552,8 @@ def share_reel(
         )
     if dry_run:
         return 'Dry run: ready to share.'
+    if progress:
+        progress("Tapping Share on the Reel…")
     x, y = reel_ui.center(share)
     device.adb('shell', 'input', 'tap', str(x), str(y))
     path.unlink(missing_ok=True)
@@ -561,6 +577,8 @@ def share_reel(
             and title_node.text.strip() == ACCOUNT
         )
         if share_gone and (tab_seen or title_ok):
+            if progress:
+                progress("Reel shared")
             return (
                 'Shared. Your Reel is posting on @therickshawhaha now.'
             )

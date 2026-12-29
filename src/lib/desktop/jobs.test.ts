@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
-import { queueDesktopJobs, claimDesktopJobs, listRecentClientFiles } from "./jobs";
+import { queueDesktopJobs, claimDesktopJobs, listRecentClientFiles, addDesktopJobProgress, listLiveDesktopJobs } from "./jobs";
 import type { RecentClientFile } from "./jobs";
 import { upcomingFriday } from "./flyer";
 
@@ -354,5 +354,102 @@ describe("claimDesktopJobs", () => {
     const result = await claimDesktopJobs(admin, undefined);
     expect(result).toEqual([]);
     expect(fromCalled).toBe(false);
+  });
+});
+
+describe("addDesktopJobProgress", () => {
+  it("appends a progress entry for a running job", async () => {
+    let updatedProgress: unknown = null;
+    const admin = {
+      from: () => ({
+        select: () => ({
+          eq: () => ({
+            maybeSingle: () =>
+              Promise.resolve({
+                data: { status: "running", progress: [{ message: "first", at: "2025-01-01T00:00:00Z" }] },
+                error: null,
+              }),
+          }),
+        }),
+        update: (values: Record<string, unknown>) => {
+          updatedProgress = values.progress;
+          return {
+            eq: () => ({
+              eq: () => Promise.resolve({ error: null }),
+            }),
+          };
+        },
+      }),
+    } as unknown as SupabaseClient<Database>;
+
+    const result = await addDesktopJobProgress(admin, "job-1", "second", new Date("2025-06-01T12:00:00Z"));
+
+    expect(result).toBe(true);
+    const entries = updatedProgress as { message: string; at: string }[];
+    expect(entries).toHaveLength(2);
+    expect(entries[1].message).toBe("second");
+    expect(entries[1].at).toBe("2025-06-01T12:00:00.000Z");
+  });
+
+  it("returns false for a non-running job", async () => {
+    const admin = {
+      from: () => ({
+        select: () => ({
+          eq: () => ({
+            maybeSingle: () =>
+              Promise.resolve({
+                data: { status: "done", progress: [] },
+                error: null,
+              }),
+          }),
+        }),
+      }),
+    } as unknown as SupabaseClient<Database>;
+
+    const result = await addDesktopJobProgress(admin, "job-1", "hello");
+    expect(result).toBe(false);
+  });
+});
+
+describe("listLiveDesktopJobs", () => {
+  it("maps rows to camelCase LiveDesktopJob objects", async () => {
+    const admin = {
+      from: () => ({
+        select: () => ({
+          eq: () => ({
+            eq: () => ({
+              in: () => ({
+                order: () =>
+                  Promise.resolve({
+                    data: [
+                      {
+                        id: "job-1",
+                        op: "list",
+                        status: "running",
+                        path: "/some/path",
+                        created_at: "2025-01-01T00:00:00Z",
+                        updated_at: "2025-01-01T00:01:00Z",
+                        progress: [{ message: "step", at: "2025-01-01T00:00:30Z" }],
+                      },
+                    ],
+                    error: null,
+                  }),
+              }),
+            }),
+          }),
+        }),
+      }),
+    } as unknown as SupabaseClient<Database>;
+
+    const result = await listLiveDesktopJobs(admin, "app1", "owner1");
+
+    expect(result).toHaveLength(1);
+    expect(result[0].id).toBe("job-1");
+    expect(result[0].op).toBe("list");
+    expect(result[0].status).toBe("running");
+    expect(result[0].path).toBe("/some/path");
+    expect(result[0].createdAt).toBe("2025-01-01T00:00:00Z");
+    expect(result[0].updatedAt).toBe("2025-01-01T00:01:00Z");
+    expect(result[0].progress).toEqual([{ message: "step", at: "2025-01-01T00:00:30Z" }]);
   });
 });

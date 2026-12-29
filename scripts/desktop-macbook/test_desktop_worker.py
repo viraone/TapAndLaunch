@@ -757,6 +757,35 @@ class TestRunJobFlyer(unittest.TestCase):
         self.assertEqual(text, "story staged")
 
 
+class TestRunJobProgress(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_run_job_forwards_progress_to_stage_flyer_story(self):
+        """run_job passes progress_fn through stage_flyer_story to the stage function."""
+        received = []
+
+        def fake(root, folder, progress_fn=None):
+            progress_fn("step one")
+            return "story staged"
+
+        with patch("desktop_worker.stage_flyer_story", side_effect=fake):
+            ok, text = run_job(
+                self.root,
+                {"op": "flyer_story", "path": "02-20-2025"},
+                lambda u: b"",
+                progress_fn=received.append,
+            )
+        self.assertTrue(ok)
+        self.assertEqual(text, "story staged")
+        self.assertIn("Starting the job…", received)
+        self.assertIn("step one", received)
+
+
 class TestRunCycle(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -778,9 +807,39 @@ class TestRunCycle(unittest.TestCase):
 
         result = run_cycle("testkey", root=self.root, api_fn=fake_api, download_fn=lambda u: b"")
         self.assertEqual(result, 0)
+        # For a "read" op, no progress is emitted, only the final result
         self.assertEqual(len(posted), 1)
         self.assertTrue(posted[0]["ok"])
         self.assertEqual(posted[0]["result"], "world")
+
+    def test_progress_posted_before_result_for_flyer_story(self):
+        """A flyer_story job emits progress POSTs before the final result POST."""
+        posted = []
+
+        def fake_api(method, url, key, payload=None, timeout=30):
+            if method == "GET":
+                return {"jobs": [{"id": "j1", "op": "flyer_story", "path": "02-20-2025"}]}
+            else:
+                posted.append(payload)
+                return {}
+
+        def fake_stage_flyer_story(root, folder, progress_fn=None):
+            if progress_fn:
+                progress_fn("Opening Instagram…")
+                progress_fn("Story draft is ready")
+            return "story staged"
+
+        with patch("desktop_worker.stage_flyer_story", side_effect=fake_stage_flyer_story):
+            result = run_cycle("testkey", root=self.root, api_fn=fake_api, download_fn=lambda u: b"")
+        self.assertEqual(result, 0)
+        # Should have progress POSTs + 1 final result POST
+        self.assertGreater(len(posted), 1)
+        # All but the last should be progress
+        for p in posted[:-1]:
+            self.assertIn("progress", p)
+        # Last should be the result
+        self.assertIn("ok", posted[-1])
+        self.assertEqual(posted[-1]["result"], "story staged")
 
     def test_failed_post_continues(self):
         (self.root / "a.txt").write_text("aaa")

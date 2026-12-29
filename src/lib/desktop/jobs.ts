@@ -287,6 +287,77 @@ export async function hasPendingDesktopJobs(
   return (count ?? 0) > 0;
 }
 
+export interface DesktopJobProgressEntry {
+  message: string;
+  at: string;
+}
+
+export interface LiveDesktopJob {
+  id: string;
+  op: string;
+  status: "queued" | "running";
+  path: string;
+  createdAt: string;
+  updatedAt: string;
+  progress: DesktopJobProgressEntry[];
+}
+
+export async function addDesktopJobProgress(
+  admin: SupabaseClient<Database>,
+  id: string,
+  message: string,
+  now: Date = new Date(),
+): Promise<boolean> {
+  const trimmed = message.trim();
+  if (trimmed === "") return false;
+  const capped = trimmed.slice(0, 300);
+
+  const { data, error } = await admin
+    .from("desktop_jobs")
+    .select("status, progress")
+    .eq("id", id)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data || data.status !== "running") return false;
+
+  const existing = Array.isArray(data.progress) ? data.progress : [];
+  const next = [...existing, { message: capped, at: now.toISOString() }].slice(-100);
+
+  const { error: updateError } = await admin
+    .from("desktop_jobs")
+    .update({ progress: next })
+    .eq("id", id)
+    .eq("status", "running");
+  if (updateError) throw new Error(updateError.message);
+
+  return true;
+}
+
+export async function listLiveDesktopJobs(
+  admin: SupabaseClient<Database>,
+  appId: string,
+  ownerId: string,
+): Promise<LiveDesktopJob[]> {
+  const { data, error } = await admin
+    .from("desktop_jobs")
+    .select("id, op, status, path, created_at, updated_at, progress")
+    .eq("app_id", appId)
+    .eq("owner_id", ownerId)
+    .in("status", ["queued", "running"])
+    .order("created_at", { ascending: true });
+  if (error) throw new Error(error.message);
+
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    op: row.op,
+    status: row.status as "queued" | "running",
+    path: row.path,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    progress: Array.isArray(row.progress) ? row.progress : [],
+  }));
+}
+
 export async function expireDesktopJobs(
   admin: SupabaseClient<Database>,
   appId: string,

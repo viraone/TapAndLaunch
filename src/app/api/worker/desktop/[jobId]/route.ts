@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { checkWorkerAuthorization } from "@/lib/client-requests/worker";
-import { finishDesktopJob } from "@/lib/desktop/jobs";
+import { finishDesktopJob, addDesktopJobProgress } from "@/lib/desktop/jobs";
 import { answerDesktopBatch } from "@/lib/desktop/chat";
 import { DESKTOP_RESULT_MAX } from "@/lib/desktop/ops";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -11,6 +11,12 @@ const FinishSchema = z.object({
   ok: z.boolean(),
   result: z.string().max(DESKTOP_RESULT_MAX),
 });
+
+const ProgressSchema = z.object({
+  progress: z.string().trim().min(1).max(300),
+});
+
+const BodySchema = z.union([FinishSchema, ProgressSchema]);
 
 const JobIdSchema = z.string().uuid();
 
@@ -34,13 +40,22 @@ export async function POST(request: Request, context: { params: Promise<{ jobId:
     return Response.json({ error: "Bad request" }, { status: 400 });
   }
 
-  const parsed = FinishSchema.safeParse(body);
+  const parsed = BodySchema.safeParse(body);
   if (!parsed.success) {
     return Response.json({ error: "Bad request" }, { status: 400 });
   }
 
   try {
     const admin = createAdminClient();
+
+    if ("progress" in parsed.data) {
+      const ok = await addDesktopJobProgress(admin, jobId, parsed.data.progress);
+      if (!ok) {
+        return Response.json({ error: "Job is not running." }, { status: 409 });
+      }
+      return Response.json({ ok: true });
+    }
+
     const row = await finishDesktopJob(admin, jobId, parsed.data);
     if (!row) {
       return Response.json({ error: "Job is not running." }, { status: 409 });

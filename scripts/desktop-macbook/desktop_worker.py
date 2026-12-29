@@ -237,12 +237,15 @@ def post_to_instagram(
     stage_fn=None,
     lock_path: Path | None = None,
     wait_seconds: float = 60,
+    progress_fn=None,
 ) -> str:
     """Stage a video for Instagram, holding the emulator lock."""
     video = find_video(root, rel)
     stage = stage_fn or stage_reel.stage_reel
     with emulator_lock(lock_path, wait_seconds):
-        return stage(video, caption)
+        if stage_fn is not None:
+            return stage(video, caption)
+        return stage(video, caption, progress=progress_fn)
 
 
 def post_flyer(
@@ -253,13 +256,16 @@ def post_flyer(
     stage_fn=None,
     lock_path: Path | None = None,
     wait_seconds: float = 60,
+    progress_fn=None,
 ) -> str:
     """Stage a flyer image as an Instagram post, holding the emulator lock."""
     find = find_fn or flyer_files.find_flyer
     stage = stage_fn or flyer_post.stage_post
     flyer = find(_flyer_folder(root), folder)
     with emulator_lock(lock_path, wait_seconds):
-        return stage(flyer, caption)
+        if stage_fn is not None:
+            return stage(flyer, caption)
+        return stage(flyer, caption, progress=progress_fn)
 
 
 def stage_flyer_story(
@@ -270,6 +276,7 @@ def stage_flyer_story(
     lock_path: Path | None = None,
     wait_seconds: float = 60,
     image_fn=None,
+    progress_fn=None,
 ) -> str:
     """Stage a flyer image as an Instagram story, holding the emulator lock."""
     stage = stage_fn or flyer_story.stage_story
@@ -280,7 +287,9 @@ def stage_flyer_story(
         find_img = image_fn or flyer_files.find_image
         flyer = find_img(_flyer_folder(root), folder)
     with emulator_lock(lock_path, wait_seconds):
-        return stage(flyer)
+        if stage_fn is not None:
+            return stage(flyer)
+        return stage(flyer, progress=progress_fn)
 
 
 def share_instagram(
@@ -289,6 +298,7 @@ def share_instagram(
     read_state_fn=None,
     lock_path: Path | None = None,
     wait_seconds: float = 60,
+    progress_fn=None,
 ) -> str:
     """Share a staged flyer or Reel on Instagram, holding the emulator lock."""
     share = share_fn or stage_reel.share_reel
@@ -297,11 +307,15 @@ def share_instagram(
     with emulator_lock(lock_path, wait_seconds):
         state = read_state()
         if state and state.get("kind") in ("post", "story"):
-            return share_flyer(state)
-        return share()
+            if flyer_share_fn is not None:
+                return share_flyer(state)
+            return share_flyer(state, progress=progress_fn)
+        if share_fn is not None:
+            return share()
+        return share(progress=progress_fn)
 
 
-def run_job(root: Path, job: dict, download_fn) -> tuple[bool, str]:
+def run_job(root: Path, job: dict, download_fn, progress_fn=None) -> tuple[bool, str]:
     """Execute a single job dict. Never raises."""
     try:
         op = job.get("op", "")
@@ -318,16 +332,24 @@ def run_job(root: Path, job: dict, download_fn) -> tuple[bool, str]:
             caption = job.get("caption") or ""
             if not caption.strip():
                 return False, "There was no caption to type."
-            return True, post_to_instagram(root, job["path"], caption)
+            if progress_fn:
+                progress_fn("Starting the job…")
+            return True, post_to_instagram(root, job["path"], caption, progress_fn=progress_fn)
         elif op == "flyer_post":
             caption = job.get("caption") or ""
             if not caption.strip():
                 return False, "There was no caption to type."
-            return True, post_flyer(root, job["path"], caption)
+            if progress_fn:
+                progress_fn("Starting the job…")
+            return True, post_flyer(root, job["path"], caption, progress_fn=progress_fn)
         elif op == "flyer_story":
-            return True, stage_flyer_story(root, job["path"])
+            if progress_fn:
+                progress_fn("Starting the job…")
+            return True, stage_flyer_story(root, job["path"], progress_fn=progress_fn)
         elif op == 'instagram_share':
-            return True, share_instagram()
+            if progress_fn:
+                progress_fn("Starting the job…")
+            return True, share_instagram(progress_fn=progress_fn)
         else:
             return False, f"Unknown operation: {op}"
     except DesktopError as exc:
@@ -356,7 +378,18 @@ def run_cycle(
     exit_code = 0
     jobs = data.get("jobs") or []
     for job in jobs:
-        ok, text = run_job(root, job, download_fn)
+        def report_progress(message, _id=job["id"]):
+            try:
+                api_fn(
+                    "POST",
+                    f"{BASE_URL}/api/worker/desktop/{_id}",
+                    key,
+                    {"progress": str(message)[:300]},
+                    timeout=30,
+                )
+            except Exception:
+                pass
+        ok, text = run_job(root, job, download_fn, report_progress)
         try:
             api_fn(
                 "POST",

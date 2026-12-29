@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import type { OwnerAiMessageView } from "@/lib/client-requests/deepseek-types";
+import type { OwnerAiDesktopJobView, OwnerAiMessageView } from "@/lib/client-requests/deepseek-types";
 
 export function useDesktopPoll(
   appId: string,
   pending: boolean,
-  onUpdate: (data: { messages: OwnerAiMessageView[]; desktopPending: boolean }) => void
+  onUpdate: (data: { messages: OwnerAiMessageView[]; desktopPending: boolean; desktopJobs: OwnerAiDesktopJobView[] }) => void
 ): void {
   const onUpdateRef = useRef(onUpdate);
 
@@ -39,6 +39,7 @@ export function useDesktopPoll(
         const body = (await res.json().catch(() => null)) as {
           messages?: OwnerAiMessageView[];
           desktopPending?: boolean;
+          desktopJobs?: OwnerAiDesktopJobView[];
         } | null;
         if (cancelled) return;
         if (!body || !Array.isArray(body.messages)) {
@@ -48,6 +49,7 @@ export function useDesktopPoll(
         onUpdateRef.current({
           messages: body.messages,
           desktopPending: Boolean(body.desktopPending),
+          desktopJobs: body.desktopJobs ?? [],
         });
         if (!cancelled) schedule();
       } catch {

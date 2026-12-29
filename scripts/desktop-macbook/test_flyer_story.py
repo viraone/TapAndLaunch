@@ -1,4 +1,5 @@
 """Tests for flyer_story using a scripted fake device."""
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -44,6 +45,30 @@ class TestStageStory(unittest.TestCase):
             with self.assertRaises(StageError):
                 stage_story(Path("/nonexistent/flyer.png"))
             mock_dev.assert_not_called()
+
+    def test_progress_captured_during_stage_story(self):
+        """stage_story with progress=list.append captures key steps."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            flyer = Path(tmpdir) / "fake_flyer.png"
+            flyer.write_bytes(b"\x89PNG\r\n\x1a\n")
+            captured = []
+
+            with patch("flyer_story.open_profile"), \
+                 patch("flyer_story.push_image", return_value="123"), \
+                 patch("flyer_story.send_to_instagram"), \
+                 patch("flyer_story.wait_node", return_value=_node()), \
+                 patch("flyer_story.add_link"), \
+                 patch("flyer_story.add_mentions"), \
+                 patch("flyer_story.move_sticker"), \
+                 patch("flyer_story.write_state"), \
+                 patch("flyer_story.find_node", return_value=object()):
+                stage_story(flyer, device=FakeDevice(), progress=captured.append)
+
+            self.assertIn("Opening Instagram on the emulator…", captured)
+            self.assertIn("Instagram is open as @therickshawhaha", captured)
+            self.assertTrue(any("Uploading" in m for m in captured))
+            self.assertTrue(any("Story editor" in m for m in captured))
+            self.assertIn("Story draft is ready (not shared yet)", captured)
 
     def test_add_link_raises_on_wrong_url(self):
         device = FakeDevice({

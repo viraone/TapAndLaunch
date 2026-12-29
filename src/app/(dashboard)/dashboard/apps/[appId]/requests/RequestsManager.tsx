@@ -24,7 +24,7 @@ import { isFlyerImageFile } from "@/lib/client-requests/flyer-caption";
 import { FlyerButton, isImageWaitingForScan } from "./FlyerButton";
 import { OwnerAlerts } from "./OwnerAlerts";
 import DeepSeekPanel from "./DeepSeekPanel";
-import { DEEPSEEK_MAX_BODY, type OwnerAiMessageView, type SendDeepSeekMessageBody } from "@/lib/client-requests/deepseek-types";
+import { DEEPSEEK_MAX_BODY, type OwnerAiDesktopJobView, type OwnerAiMessageView, type SendDeepSeekMessageBody } from "@/lib/client-requests/deepseek-types";
 import { useDesktopPoll } from "@/lib/desktop/use-desktop-poll";
 import { QuoteDock } from "./QuoteDock";
 import { QuickReplyModal, type QuickReplyLink, type QuickReplySendOptions } from "./QuickReplyModal";
@@ -131,6 +131,7 @@ export function RequestsManager({
   const [dsLoading, setDsLoading] = useState(false);
   const [dsSending, setDsSending] = useState(false);
   const [dsWaiting, setDsWaiting] = useState(false);
+  const [dsJobs, setDsJobs] = useState<OwnerAiDesktopJobView[]>([]);
   const [dsError, setDsError] = useState<string | null>(null);
   const [dsDraft, setDsDraft] = useState("");
   const [dsQuotes, setDsQuotes] = useState<QuotedMessageItem[]>([]);
@@ -312,13 +313,14 @@ export function RequestsManager({
     setDsError(null);
     try {
       const res = await fetch(`/api/apps/${appId}/client-requests/deepseek`, { cache: "no-store" });
-      const body = (await res.json().catch(() => null)) as { messages?: OwnerAiMessageView[]; desktopPending?: boolean; error?: string } | null;
+      const body = (await res.json().catch(() => null)) as { messages?: OwnerAiMessageView[]; desktopPending?: boolean; desktopJobs?: OwnerAiDesktopJobView[]; error?: string } | null;
       if (!res.ok) {
         setDsError(body?.error ?? "Couldn't load AI chat.");
         return;
       }
       setDsMessages(body?.messages ?? []);
       setDsWaiting(Boolean(body?.desktopPending));
+      setDsJobs(body?.desktopJobs ?? []);
       setDsLoaded(true);
     } catch {
       setDsError("Couldn't load AI chat.");
@@ -370,6 +372,7 @@ export function RequestsManager({
         toast.success("Open items updated");
       }
       setDsWaiting(Boolean(body?.desktopPending));
+      if (!body?.desktopPending) setDsJobs([]);
       setDsDraft("");
       if (withFiles) attach.clear();
       return true;
@@ -392,12 +395,13 @@ export function RequestsManager({
       }
       setDsMessages([]);
       setDsWaiting(false);
+      setDsJobs([]);
     } catch {
       setDsError("Couldn't clear AI chat.");
     }
   }
 
-  useDesktopPoll(appId, dsWaiting, ({ messages, desktopPending }) => {
+  useDesktopPoll(appId, dsWaiting, ({ messages, desktopPending, desktopJobs }) => {
     // Keep the links already on screen, or each check would reload pictures and restart a playing video.
     setDsMessages((previous) =>
       messages.map((message) => {
@@ -406,6 +410,7 @@ export function RequestsManager({
       })
     );
     setDsWaiting(desktopPending);
+    setDsJobs(desktopJobs);
   });
 
   function copyToNoah(text: string, messageId?: string) {
@@ -972,6 +977,7 @@ export function RequestsManager({
               sentMessageIds={sentDsIds}
               sentReplyTexts={sentReplyTexts}
               waitingForMac={dsWaiting}
+              desktopJobs={dsJobs}
             />
           ) : !link ? (
             <form onSubmit={createLink} className="my-auto space-y-4 rounded-3xl bg-white/5 p-5 ring-1 ring-white/10">

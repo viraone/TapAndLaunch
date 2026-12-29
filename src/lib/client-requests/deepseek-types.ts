@@ -44,3 +44,18 @@ export interface FeatureRequestSummaryView {
   aiSummary: string | null;
   submittedAt: string;
 }
+
+export interface OwnerAiDesktopJobProgress {
+  message: string;
+  at: string;
+}
+
+export interface OwnerAiDesktopJobView {
+  id: string;
+  op: string;
+  status: "queued" | "running";
+  path: string;
+  createdAt: string;
+  updatedAt: string;
+  progress: OwnerAiDesktopJobProgress[];
+}

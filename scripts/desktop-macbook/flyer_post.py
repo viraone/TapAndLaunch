@@ -137,6 +137,7 @@ def stage_post(
     caption: str,
     device: Device | None = None,
     state_file: Path | None = None,
+    progress=None,
 ) -> str:
     """Set up a feed post on the emulator and return a confirmation message."""
     caption = reel_ui.clean_caption(caption)
@@ -145,8 +146,16 @@ def stage_post(
     if not flyer.is_file():
         raise StageError(f"The flyer file doesn't exist: {flyer}")
     device = device or Device(find_serial())
+    if progress:
+        progress("Opening Instagram on the emulator…")
     open_profile(device)
+    if progress:
+        progress("Instagram is open as @therickshawhaha")
+    if progress:
+        progress(f"Uploading {flyer.name} to the emulator…")
     media_id = push_image(device, flyer)
+    if progress:
+        progress("Opening the photo edit screen…")
     send_to_instagram(device, media_id, flyer.suffix, "ShareHandlerActivity")
     tap_node(device, wait_node(
         device, "the photo edit screen",
@@ -155,8 +164,14 @@ def stage_post(
     if find_node(device.nodes(), text="Sharing posts"):
         device.tap(540, 300)
         device.pause(2)
+    if progress:
+        progress("Typing the caption…")
     type_caption(device, caption)
+    if progress:
+        progress("Adding the location…")
     set_location(device)
+    if progress:
+        progress("Turning off Threads and Facebook…")
     cross_posting_off_post(device)
     device.swipe(540, 900, 540, 1900)
     device.pause(1)
@@ -166,6 +181,8 @@ def stage_post(
         {"kind": "post", "flyer": str(flyer), "caption": caption},
         state_file,
     )
+    if progress:
+        progress("Post draft is ready (not shared yet)")
     return (
         "The flyer post is set up on the emulator: caption, location and "
         'cross-posting off. Pick your song there (Add audio), then type '

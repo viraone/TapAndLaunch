@@ -6,7 +6,7 @@ import { askDeepSeek } from "@/lib/ai/deepseek";
 import { SendDeepSeekMessageSchema, type OwnerAiMessageView } from "@/lib/client-requests/deepseek-chat";
 import { parseDeepSeekOpenItemOps, type OpenItemView } from "@/lib/client-requests/open-items";
 import { loadOwnerChatContext } from "@/lib/desktop/chat";
-import { queueDesktopJobs, hasPendingDesktopJobs, expireDesktopJobs } from "@/lib/desktop/jobs";
+import { queueDesktopJobs, listLiveDesktopJobs, expireDesktopJobs } from "@/lib/desktop/jobs";
 import { parseDesktopOps, desktopAccessAllowed, isUnsentDesktopPromise, guardShareOps, guardFlyerOps } from "@/lib/desktop/ops";
 import { isOwnAiFilePath, aiMessageBody } from "@/lib/client-requests/ai-files";
 
@@ -90,10 +90,13 @@ export async function GET(_request: Request, { params }: { params: Promise<{ app
     [...(data ?? [])].reverse().map(toView),
   );
 
+  const desktopJobs = desktopOn ? await listLiveDesktopJobs(admin, appId, user.id) : [];
+
   return Response.json({
     // The newest 60, shown oldest first: the other way round, a new Desktop answer would never appear.
     messages,
-    desktopPending: desktopOn ? await hasPendingDesktopJobs(admin, appId, user.id) : false,
+    desktopPending: desktopJobs.length > 0,
+    desktopJobs,
   });
 }
 

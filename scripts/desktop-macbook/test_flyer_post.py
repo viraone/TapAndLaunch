@@ -280,6 +280,30 @@ class TestStagePost(unittest.TestCase):
         with self.assertRaises(StageError):
             stage_post(Path("/nonexistent/flyer.png"), "hello")
 
+    def test_progress_captured_during_stage_post(self):
+        """stage_post with progress=list.append captures key steps."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            flyer = Path(tmpdir) / "fake_flyer.png"
+            flyer.write_bytes(b"\x89PNG\r\n\x1a\n")
+            captured = []
+
+            with patch("flyer_post.open_profile"), \
+                 patch("flyer_post.push_image", return_value="123"), \
+                 patch("flyer_post.send_to_instagram"), \
+                 patch("flyer_post.wait_node", return_value=_node(rid="media_thumbnail_tray_button")), \
+                 patch("flyer_post.find_node", return_value=None), \
+                 patch("flyer_post.type_caption"), \
+                 patch("flyer_post.set_location"), \
+                 patch("flyer_post.cross_posting_off_post"), \
+                 patch("flyer_post.write_state"):
+                stage_post(flyer, "Test caption", device=FakeDevice({}), progress=captured.append)
+
+            self.assertIn("Opening Instagram on the emulator…", captured)
+            self.assertIn("Instagram is open as @therickshawhaha", captured)
+            self.assertTrue(any("Uploading" in m for m in captured))
+            self.assertTrue(any("Typing the caption" in m for m in captured))
+            self.assertIn("Post draft is ready (not shared yet)", captured)
+
 
 if __name__ == "__main__":
     unittest.main()

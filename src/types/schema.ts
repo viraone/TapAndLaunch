@@ -754,6 +754,7 @@ export interface Database {
           caption: string | null;
           status: "queued" | "running" | "done" | "failed";
           result: string | null;
+          progress: { message: string; at: string }[];
           created_at: string;
           updated_at: string;
         };
@@ -763,6 +764,7 @@ export interface Database {
           batch_id: string;
           op: "list" | "read" | "save" | "instagram" | "instagram_share" | "flyer_post" | "flyer_story";
           caption?: string | null;
+          progress?: { message: string; at: string }[];
         };
         Update: Partial<Database["public"]["Tables"]["desktop_jobs"]["Row"]>;
         Relationships: [];

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Check, Copy, Laptop, Loader2, Lock, Send, Sparkles, Trash2 } from "lucide-react";
-import type { OwnerAiFileView, OwnerAiMessageView } from "@/lib/client-requests/deepseek-types";
+import type { OwnerAiDesktopJobView, OwnerAiFileView, OwnerAiMessageView } from "@/lib/client-requests/deepseek-types";
 import { parseDeepSeekAnswer, stripSimpleMarkdown } from "@/lib/client-requests/deepseek-reply";
 import { parseSavedNotice } from "@/lib/desktop/saved-notice";
 import SavedFileCards from "./SavedFileCards";
@@ -19,6 +19,7 @@ export interface DeepSeekPanelProps {
   sentMessageIds?: ReadonlySet<string>;
   sentReplyTexts?: ReadonlySet<string>;
   waitingForMac?: boolean;
+  desktopJobs?: OwnerAiDesktopJobView[];
 }
 
 function renderUserBody(body: string) {
@@ -131,6 +132,7 @@ export default function DeepSeekPanel({
   sentMessageIds,
   sentReplyTexts,
   waitingForMac,
+  desktopJobs,
 }: DeepSeekPanelProps) {
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -335,9 +337,56 @@ export default function DeepSeekPanel({
       )}
 
       {waitingForMac && (
-        <p role="status" className="mt-3 inline-flex items-center gap-2 self-start rounded-full bg-cyan-400/10 px-3.5 py-2 text-xs font-semibold text-cyan-200 ring-1 ring-inset ring-cyan-300/25">
-          <Laptop className="h-3.5 w-3.5 animate-pulse motion-reduce:animate-none" /> Waiting for your Mac…
-        </p>
+        <div
+          aria-live="polite"
+          role="status"
+          className={`mt-3 self-start rounded-2xl bg-cyan-400/10 px-4 py-3 ring-1 ring-inset ring-cyan-300/25 ${ENTER}`}
+        >
+          {(!desktopJobs || desktopJobs.length === 0) ? (
+            <p className="inline-flex items-center gap-2 text-xs font-semibold text-cyan-200">
+              <Laptop className="h-3.5 w-3.5 animate-pulse motion-reduce:animate-none" /> Waiting for your Mac…
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {desktopJobs.map((job) => {
+                const opTitles: Record<string, string> = {
+                  flyer_story: "Setting up your Instagram Story",
+                  flyer_post: "Setting up your Instagram flyer post",
+                  instagram: "Setting up your Instagram Reel",
+                  instagram_share: "Sharing on Instagram",
+                  list: "Checking your Desktop",
+                  read: "Reading a file",
+                  save: "Saving a file",
+                };
+                const title = opTitles[job.op] ?? job.op;
+                const isRunning = job.status === "running";
+                return (
+                  <div key={job.id} className="space-y-2">
+                    <div className="flex items-center gap-2">
+                      <Laptop className="h-3.5 w-3.5 animate-pulse motion-reduce:animate-none text-cyan-300" />
+                      <span className="text-xs font-semibold text-cyan-100">{title}</span>
+                      <span className="ml-auto text-[10px] font-medium uppercase tracking-wider text-cyan-400/80">
+                        {isRunning ? "Live" : "Waiting for your Mac…"}
+                      </span>
+                    </div>
+                    {isRunning && job.progress.length === 0 ? (
+                      <p className="border-l-2 border-cyan-400/40 pl-3 text-xs text-cyan-200/70">Starting the job…</p>
+                    ) : job.progress.length > 0 ? (
+                      <ol className="max-h-56 overflow-y-auto border-l-2 border-cyan-400/40 pl-3 text-xs text-cyan-100/80 space-y-1">
+                        {job.progress.map((entry, idx) => (
+                          <li key={idx} className="leading-relaxed">
+                            <span className="mr-1.5 font-mono text-[10px] text-cyan-400/60">{idx + 1}.</span>
+                            {entry.message}
+                          </li>
+                        ))}
+                      </ol>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
       )}
 
       {error && (

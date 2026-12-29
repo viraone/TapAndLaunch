@@ -20,7 +20,9 @@ def _safe_tap(device, node) -> None:
     tap_node(device, node)
 
 
-def _share_post(device, state, state_file) -> str:
+def _share_post(device, state, state_file, progress=None) -> str:
+    if progress:
+        progress("Checking the post draft…")
     for _ in range(2):
         device.swipe(540, 900, 540, 1900)
         device.pause(1)
@@ -39,6 +41,8 @@ def _share_post(device, state, state_file) -> str:
     share = find_node(device.nodes(), rid="share_footer_button")
     if share is None:
         raise StageError("I couldn't find the Share button. Check the emulator.")
+    if progress:
+        progress("Tapping Share on the post…")
     x, y = reel_ui.center(share)
     device.adb("shell", "input", "tap", str(x), str(y))
     clear_state(state_file)
@@ -65,8 +69,10 @@ def _share_post(device, state, state_file) -> str:
             "I tapped Share but couldn't confirm the post went up. "
             "Check the profile before doing anything else."
         )
+    if progress:
+        progress("Post shared")
     try:
-        story = stage_story(Path(state["flyer"]), device, state_file)
+        story = stage_story(Path(state["flyer"]), device, state_file, progress=progress)
         return (
             "Shared the flyer post to Instagram "
             "(Threads and Facebook off). " + story
@@ -78,7 +84,9 @@ def _share_post(device, state, state_file) -> str:
         )
 
 
-def _share_story(device, state_file) -> str:
+def _share_story(device, state_file, progress=None) -> str:
+    if progress:
+        progress("Checking the Story draft…")
     nodes = device.nodes()
     picker = find_node(nodes, rid="story_share_recipient_picker_button")
     sticker = find_node(nodes, desc_prefix="Sticker. Touch and hold")
@@ -89,9 +97,13 @@ def _share_story(device, state_file) -> str:
             "emulator. If you tapped Done on the song screen it may already "
             'be posted - check the profile. Otherwise say "make the story".'
         )
+    if progress:
+        progress("Opening the Story share screen…")
     _safe_tap(device, picker)
     device.pause(3)
     if find_node(device.nodes(), text="And Facebook Story"):
+        if progress:
+            progress("Turning off Facebook sharing…")
         _safe_tap(device, find_node(device.nodes(), text="And Facebook Story"))
         _safe_tap(device, wait_node(
             device, "the Facebook choice", text="Don't share this time",
@@ -108,6 +120,8 @@ def _share_story(device, state_file) -> str:
     share = max(share_candidates, key=lambda n: n.bounds[1]) if share_candidates else None
     if share is None:
         raise StageError("I couldn't find the Share button. Check the emulator.")
+    if progress:
+        progress("Tapping Share on the Story…")
     x, y = reel_ui.center(share)
     device.adb("shell", "input", "tap", str(x), str(y))
     clear_state(state_file)
@@ -115,6 +129,8 @@ def _share_story(device, state_file) -> str:
         _safe_tap(device, wait_node(
             device, "the finish screen", text="Done",
         ))
+        if progress:
+            progress("Story shared")
         return "Shared the Story to Instagram only."
     except StageError:
         return (
@@ -127,17 +143,20 @@ def share_flyer(
     state: dict,
     device=None,
     state_file=None,
+    progress=None,
 ) -> str:
     """Share a flyer post or Story; only called when the owner asked."""
     kind = state.get("kind")
     if kind not in ("post", "story"):
         raise StageError(f"Unknown flyer kind: {kind!r}.")
     device = device or Device(find_serial())
+    if progress:
+        progress("Opening Instagram…")
     device.adb(
         "shell", "monkey", "-p", PACKAGE,
         "-c", "android.intent.category.LAUNCHER", "1",
     )
     device.pause(6)
     if kind == "post":
-        return _share_post(device, state, state_file)
-    return _share_story(device, state_file)
+        return _share_post(device, state, state_file, progress=progress)
+    return _share_story(device, state_file, progress=progress)
