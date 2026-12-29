@@ -306,6 +306,68 @@ describe("parseDesktopOps", () => {
     const result = parseDesktopOps(input);
     expect(result.ops).toEqual([{ op: "flyer_story" }]);
   });
+
+  it("parses flyer_story with image and trims it", () => {
+    const input = '<<<DESKTOP>>>\n[{"op":"flyer_story","image":"  rickshaw01  "}]\n<<<END_DESKTOP>>>';
+    const result = parseDesktopOps(input);
+    expect(result.ops).toEqual([{ op: "flyer_story", image: "rickshaw01" }]);
+  });
+
+  it("rejects flyer_story with invalid image name (slash)", () => {
+    const input = '<<<DESKTOP>>>\n[{"op":"flyer_story","image":"../x"}]\n<<<END_DESKTOP>>>';
+    const result = parseDesktopOps(input);
+    expect(result.ops).toEqual([]);
+  });
+
+  it("rejects flyer_story with invalid image name (backslash)", () => {
+    const input = '<<<DESKTOP>>>\n[{"op":"flyer_story","image":"a\\\\b"}]\n<<<END_DESKTOP>>>';
+    const result = parseDesktopOps(input);
+    expect(result.ops).toEqual([]);
+  });
+
+  it("rejects flyer_story with empty image string", () => {
+    const input = '<<<DESKTOP>>>\n[{"op":"flyer_story","image":""}]\n<<<END_DESKTOP>>>';
+    const result = parseDesktopOps(input);
+    expect(result.ops).toEqual([]);
+  });
+
+  it("rejects flyer_story with image name that is a single dot", () => {
+    const input = '<<<DESKTOP>>>\n[{"op":"flyer_story","image":"."}]\n<<<END_DESKTOP>>>';
+    const result = parseDesktopOps(input);
+    expect(result.ops).toEqual([]);
+  });
+
+  it("rejects flyer_story with image name that is double dot", () => {
+    const input = '<<<DESKTOP>>>\n[{"op":"flyer_story","image":".."}]\n<<<END_DESKTOP>>>';
+    const result = parseDesktopOps(input);
+    expect(result.ops).toEqual([]);
+  });
+
+  it("rejects flyer_story with image name containing control characters", () => {
+    const input = '<<<DESKTOP>>>\n[{"op":"flyer_story","image":"abc\\u0001def"}]\n<<<END_DESKTOP>>>';
+    const result = parseDesktopOps(input);
+    expect(result.ops).toEqual([]);
+  });
+
+  it("rejects flyer_story with non-string image", () => {
+    const input = '<<<DESKTOP>>>\n[{"op":"flyer_story","image":123}]\n<<<END_DESKTOP>>>';
+    const result = parseDesktopOps(input);
+    expect(result.ops).toEqual([]);
+  });
+
+  it("rejects flyer_story with image name longer than 100 chars", () => {
+    const longName = "a".repeat(101);
+    const input = `<<<DESKTOP>>>\n[{"op":"flyer_story","image":"${longName}"}]\n<<<END_DESKTOP>>>`;
+    const result = parseDesktopOps(input);
+    expect(result.ops).toEqual([]);
+  });
+
+  it("accepts flyer_story with image name of exactly 100 chars", () => {
+    const name = "a".repeat(100);
+    const input = `<<<DESKTOP>>>\n[{"op":"flyer_story","image":"${name}"}]\n<<<END_DESKTOP>>>`;
+    const result = parseDesktopOps(input);
+    expect(result.ops).toEqual([{ op: "flyer_story", image: name }]);
+  });
 });
 
 describe("desktopAccessAllowed", () => {
@@ -526,6 +588,34 @@ describe("guardFlyerOps", () => {
       { op: "flyer_story" as const },
     ];
     expect(guardFlyerOps(ops, "nothing here")).toEqual(ops);
+  });
+
+  it("keeps flyer_story with image when name appears in owner text", () => {
+    const ops = [
+      { op: "flyer_story" as const, image: "rickshaw01" },
+    ];
+    expect(guardFlyerOps(ops, "make story with rickshaw01")).toEqual(ops);
+  });
+
+  it("drops flyer_story with image when name is not in owner text", () => {
+    const ops = [
+      { op: "flyer_story" as const, image: "rickshaw01" },
+    ];
+    expect(guardFlyerOps(ops, "make a story please")).toEqual([]);
+  });
+
+  it("keeps flyer_story with image when name appears with extension stripped", () => {
+    const ops = [
+      { op: "flyer_story" as const, image: "rickshaw01.jpg" },
+    ];
+    expect(guardFlyerOps(ops, "make story with rickshaw01")).toEqual(ops);
+  });
+
+  it("no-image flyer_story passes guardFlyerOps regardless of text", () => {
+    const ops = [
+      { op: "flyer_story" as const },
+    ];
+    expect(guardFlyerOps(ops, "nothing relevant")).toEqual(ops);
   });
 });
 

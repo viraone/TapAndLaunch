@@ -102,5 +102,52 @@ class TestFindFlyer(unittest.TestCase):
                 flyer_files.find_flyer(root, "01-01-2027")
 
 
+class TestFindImage(unittest.TestCase):
+    def test_name_without_extension(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "rickshaw01.jpeg").touch()
+            result = flyer_files.find_image(root, "rickshaw01")
+            self.assertEqual(result.name, "rickshaw01.jpeg")
+
+    def test_name_with_extension(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "rickshaw01.jpeg").touch()
+            result = flyer_files.find_image(root, "rickshaw01.jpeg")
+            self.assertEqual(result.name, "rickshaw01.jpeg")
+
+    def test_case_insensitive(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "Rickshaw01.JPEG").touch()
+            result = flyer_files.find_image(root, "rickshaw01.jpeg")
+            self.assertEqual(result.name, "Rickshaw01.JPEG")
+
+    def test_missing_raises(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            root.mkdir(exist_ok=True)
+            with self.assertRaises(RuntimeError) as ctx:
+                flyer_files.find_image(root, "nope")
+            self.assertIn("couldn't find", str(ctx.exception))
+
+    def test_slash_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with self.assertRaises(RuntimeError) as ctx:
+                flyer_files.find_image(root, "sub/img")
+            self.assertIn("Bad image name", str(ctx.exception))
+
+    def test_ambiguous_stem_match_raises(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "flyer.jpeg").touch()
+            (root / "flyer.png").touch()
+            with self.assertRaises(RuntimeError) as ctx:
+                flyer_files.find_image(root, "flyer")
+            self.assertIn("multiple", str(ctx.exception))
+
+
 if __name__ == "__main__":
     unittest.main()

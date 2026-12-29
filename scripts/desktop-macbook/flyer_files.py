@@ -80,3 +80,43 @@ def find_flyer(root: Path, folder: str) -> Path:
         f"I found no flyer for the {folder} show in {root.name}. "
         f"Save it in a folder named {folder} there."
     )
+
+
+def find_image(root: Path, name: str) -> Path:
+    """Return an image directly inside *root* named *name*; the extension is optional."""
+    name = str(name).strip()
+    if (
+        not name
+        or name == "."
+        or name == ".."
+        or "/" in name
+        or "\\" in name
+        or any(ord(c) < 32 for c in name)
+    ):
+        raise RuntimeError(f"Bad image name '{name}'.")
+
+    images = _images(root)
+
+    # 1. exact filename match (case-insensitive)
+    exact = [p for p in images if p.name.casefold() == name.casefold()]
+    if len(exact) == 1:
+        return exact[0]
+    if len(exact) > 1:
+        names = ", ".join(p.name for p in exact)
+        raise RuntimeError(
+            f"Found multiple images named {name} in {root.name}: {names}."
+        )
+
+    # 2. stem match (case-insensitive, extension optional)
+    stem_matches = [p for p in images if p.stem.casefold() == name.casefold()]
+    if len(stem_matches) == 1:
+        return stem_matches[0]
+    if len(stem_matches) > 1:
+        names = ", ".join(p.name for p in stem_matches)
+        raise RuntimeError(
+            f"Found multiple images matching {name} in {root.name}: {names}."
+        )
+
+    raise RuntimeError(
+        f"I couldn't find an image named {name} in {root.name}."
+    )

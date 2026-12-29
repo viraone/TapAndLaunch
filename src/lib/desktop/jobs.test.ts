@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
 import { queueDesktopJobs, claimDesktopJobs, listRecentClientFiles } from "./jobs";
 import type { RecentClientFile } from "./jobs";
+import { upcomingFriday } from "./flyer";
 
 function makeFakeAdmin(overrides: Record<string, unknown> = {}): SupabaseClient<Database> {
   return {
@@ -171,6 +172,56 @@ describe("queueDesktopJobs", () => {
     const row = insertedRows[0] as Record<string, unknown>;
     expect(row.op).toBe("instagram_share");
     expect(row.path).toBe("");
+  });
+
+  it("queues flyer_story with image stores the image name as path", async () => {
+    let insertedRows: unknown[] = [];
+    const admin = makeFakeAdmin({
+      insert: (rows: unknown[]) => {
+        insertedRows = rows;
+        return Promise.resolve({ error: null });
+      },
+    });
+
+    const result = await queueDesktopJobs(admin, {
+      appId: "app1",
+      ownerId: "owner1",
+      ops: [{ op: "flyer_story", image: "rickshaw01" }],
+      depth: 1,
+      files,
+    });
+
+    expect(result.queued).toBe(1);
+    expect(result.problems).toEqual([]);
+    expect(insertedRows).toHaveLength(1);
+    const row = insertedRows[0] as Record<string, unknown>;
+    expect(row.op).toBe("flyer_story");
+    expect(row.path).toBe("rickshaw01");
+  });
+
+  it("queues flyer_story without image stores upcomingFriday folder as path", async () => {
+    let insertedRows: unknown[] = [];
+    const admin = makeFakeAdmin({
+      insert: (rows: unknown[]) => {
+        insertedRows = rows;
+        return Promise.resolve({ error: null });
+      },
+    });
+
+    const result = await queueDesktopJobs(admin, {
+      appId: "app1",
+      ownerId: "owner1",
+      ops: [{ op: "flyer_story" }],
+      depth: 1,
+      files,
+    });
+
+    expect(result.queued).toBe(1);
+    expect(result.problems).toEqual([]);
+    expect(insertedRows).toHaveLength(1);
+    const row = insertedRows[0] as Record<string, unknown>;
+    expect(row.op).toBe("flyer_story");
+    expect(row.path).toBe(upcomingFriday(new Date()).folder);
   });
 });
 

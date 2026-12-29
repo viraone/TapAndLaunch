@@ -157,7 +157,7 @@ export async function queueDesktopJobs(
         owner_id: input.ownerId,
         batch_id: batchId,
         op: "flyer_story",
-        path: show.folder,
+        path: op.image ?? show.folder,
         depth: input.depth,
         status: "queued",
       });

@@ -12,6 +12,7 @@ import datetime as dt
 import fcntl
 import json
 import os
+import re
 import stat
 import sys
 import time
@@ -38,6 +39,16 @@ MAX_TEXT_CHARS = 19000
 MAX_TEXT_FILE_BYTES = 2_000_000
 MAX_SAVE_BYTES = 60_000_000
 VIDEO_SUFFIXES = (".mp4", ".mov", ".m4v")
+_DATE_FOLDER_RE = re.compile(r"\d{2}-\d{2}-\d{4}")
+
+
+def _flyer_folder(root: Path) -> Path:
+    """Return the first existing shortcut sub-directory of *root*, else *root*."""
+    for name in SHORTCUTS:
+        candidate = root / name
+        if candidate.is_dir():
+            return candidate
+    return root
 
 
 class DesktopError(Exception):
@@ -246,7 +257,7 @@ def post_flyer(
     """Stage a flyer image as an Instagram post, holding the emulator lock."""
     find = find_fn or flyer_files.find_flyer
     stage = stage_fn or flyer_post.stage_post
-    flyer = find(root, folder)
+    flyer = find(_flyer_folder(root), folder)
     with emulator_lock(lock_path, wait_seconds):
         return stage(flyer, caption)
 
@@ -258,11 +269,16 @@ def stage_flyer_story(
     stage_fn=None,
     lock_path: Path | None = None,
     wait_seconds: float = 60,
+    image_fn=None,
 ) -> str:
     """Stage a flyer image as an Instagram story, holding the emulator lock."""
-    find = find_fn or flyer_files.find_flyer
     stage = stage_fn or flyer_story.stage_story
-    flyer = find(root, folder)
+    if _DATE_FOLDER_RE.fullmatch(folder):
+        find = find_fn or flyer_files.find_flyer
+        flyer = find(_flyer_folder(root), folder)
+    else:
+        find_img = image_fn or flyer_files.find_image
+        flyer = find_img(_flyer_folder(root), folder)
     with emulator_lock(lock_path, wait_seconds):
         return stage(flyer)
 

@@ -7,7 +7,7 @@ export type DesktopOp =
   | { op: "instagram"; path: string; caption: string }
   | { op: "instagram_share" }
   | { op: "flyer_post"; headliner: string; featuring: string }
-  | { op: "flyer_story" };
+  | { op: "flyer_story"; image?: string };
 
 export interface DesktopFileRef {
   id: string;
@@ -42,6 +42,14 @@ export function guardShareOps(ops: DesktopOp[], ownerMessage: string): DesktopOp
 
 export function guardFlyerOps(ops: DesktopOp[], ownerText: string): DesktopOp[] {
   return ops.filter((o) => {
+    if (o.op === "flyer_story") {
+      if (!o.image) return true;
+      const stripped = o.image.replace(/\.(jpg|jpeg|png|webp)$/i, "");
+      return (
+        handleAppearsInText(o.image, ownerText) ||
+        handleAppearsInText(stripped, ownerText)
+      );
+    }
     if (o.op !== "flyer_post") return true;
     const headlinerName = o.headliner.replace(/^@/, "");
     const featuringName = o.featuring.replace(/^@/, "");
@@ -204,8 +212,30 @@ export function parseDesktopOps(raw: string): { cleanText: string; ops: DesktopO
         if (hasFlyerStory) {
           continue;
         }
-        hasFlyerStory = true;
-        ops.push({ op: "flyer_story" });
+        if ("image" in obj) {
+          const raw = obj.image;
+          if (typeof raw !== "string") {
+            continue;
+          }
+          const trimmed = raw.trim();
+          if (
+            trimmed.length < 1 ||
+            trimmed.length > 100 ||
+            trimmed.includes("/") ||
+            trimmed.includes("\\") ||
+            trimmed === "." ||
+            trimmed === ".." ||
+            // eslint-disable-next-line no-control-regex
+            /[\x00-\x1f\x7f]/.test(trimmed)
+          ) {
+            continue;
+          }
+          hasFlyerStory = true;
+          ops.push({ op: "flyer_story", image: trimmed });
+        } else {
+          hasFlyerStory = true;
+          ops.push({ op: "flyer_story" });
+        }
       }
     }
   }

@@ -612,6 +612,26 @@ class TestPostFlyer(unittest.TestCase):
                 )
         self.assertEqual(stage_called, [])
 
+    def test_looks_in_rickshaw_folder_when_exists(self):
+        lock_path = Path(self.tmp.name) / "test.lock"
+        (self.root / "RickShawHAHA").mkdir()
+        fake_flyer = self.root / "RickShawHAHA" / "01-15-2025" / "flyer.png"
+        recorded_roots = []
+
+        def fake_find(root, folder):
+            recorded_roots.append(root)
+            return fake_flyer
+
+        result = post_flyer(
+            self.root, "01-15-2025", "Show!",
+            find_fn=fake_find,
+            stage_fn=lambda f, c: "ok",
+            lock_path=lock_path,
+        )
+        self.assertEqual(result, "ok")
+        self.assertEqual(len(recorded_roots), 1)
+        self.assertTrue(recorded_roots[0].name == "RickShawHAHA")
+
 
 class TestStageFlyerStory(unittest.TestCase):
     def setUp(self):
@@ -665,6 +685,45 @@ class TestStageFlyerStory(unittest.TestCase):
                     wait_seconds=0,
                 )
         self.assertEqual(stage_called, [])
+
+    def test_image_name_path_uses_image_fn(self):
+        lock_path = Path(self.tmp.name) / "test.lock"
+        calls = []
+        fake_img = self.root / "RickShawHAHA" / "rickshaw01.jpeg"
+
+        def fake_image_fn(root, name):
+            calls.append((root, name))
+            return fake_img
+
+        result = stage_flyer_story(
+            self.root, "rickshaw01",
+            image_fn=fake_image_fn,
+            stage_fn=lambda f: "story staged",
+            lock_path=lock_path,
+        )
+        self.assertEqual(result, "story staged")
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][1], "rickshaw01")
+
+    def test_looks_in_rickshaw_folder_when_exists(self):
+        lock_path = Path(self.tmp.name) / "test.lock"
+        (self.root / "RickShawHAHA").mkdir()
+        fake_flyer = self.root / "RickShawHAHA" / "02-20-2025" / "flyer.jpg"
+        recorded_roots = []
+
+        def fake_find(root, folder):
+            recorded_roots.append(root)
+            return fake_flyer
+
+        result = stage_flyer_story(
+            self.root, "02-20-2025",
+            find_fn=fake_find,
+            stage_fn=lambda f: "ok",
+            lock_path=lock_path,
+        )
+        self.assertEqual(result, "ok")
+        self.assertEqual(len(recorded_roots), 1)
+        self.assertTrue(recorded_roots[0].name == "RickShawHAHA")
 
 
 class TestRunJobFlyer(unittest.TestCase):
