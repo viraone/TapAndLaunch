@@ -49,6 +49,7 @@ import {
   DeviceFrameSwitcher,
   type DeviceFrame,
 } from "@/components/builder/MobilePreviewFrame";
+import { MaybeSheet } from "@/components/builder/ContactsSheetPanel";
 import { SiteHeader } from "@/components/pwa-runtime/SiteHeader";
 import { SiteFooter } from "@/components/pwa-runtime/SiteFooter";
 import { AnnouncementBar } from "@/components/pwa-runtime/SiteNotices";
@@ -949,6 +950,10 @@ export function BuilderClient({
     }
   }
 
+  const hasContactsSheet = blocks.some(
+    (b) => b.type === "open_mic_signup" && (b.config as { view?: string }).view === "contacts",
+  );
+
   return (
     <>
       <BuilderPhoneNotice
@@ -1191,6 +1196,7 @@ export function BuilderClient({
                 )}
               </PreviewFrame>
             ) : (
+              <MaybeSheet show={hasContactsSheet} appId={currentApp.id}>
               <PreviewFrame device={device} theme={currentApp.theme}>
                 <AnnouncementBar theme={currentApp.theme} preview />
                 {/* A website's desktop preview gets the site header with its page menu; everything else the app header. */}
@@ -1278,6 +1284,7 @@ export function BuilderClient({
                   />
                 )}
               </PreviewFrame>
+              </MaybeSheet>
             )}
           </div>
           {ASK_AI_VISIBLE && (
