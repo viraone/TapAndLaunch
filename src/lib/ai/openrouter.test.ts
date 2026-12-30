@@ -22,7 +22,7 @@ describe("askOpenRouter", () => {
     vi.stubGlobal("fetch", fetchMock);
     await ask();
     const sent = JSON.parse(fetchMock.mock.calls[0]![1].body);
-    expect(sent.model).toBe("deepseek/deepseek-v4.1-flash");
+    expect(sent.model).toBe("qwen/qwen4-35b-a3b");
     expect(sent.temperature).toBe(0);
     expect(sent.max_tokens).toBe(1200);
     expect(sent.response_format).toBeUndefined();

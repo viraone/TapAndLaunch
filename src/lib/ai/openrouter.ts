@@ -20,7 +20,7 @@ export async function askOpenRouter(input: {
       method: "POST",
       headers: { authorization: `Bearer ${input.apiKey}`, "content-type": "application/json" },
       body: JSON.stringify({
-        model: process.env.OPENROUTER_MODEL || "deepseek/deepseek-v4.1-flash",
+        model: process.env.OPENROUTER_MODEL || "qwen/qwen4-35b-a3b",
         temperature: 0,
         max_tokens: input.maxTokens ?? 1200,
         messages: [{ role: "system", content: input.system }, ...input.turns],

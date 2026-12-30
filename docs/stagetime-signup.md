@@ -111,7 +111,7 @@ thread screen is shared code: `OpenMicChatThread.tsx`.
 helper, a chat about the show-night lineup that also understands lineup edit commands. The route
 `src/app/published-apps/[appSlug]/openmic/ai/route.ts` reads `lineup_url` on the server (names, set lengths and times
 only, never emails or the viewer's own row). It asks OpenRouter first with `OPENROUTER_API_KEY` (`OPENROUTER_MODEL`
-is optional, default `deepseek/deepseek-v4.1-flash`), then DeepSeek with `DEEPSEEK_API_KEY` (`DEEPSEEK_MODEL` is
+is optional, default `qwen/qwen4-35b-a3b`), then DeepSeek with `DEEPSEEK_API_KEY` (`DEEPSEEK_MODEL` is
 optional, default `deepseek-flash`), then the Studio's Qwen when `STUDIO_AI_URL` and `STUDIO_AI_KEY` are set, then
 Gemini with `GEMINI_API_KEY`. Without any of them the tab says "The AI isn't connected yet." It allows 20 messages a
 minute per host. It is **preview only until the in-app lineup ships**: every change it understands comes back as
