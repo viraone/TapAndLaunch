@@ -1,3 +1,6 @@
+"use client";
+
+import { useEffect, useRef } from "react";
 import {
   Home,
   Search,
@@ -111,31 +114,48 @@ export function BottomNav({
   activePagePath?: string;
   onNavigate: (pagePath: string) => void;
 }) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  // The capsule bar stays one line when there are more tabs than fit: it scrolls sideways, and the current tab is
+  // brought into view. (The builder preview shows every configured tab, including the conditional ones.)
+  useEffect(() => {
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+    const active = scroller.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!active) return;
+    const view = scroller.getBoundingClientRect();
+    const rect = active.getBoundingClientRect();
+    if (rect.left < view.left) scroller.scrollLeft -= view.left - rect.left + 8;
+    else if (rect.right > view.right) scroller.scrollLeft += rect.right - view.right + 8;
+  }, [activePagePath, items.length]);
+
   if (items.length === 0) return null;
 
   if (variant === "capsule") {
     return (
       // One fully rounded floating bar; the current tab sits in a darker capsule, with no accent colour.
       <div className="pointer-events-none fixed inset-x-0 bottom-0 z-50 px-3 pb-[calc(env(safe-area-inset-bottom)+14px)]">
-        <nav className="pointer-events-auto mx-auto flex max-w-md items-stretch gap-1 rounded-full border border-foreground/15 bg-muted/90 p-1 shadow-[0_8px_30px_rgba(0,0,0,0.35)] backdrop-blur-xl">
-          {items.map((item, index) => {
-            const active = item.page_path === activePagePath;
-            return (
-              <button
-                key={index}
-                type="button"
-                onClick={() => onNavigate(item.page_path)}
-                aria-current={active ? "page" : undefined}
-                className={`flex min-h-[50px] flex-auto flex-col [&>svg]:h-[22px] [&>svg]:w-[22px] items-center justify-center gap-0.5 rounded-full px-1 py-1 transition active:scale-[0.97] ${
-                  active ? "bg-background text-foreground" : "text-foreground/90 [&:hover]:bg-foreground/10"
-                }`}
-              >
-                <TabIcon name={item.icon} />
-                <span className={`text-center text-[10px] leading-tight ${active ? "font-semibold" : "font-medium"}`}>{item.label}</span>
-              </button>
-            );
-          })}
-        </nav>
+        <div ref={scrollRef} className="pointer-events-auto mx-auto max-w-md overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <nav className="flex w-max min-w-full items-stretch gap-1 rounded-full border border-foreground/15 bg-muted/90 p-1 shadow-[0_8px_30px_rgba(0,0,0,0.35)] backdrop-blur-xl">
+            {items.map((item, index) => {
+              const active = item.page_path === activePagePath;
+              return (
+                <button
+                  key={index}
+                  type="button"
+                  onClick={() => onNavigate(item.page_path)}
+                  aria-current={active ? "page" : undefined}
+                  className={`flex min-h-[50px] flex-auto flex-col [&>svg]:h-[22px] [&>svg]:w-[22px] items-center justify-center gap-0.5 rounded-full px-1 py-1 transition active:scale-[0.97] ${
+                    active ? "bg-background text-foreground" : "text-foreground/90 [&:hover]:bg-foreground/10"
+                  }`}
+                >
+                  <TabIcon name={item.icon} />
+                  <span className={`whitespace-nowrap text-center text-[10px] leading-tight ${active ? "font-semibold" : "font-medium"}`}>{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+        </div>
       </div>
     );
   }

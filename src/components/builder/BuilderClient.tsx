@@ -1263,6 +1263,13 @@ export function BuilderClient({
                 {!(device === "desktop" && currentApp.theme.layout === "website") && (
                   <BottomNav
                     items={currentApp.theme.bottom_nav ?? []}
+                    variant={
+                      currentApp.theme.bottom_nav_style === "capsule"
+                        ? "capsule"
+                        : currentApp.theme.bottom_nav_style === "tabs"
+                          ? "tabs"
+                          : "compact"
+                    }
                     activePagePath={currentPagePath}
                     onNavigate={(pagePath) => {
                       const target = pages.find((p) => p.path === pagePath);

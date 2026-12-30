@@ -45,4 +45,11 @@ describe("BottomNav", () => {
     expect(html.match(/aria-current/g)).toHaveLength(1);
     expect(html).toContain('d="m3 11 9-8 9 8v9a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1v-9Z"');
   });
+
+  it("keeps the capsule bar on one line and scrolls it sideways when there are many tabs", () => {
+    const html = render("capsule");
+    expect(html).toContain("overflow-x-auto");
+    expect(html).toContain("w-max min-w-full");
+    expect(html).toContain("whitespace-nowrap");
+  });
 });
