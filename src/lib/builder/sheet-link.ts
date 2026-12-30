@@ -35,3 +35,23 @@ export function sheetEmbedUrl(input: string): string | null {
 
   return `https://docs.google.com/spreadsheets/d/${id}/edit?rm=minimal`;
 }
+
+export const SHEET_ZOOMS = [40, 50, 60, 70, 80, 90, 100] as const;
+export const DEFAULT_SHEET_ZOOM = 60;
+
+// Reads the saved percent; anything not in SHEET_ZOOMS gives the default.
+export function parseSheetZoom(saved: string | null): number {
+  if (saved === null) return DEFAULT_SHEET_ZOOM;
+  const n = Number(saved);
+  if ((SHEET_ZOOMS as readonly number[]).includes(n)) return n;
+  return DEFAULT_SHEET_ZOOM;
+}
+
+// The next size in SHEET_ZOOMS; stays put at either end.
+export function stepSheetZoom(current: number, direction: 1 | -1): number {
+  const idx = (SHEET_ZOOMS as readonly number[]).indexOf(current);
+  if (idx === -1) return DEFAULT_SHEET_ZOOM;
+  const next = idx + direction;
+  if (next < 0 || next >= SHEET_ZOOMS.length) return current;
+  return SHEET_ZOOMS[next];
+}
