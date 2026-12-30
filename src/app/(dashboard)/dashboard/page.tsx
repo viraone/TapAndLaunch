@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getRootDomain } from "@/lib/tenant";
 import { getActiveOrganizationId, getMemberships } from "@/lib/org";
 import { getChecklists } from "@/lib/apps/signals";
+import { appsWithGasDirectory } from "@/lib/apps/gas-directory";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { localDayBounds } from "@/lib/schedule/day";
 import { localDateOf } from "@/lib/schedule/recurrence";
@@ -53,9 +54,10 @@ export default async function DashboardPage() {
 
   // Deleted apps and their Restore buttons live in Settings, not here: this page is the apps someone is working on.
   const rootDomain = getRootDomain();
-  const [{ perApp, views, installs }, checklists] = await Promise.all([
+  const [{ perApp, views, installs }, checklists, gasDirectoryApps] = await Promise.all([
     weeklyActivity(supabase, otherApps.map((a) => a.id)),
     getChecklists(supabase, apps ?? []),
+    appsWithGasDirectory(supabase, (apps ?? []).map((a) => a.id)),
   ]);
   const live = otherApps.filter((a) => a.status === "published").length;
 
@@ -116,6 +118,7 @@ export default async function DashboardPage() {
                 checklist={checklists.get(app.id)}
                 canDelete={isAdmin}
                 scheduling={schedulingStats.get(app.id)}
+                hasGasDirectory={gasDirectoryApps.has(app.id)}
               />
             ))}
             <Link href="/dashboard/apps/new" className="group flex flex-col focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-neutral-950">

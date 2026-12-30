@@ -63,6 +63,7 @@ export function AppCard({
   checklist,
   canDelete = false,
   scheduling,
+  hasGasDirectory = false,
 }: {
   app: AppRow;
   rootDomain: string;
@@ -70,6 +71,8 @@ export function AppCard({
   checklist?: Checklist;
   canDelete?: boolean;
   scheduling?: SchedulingCardStats;
+  /** Internal: only an app with a gas_directory block gets the "Gas stations" entry. */
+  hasGasDirectory?: boolean;
 }) {
   if (scheduling) {
     return <SchedulingAppCard app={app} scheduling={scheduling} canDelete={canDelete} />;
@@ -229,7 +232,7 @@ export function AppCard({
                   Overview and QR code
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                {MANAGE_LINKS.map((item) => (
+                {MANAGE_LINKS.filter((item) => item.path !== "gas-stations" || hasGasDirectory).map((item) => (
                   <DropdownMenuItem
                     key={item.path}
                     render={

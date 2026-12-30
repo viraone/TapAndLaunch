@@ -9,6 +9,7 @@ import { isAppEditor } from "@/lib/org";
 import { getRootDomain } from "@/lib/tenant";
 import { appLiveUrl } from "@/lib/apps/share";
 import { getChecklists } from "@/lib/apps/signals";
+import { appsWithGasDirectory } from "@/lib/apps/gas-directory";
 import { BUSINESS_TOOLS } from "@/lib/apps/business-tools";
 import { tileGradient, tileInitial } from "@/lib/apps/tile";
 import { localDayBounds } from "@/lib/schedule/day";
@@ -67,6 +68,8 @@ export default async function AppHomePage({ params }: { params: Params }) {
   ]);
   const checklist = checklists.get(app.id);
   const schedulingOn = app.kind !== "code" && Boolean(scheduleSettings.data);
+  // Gas stations are only worth offering to an app that has a gas_directory block to manage.
+  const gasStationsOn = (await appsWithGasDirectory(supabase, [app.id])).has(app.id);
 
   // Only an editor may open the chat (the Chat page checks the same thing), so only an editor sees the entry.
   // The count is the live conversation's new messages only: a replaced link's old messages are not shown in Chat.
@@ -301,6 +304,7 @@ export default async function AppHomePage({ params }: { params: Params }) {
             {manage.filter((entry) => {
               // Requests belong to any kind of app; the rest of the code-app exceptions stay as they were.
               if (entry.path === "requests") return true;
+              if (entry.path === "gas-stations") return gasStationsOn;
               return app.kind === "code" ? entry.path === "analytics" : !entry.scheduling || schedulingOn;
             }).map(({ path, label, hint, icon: Icon }) => (
               <li key={path}>
