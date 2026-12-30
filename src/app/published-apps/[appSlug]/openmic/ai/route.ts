@@ -116,9 +116,10 @@ export async function POST(request: Request, context: { params: Promise<{ appSlu
 
   const geminiKey = process.env.GEMINI_API_KEY;
   const openrouterKey = process.env.OPENROUTER_API_KEY;
+  const deepseekKey = process.env.DEEPSEEK_API_KEY;
   const studioUrl = process.env.STUDIO_AI_URL;
   const studioKey = process.env.STUDIO_AI_KEY;
-  if (!geminiKey && !openrouterKey && !(studioUrl && studioKey)) return Response.json({ error: "The AI isn't connected yet." }, { status: 503 });
+  if (!geminiKey && !openrouterKey && !deepseekKey && !(studioUrl && studioKey)) return Response.json({ error: "The AI isn't connected yet." }, { status: 503 });
 
   // The hosts' removals hide comics from the model as well as from the phones. A list for another show date is ignored.
   const stored = readLineupRemoved(config.lineup_removed);
@@ -147,7 +148,7 @@ export async function POST(request: Request, context: { params: Promise<{ appSlu
   if (!command) {
     let answer: string;
     try {
-      answer = await askLineupAi({ system: systemWithStatus, turns: parsed.data.messages, geminiKey, openrouterKey, studioUrl, studioKey });
+      answer = await askLineupAi({ system: systemWithStatus, turns: parsed.data.messages, geminiKey, openrouterKey, deepseekKey, studioUrl, studioKey });
     } catch (error) {
       console.error(`openmic/ai: ${error instanceof Error ? error.message : String(error)}`);
       await record("error", "The AI didn't answer. Try again.", null);
