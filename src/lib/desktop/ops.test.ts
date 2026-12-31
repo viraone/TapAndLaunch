@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { DesktopOp } from "./ops";
 import {
   normalizeDesktopPath,
   parseDesktopOps,
@@ -8,6 +9,7 @@ import {
   isUnsentDesktopPromise,
   guardShareOps,
   guardFlyerOps,
+  needsStoryImage,
   DESKTOP_MAX_OPS,
   DESKTOP_MAX_DEPTH,
   DESKTOP_RESULT_MAX,
@@ -630,5 +632,34 @@ describe("constants", () => {
     expect(DESKTOP_RESULT_MAX).toBe(20000);
     expect(DESKTOP_JOB_TTL_MS).toBe(10 * 60 * 1000);
     expect(INSTAGRAM_CAPTION_MAX).toBe(2200);
+  });
+});
+
+describe("needsStoryImage", () => {
+  it("returns true for a no-image flyer_story when the message does not name an image", () => {
+    const ops = [{ op: "flyer_story" as const }];
+    expect(
+      needsStoryImage(ops, "i want to post a story to instagram let me know when you are ready"),
+    ).toBe(true);
+  });
+
+  it("returns false when the message mentions the Friday flyer", () => {
+    const ops = [{ op: "flyer_story" as const }];
+    expect(needsStoryImage(ops, "post the Friday flyer to my story")).toBe(false);
+  });
+
+  it("returns false when the message mentions the default", () => {
+    const ops = [{ op: "flyer_story" as const }];
+    expect(needsStoryImage(ops, "use the default")).toBe(false);
+  });
+
+  it("returns false when the flyer_story already has an image", () => {
+    const ops = [{ op: "flyer_story" as const, image: "rickshaw01" }];
+    expect(needsStoryImage(ops, "make a story")).toBe(false);
+  });
+
+  it("returns false when there is no flyer_story op", () => {
+    const ops: DesktopOp[] = [];
+    expect(needsStoryImage(ops, "make a story")).toBe(false);
   });
 });

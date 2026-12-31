@@ -7,7 +7,7 @@ import { SendDeepSeekMessageSchema, type OwnerAiMessageView } from "@/lib/client
 import { parseDeepSeekOpenItemOps, type OpenItemView } from "@/lib/client-requests/open-items";
 import { loadOwnerChatContext } from "@/lib/desktop/chat";
 import { queueDesktopJobs, listLiveDesktopJobs, expireDesktopJobs } from "@/lib/desktop/jobs";
-import { parseDesktopOps, desktopAccessAllowed, isUnsentDesktopPromise, guardShareOps, guardFlyerOps } from "@/lib/desktop/ops";
+import { parseDesktopOps, desktopAccessAllowed, isUnsentDesktopPromise, guardShareOps, guardFlyerOps, needsStoryImage, STORY_IMAGE_QUESTION } from "@/lib/desktop/ops";
 import { isOwnAiFilePath, aiMessageBody } from "@/lib/client-requests/ai-files";
 
 async function toView(row: { id: string; role: "user" | "assistant"; body: string; created_at: string; files?: { name: string; type: string; size: number; path: string }[] | null }): Promise<OwnerAiMessageView> {
@@ -232,6 +232,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ app
     } catch {
       cleanText = `${cleanText}\n\n(Nothing was sent to your Mac with this answer.)`;
     }
+  }
+
+  if (needsStoryImage(desktop.ops, body)) {
+    desktop.ops = desktop.ops.filter((o) => o.op !== "flyer_story");
+    cleanText = STORY_IMAGE_QUESTION;
   }
 
   let queued = 0;
