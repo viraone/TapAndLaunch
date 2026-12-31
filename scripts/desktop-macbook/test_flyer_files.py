@@ -149,5 +149,52 @@ class TestFindImage(unittest.TestCase):
             self.assertIn("multiple", str(ctx.exception))
 
 
+class TestPickImage(unittest.TestCase):
+    def test_picks_last_image_by_choose(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root / "random"
+            folder.mkdir()
+            (folder / "a.jpg").touch()
+            (folder / "b.png").touch()
+            (folder / "notes.txt").touch()
+            result = flyer_files.pick_image(root, "random", choose=lambda items: items[-1])
+            self.assertEqual(result.name, "b.png")
+
+    def test_case_insensitive_folder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root / "random"
+            folder.mkdir()
+            (folder / "a.jpg").touch()
+            result = flyer_files.pick_image(root, "Random", choose=lambda items: items[0])
+            self.assertEqual(result.name, "a.jpg")
+
+    def test_missing_folder_raises(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with self.assertRaises(RuntimeError) as ctx:
+                flyer_files.pick_image(root, "random")
+            self.assertIn("couldn't find", str(ctx.exception))
+
+    def test_folder_without_images_raises(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root / "random"
+            folder.mkdir()
+            (folder / "notes.txt").touch()
+            with self.assertRaises(RuntimeError) as ctx:
+                flyer_files.pick_image(root, "random")
+            self.assertIn("no pictures", str(ctx.exception))
+
+    def test_bad_folder_names_raise(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for bad in ("..", ".hidden", "a/b", ""):
+                with self.subTest(folder=bad):
+                    with self.assertRaises(RuntimeError):
+                        flyer_files.pick_image(root, bad)
+
+
 if __name__ == "__main__":
     unittest.main()

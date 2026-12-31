@@ -277,10 +277,16 @@ def stage_flyer_story(
     wait_seconds: float = 60,
     image_fn=None,
     progress_fn=None,
+    pick_fn=None,
 ) -> str:
     """Stage a flyer image as an Instagram story, holding the emulator lock."""
     stage = stage_fn or flyer_story.stage_story
-    if _DATE_FOLDER_RE.fullmatch(folder):
+    picked = ""
+    if folder.endswith("/*"):
+        pick = pick_fn or flyer_files.pick_image
+        flyer = pick(_flyer_folder(root), folder[:-2])
+        picked = f"I picked {flyer.name} from the {folder[:-2]} folder. "
+    elif _DATE_FOLDER_RE.fullmatch(folder):
         find = find_fn or flyer_files.find_flyer
         flyer = find(_flyer_folder(root), folder)
     else:
@@ -288,8 +294,8 @@ def stage_flyer_story(
         flyer = find_img(_flyer_folder(root), folder)
     with emulator_lock(lock_path, wait_seconds):
         if stage_fn is not None:
-            return stage(flyer)
-        return stage(flyer, progress=progress_fn)
+            return picked + stage(flyer)
+        return picked + stage(flyer, progress=progress_fn)
 
 
 def share_instagram(

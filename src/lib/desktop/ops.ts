@@ -44,6 +44,10 @@ export function guardFlyerOps(ops: DesktopOp[], ownerText: string): DesktopOp[] 
   return ops.filter((o) => {
     if (o.op === "flyer_story") {
       if (!o.image) return true;
+      // "random/*" is kept only when Viradeth named that folder himself.
+      if (o.image.endsWith("/*")) {
+        return handleAppearsInText(o.image.slice(0, -2), ownerText);
+      }
       const stripped = o.image.replace(/\.(jpg|jpeg|png|webp)$/i, "");
       return (
         handleAppearsInText(o.image, ownerText) ||
@@ -61,7 +65,7 @@ export function guardFlyerOps(ops: DesktopOp[], ownerText: string): DesktopOp[] 
 }
 
 export const STORY_IMAGE_QUESTION =
-  'Which image in your RickShawHAHA folder do you want to use? Give me its name (like rickshaw01), or say "Friday flyer".';
+  'Which image in your RickShawHAHA folder do you want to use? Give me its name, say "pick one from the random folder", or say "Friday flyer".';
 
 // A Story with no image uses the Friday flyer, so Viradeth has to ask for that himself.
 export function needsStoryImage(ops: DesktopOp[], latestMessage: string): boolean {
@@ -229,15 +233,16 @@ export function parseDesktopOps(raw: string): { cleanText: string; ops: DesktopO
             continue;
           }
           const trimmed = raw.trim();
+          const name = trimmed.endsWith("/*") ? trimmed.slice(0, -2) : trimmed;
           if (
-            trimmed.length < 1 ||
+            name.length < 1 ||
             trimmed.length > 100 ||
-            trimmed.includes("/") ||
-            trimmed.includes("\\") ||
-            trimmed === "." ||
-            trimmed === ".." ||
+            name.includes("/") ||
+            name.includes("\\") ||
+            name === "." ||
+            name === ".." ||
             // eslint-disable-next-line no-control-regex
-            /[\x00-\x1f\x7f]/.test(trimmed)
+            /[\x00-\x1f\x7f]/.test(name)
           ) {
             continue;
           }

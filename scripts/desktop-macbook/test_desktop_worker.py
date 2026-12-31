@@ -725,6 +725,23 @@ class TestStageFlyerStory(unittest.TestCase):
         self.assertEqual(len(recorded_roots), 1)
         self.assertTrue(recorded_roots[0].name == "RickShawHAHA")
 
+    def test_folder_star_picks_from_folder_and_names_the_file(self):
+        lock_path = Path(self.tmp.name) / "test.lock"
+        calls = []
+
+        def fake_pick(root, folder):
+            calls.append(folder)
+            return self.root / "random" / "b.png"
+
+        result = stage_flyer_story(
+            self.root, "random/*",
+            pick_fn=fake_pick,
+            stage_fn=lambda f: "story staged",
+            lock_path=lock_path,
+        )
+        self.assertEqual(calls, ["random"])
+        self.assertEqual(result, "I picked b.png from the random folder. story staged")
+
 
 class TestRunJobFlyer(unittest.TestCase):
     def test_flyer_post_op(self):

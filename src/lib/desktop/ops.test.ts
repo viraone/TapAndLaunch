@@ -663,3 +663,35 @@ describe("needsStoryImage", () => {
     expect(needsStoryImage(ops, "make a story")).toBe(false);
   });
 });
+
+describe("flyer_story from a folder", () => {
+  it("parses a folder wildcard image", () => {
+    const result = parseDesktopOps('<<<DESKTOP>>>\n[{"op":"flyer_story","image":"random/*"}]\n<<<END_DESKTOP>>>');
+    expect(result.ops).toEqual([{ op: "flyer_story", image: "random/*" }]);
+  });
+
+  it("rejects /* (empty folder name)", () => {
+    const result = parseDesktopOps('<<<DESKTOP>>>\n[{"op":"flyer_story","image":"/*"}]\n<<<END_DESKTOP>>>');
+    expect(result.ops).toEqual([]);
+  });
+
+  it("rejects ../* (parent traversal)", () => {
+    const result = parseDesktopOps('<<<DESKTOP>>>\n[{"op":"flyer_story","image":"../*"}]\n<<<END_DESKTOP>>>');
+    expect(result.ops).toEqual([]);
+  });
+
+  it("rejects a/b/* (slash in folder name)", () => {
+    const result = parseDesktopOps('<<<DESKTOP>>>\n[{"op":"flyer_story","image":"a/b/*"}]\n<<<END_DESKTOP>>>');
+    expect(result.ops).toEqual([]);
+  });
+
+  it("keeps folder wildcard when folder name appears in owner text", () => {
+    const ops = [{ op: "flyer_story" as const, image: "random/*" }];
+    expect(guardFlyerOps(ops, "go to random folder and pick a image for me")).toEqual(ops);
+  });
+
+  it("drops folder wildcard when folder name is not in owner text", () => {
+    const ops = [{ op: "flyer_story" as const, image: "random/*" }];
+    expect(guardFlyerOps(ops, "post a story")).toEqual([]);
+  });
+});

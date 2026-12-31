@@ -2,6 +2,7 @@
 """Locate the flyer image for a given show date."""
 from __future__ import annotations
 
+import random
 import re
 from pathlib import Path
 
@@ -120,3 +121,28 @@ def find_image(root: Path, name: str) -> Path:
     raise RuntimeError(
         f"I couldn't find an image named {name} in {root.name}."
     )
+
+
+def pick_image(root: Path, folder: str, choose=None) -> Path:
+    """Return one image, chosen by chance, from the sub-folder *folder* of *root*."""
+    folder = str(folder).strip()
+    if (
+        not folder
+        or folder.startswith(".")
+        or "/" in folder
+        or "\\" in folder
+        or any(ord(c) < 32 for c in folder)
+    ):
+        raise RuntimeError(f"Bad folder name '{folder}'.")
+
+    matches = [
+        p for p in root.iterdir()
+        if p.name.casefold() == folder.casefold() and p.is_dir() and not p.is_symlink()
+    ]
+    if not matches:
+        raise RuntimeError(f"I couldn't find a folder named {folder} in {root.name}.")
+
+    images = _images(matches[0])
+    if not images:
+        raise RuntimeError(f"There are no pictures in the {matches[0].name} folder.")
+    return (choose or random.choice)(images)
