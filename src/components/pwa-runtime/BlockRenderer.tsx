@@ -192,7 +192,7 @@ function BlockBody({
     case "open_mic_signup":
       if ((block.config as OpenMicSignupBlockConfig).view === "tv_control") {
         return live ? (
-          <OpenMicTvControlRuntime />
+          <OpenMicTvControlRuntime config={block.config as OpenMicSignupBlockConfig} />
         ) : (
           <p className="px-4 py-3 text-sm text-muted-foreground">The Flatscreen switch shows here when published.</p>
         );

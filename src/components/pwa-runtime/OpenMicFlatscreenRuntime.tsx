@@ -10,6 +10,9 @@ import { anchorFresh, showClock } from "@/lib/openmic/show-clock";
 import { instagramNameKey } from "@/lib/openmic/instagram-sheet";
 import { normalizeInstagram, useLineup, useOpenMicClient, windowOf } from "./OpenMicSignupRuntime";
 import { HeaderClock } from "./HeaderClock";
+import { boardRows } from "@/lib/openmic/tv-board";
+import { useTvBoard } from "@/lib/openmic/tv-screen";
+import { TvLineupBoard } from "./TvLineupBoard";
 
 export const FOLLOW_HANDLE = "@therickshawhaha";
 
@@ -20,6 +23,8 @@ export const FOLLOW_HANDLE = "@therickshawhaha";
  */
 export function OpenMicFlatscreenRuntime({ config, instagramHandles }: { config: OpenMicSignupBlockConfig; instagramHandles?: Record<string, string> }) {
   const client = useOpenMicClient(config);
+  const { board } = useTvBoard(client);
+  if (client && board) return <TvBoardScreen client={client} config={config} instagramHandles={instagramHandles} />;
   return (
     <TvScreenFrame flyerUrl={config.flyer_url} showName={config.show_name}>
       {client ? <TvTimerBox client={client} config={config} instagramHandles={instagramHandles} /> : null}
@@ -115,6 +120,30 @@ function TvTimerBox({ client, config, instagramHandles }: { client: NonNullable<
   }
   if (clock.nextIndex === -1) return null;
   return <TvTimerPanel name={feed.lineup[clock.nextIndex]!.name} next={feed.lineup[clock.nextIndex + 1]?.name} ms={clock.nextMs} totalMs={clock.nextMs} running={false} instagram={instagramFor(instagramHandles, feed.lineup[clock.nextIndex]!.name)} />;
+}
+
+function TvBoardScreen({ client, config, instagramHandles }: { client: NonNullable<ReturnType<typeof useOpenMicClient>>; config: OpenMicSignupBlockConfig; instagramHandles?: Record<string, string> }) {
+  const window_ = windowOf(config);
+  const now = useSecond();
+  const { feed: sheetFeed } = useLineup(config.lineup_url, client, undefined, true);
+  const { spotlight } = useSpotlight(client);
+  const feed = useMemo(() => applyComicMinutes(sheetFeed, spotlight, config.host_row === true), [sheetFeed, spotlight, config.host_row]);
+  const rows = feed
+    ? boardRows({
+        lineup: feed.lineup,
+        spotlight,
+        showDate: ymd(showDateFor(window_, now)),
+        timeZone: window_.timeZone,
+        hostRow: config.host_row === true,
+        now,
+        handleFor: (name) => instagramFor(instagramHandles, name),
+      })
+    : [];
+  return (
+    <div className="fixed inset-0 z-[100] bg-black">
+      <TvLineupBoard rows={rows} clock={<HeaderClock className="whitespace-nowrap text-[8cqh] font-black tabular-nums leading-none" />} />
+    </div>
+  );
 }
 
 const TONE = {
