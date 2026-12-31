@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { useId, type CSSProperties } from "react";
 import type { BoardRow } from "@/lib/openmic/tv-board";
 
 // Sizes are in cqh/cqw of the board (drawn for 1920x1080), so it fits any screen.
@@ -30,11 +30,12 @@ function fit(text: string, size: number, room: number): string {
 }
 
 /** Instagram's logo in its own colors. */
-function InstagramLogo() {
+function InstagramLogo({ className }: { className: string }) {
+  const gradientId = useId();
   return (
-    <svg viewBox="0 0 24 24" className="h-[3.5cqh] w-[3.5cqh] shrink-0" aria-hidden="true">
+    <svg viewBox="0 0 24 24" className={`${className} shrink-0`} aria-hidden="true">
       <defs>
-        <radialGradient id="tv-board-instagram" cx="30%" cy="107%" r="150%">
+        <radialGradient id={gradientId} cx="30%" cy="107%" r="150%">
           <stop offset="0%" stopColor="#fdf497" />
           <stop offset="5%" stopColor="#fdf497" />
           <stop offset="45%" stopColor="#fd5949" />
@@ -42,21 +43,10 @@ function InstagramLogo() {
           <stop offset="90%" stopColor="#285aeb" />
         </radialGradient>
       </defs>
-      <rect x="0.5" y="0.5" width="23" height="23" rx="6.5" fill="url(#tv-board-instagram)" />
+      <rect x="0.5" y="0.5" width="23" height="23" rx="6.5" fill={`url(#${gradientId})`} />
       <rect x="4.5" y="4.5" width="15" height="15" rx="4.5" fill="none" stroke="#fff" strokeWidth="1.8" />
       <circle cx="12" cy="12" r="3.6" fill="none" stroke="#fff" strokeWidth="1.8" />
       <circle cx="16.4" cy="7.6" r="1.15" fill="#fff" />
-    </svg>
-  );
-}
-
-/** The small outline mark beside each handle. */
-function HandleMark() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" className="h-[1em] w-[1em] shrink-0 opacity-55" aria-hidden="true">
-      <rect x="3" y="3" width="18" height="18" rx="5.5" />
-      <circle cx="12" cy="12" r="4" />
-      <circle cx="17.2" cy="6.8" r="1.1" fill="currentColor" stroke="none" />
     </svg>
   );
 }
@@ -83,7 +73,7 @@ export function TvLineupBoard({ rows, time }: { rows: BoardRow[]; time?: string 
           <div>Set</div>
           <div>Time</div>
           <div className="flex items-center gap-[0.6cqw]">
-            <InstagramLogo />Instagram
+            <InstagramLogo className="h-[3.5cqh] w-[3.5cqh]" />Instagram
           </div>
         </div>
         {rows.length === 0 ? (
@@ -110,7 +100,7 @@ export function TvLineupBoard({ rows, time }: { rows: BoardRow[]; time?: string 
                   <div className="min-w-0 font-medium text-white/80">
                     {handle ? (
                       <span className="flex items-center gap-[0.45em]" style={{ fontSize: fit(handle, 0.82, 26) }}>
-                        <HandleMark />
+                        <InstagramLogo className="h-[1.05em] w-[1.05em]" />
                         <span className="truncate py-[0.2em]">{handle}</span>
                       </span>
                     ) : null}
