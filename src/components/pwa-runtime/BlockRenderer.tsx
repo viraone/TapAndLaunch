@@ -68,6 +68,7 @@ import { OpenMicVotesRuntime } from "@/components/pwa-runtime/OpenMicVotesRuntim
 import { OpenMicAiRuntime } from "@/components/pwa-runtime/OpenMicAiRuntime";
 import { OpenMicAutomationRuntime } from "@/components/pwa-runtime/OpenMicAutomationRuntime";
 import { OpenMicAutomationBlockView } from "@/components/pwa-runtime/OpenMicAutomationBlockView";
+import { OpenMicTvControlRuntime } from "@/components/pwa-runtime/OpenMicTvControlRuntime";
 import { ClassFinderRuntime } from "@/components/pwa-runtime/ClassFinderRuntime";
 import { GroupChatRuntime } from "@/components/pwa-runtime/GroupChatRuntime";
 import { GroupChatBlockView } from "@/components/pwa-runtime/GroupChatBlockView";
@@ -189,6 +190,13 @@ function BlockBody({
     case "food_directory":
       return <FoodDirectoryBlockView config={block.config as FoodDirectoryBlockConfig} live={live} />;
     case "open_mic_signup":
+      if ((block.config as OpenMicSignupBlockConfig).view === "tv_control") {
+        return live ? (
+          <OpenMicTvControlRuntime />
+        ) : (
+          <p className="px-4 py-3 text-sm text-muted-foreground">The Flatscreen switch shows here when published.</p>
+        );
+      }
       if ((block.config as OpenMicSignupBlockConfig).view === "remote") {
         return live ? <OpenMicRemoteRuntime config={block.config as OpenMicSignupBlockConfig} /> : <OpenMicRemoteBlockView />;
       }
