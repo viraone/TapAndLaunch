@@ -61,7 +61,7 @@ export function guardFlyerOps(ops: DesktopOp[], ownerText: string): DesktopOp[] 
 }
 
 export const STORY_IMAGE_QUESTION =
-  'Which image do you want to use? Give me its name (like rickshaw01), or say "Friday flyer".';
+  'Which image in your RickShawHAHA folder do you want to use? Give me its name (like rickshaw01), or say "Friday flyer".';
 
 // A Story with no image uses the Friday flyer, so Viradeth has to ask for that himself.
 export function needsStoryImage(ops: DesktopOp[], latestMessage: string): boolean {
