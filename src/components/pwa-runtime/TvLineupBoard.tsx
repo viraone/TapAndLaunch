@@ -61,7 +61,7 @@ function HandleMark() {
   );
 }
 
-export function TvLineupBoard({ rows, time, overline }: { rows: BoardRow[]; time?: string; overline?: string }) {
+export function TvLineupBoard({ rows, time }: { rows: BoardRow[]; time?: string }) {
   const height = Math.min(ROW_HEIGHT, LIST_HEIGHT / Math.max(rows.length, 1) - ROW_GAP);
   const text = (ROW_TEXT * height) / ROW_HEIGHT;
   const [clock, meridiem] = (time ?? "").split(/\s+/);
@@ -69,10 +69,7 @@ export function TvLineupBoard({ rows, time, overline }: { rows: BoardRow[]; time
     <div className="h-full w-full overflow-hidden bg-[#06070c] bg-[radial-gradient(ellipse_68%_57%_at_8%_-12%,rgba(45,88,230,.62),transparent_62%),radial-gradient(ellipse_47%_46%_at_105%_110%,rgba(45,88,230,.25),transparent_60%)] text-white tabular-nums [container-type:size]">
       <div className="flex h-full flex-col whitespace-nowrap px-[2.92cqw]">
         <header className="flex h-[16.3cqh] shrink-0 items-center justify-between">
-          <div>
-            {overline ? <p className="mb-[0.93cqh] text-[1.94cqh] font-bold uppercase leading-none tracking-[0.34em] text-[#93abff]">{overline}</p> : null}
-            <h1 className="text-[6.85cqh] font-extrabold leading-none tracking-[-0.025em]">Tonight’s Lineup</h1>
-          </div>
+          <h1 className="text-[6.85cqh] font-extrabold leading-none tracking-[-0.025em]">Tonight’s Lineup</h1>
           {clock ? (
             <p className="text-[7.8cqh] font-light leading-none tracking-[-0.03em]">
               {clock}

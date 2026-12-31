@@ -142,7 +142,7 @@ function TvBoardScreen({ client, config, instagramHandles }: { client: NonNullab
     : [];
   return (
     <div className="fixed inset-0 z-[100] bg-black">
-      <TvLineupBoard rows={rows} time={formatClock(now, window_.timeZone)} overline={[config.venue && `The ${config.venue}`, config.show_name].filter(Boolean).join(" · ")} />
+      <TvLineupBoard rows={rows} time={formatClock(now, window_.timeZone)} />
     </div>
   );
 }
