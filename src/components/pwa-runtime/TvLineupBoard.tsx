@@ -2,13 +2,13 @@ import type { CSSProperties } from "react";
 import type { BoardRow } from "@/lib/openmic/tv-board";
 
 // Sizes are in cqh/cqw of the board (drawn for 1920x1080), so it fits any screen.
-const COLUMNS = "grid grid-cols-[5cqw_1fr_9.9cqw_13.5cqw_29.2cqw] items-center px-[1.56cqw]";
+const COLUMNS = "grid grid-cols-[4.5cqw_1fr_9.5cqw_11.5cqw_29cqw] items-center px-[1.56cqw]";
 
 /** A full row's height and text size in cqh; more comics than fit at this height shrink both together. */
-const ROW_HEIGHT = 6.48;
-const ROW_TEXT = 3.15;
-const ROW_GAP = 0.65;
-const LIST_HEIGHT = 78;
+const ROW_HEIGHT = 6.75;
+const ROW_TEXT = 4.2;
+const ROW_GAP = 0.55;
+const LIST_HEIGHT = 79.5;
 
 const ROW_STYLE: Record<BoardRow["state"], CSSProperties> = {
   performing: { background: "linear-gradient(90deg,rgba(34,197,94,.42),rgba(34,197,94,.08))", borderColor: "rgba(74,222,128,.75)", boxShadow: "0 0 4.3cqh rgba(34,197,94,.34)" },
@@ -32,7 +32,7 @@ function fit(text: string, size: number, room: number): string {
 /** Instagram's logo in its own colors. */
 function InstagramLogo() {
   return (
-    <svg viewBox="0 0 24 24" className="h-[2.8cqh] w-[2.8cqh] shrink-0" aria-hidden="true">
+    <svg viewBox="0 0 24 24" className="h-[3.5cqh] w-[3.5cqh] shrink-0" aria-hidden="true">
       <defs>
         <radialGradient id="tv-board-instagram" cx="30%" cy="107%" r="150%">
           <stop offset="0%" stopColor="#fdf497" />
@@ -68,16 +68,16 @@ export function TvLineupBoard({ rows, time }: { rows: BoardRow[]; time?: string 
   return (
     <div className="h-full w-full overflow-hidden bg-[#06070c] bg-[radial-gradient(ellipse_68%_57%_at_8%_-12%,rgba(45,88,230,.62),transparent_62%),radial-gradient(ellipse_47%_46%_at_105%_110%,rgba(45,88,230,.25),transparent_60%)] text-white tabular-nums [container-type:size]">
       <div className="flex h-full flex-col whitespace-nowrap px-[2.92cqw]">
-        <header className="flex h-[16.3cqh] shrink-0 items-center justify-between">
-          <h1 className="text-[6.85cqh] font-extrabold leading-none tracking-[-0.025em]">Tonight’s Lineup</h1>
+        <header className="flex h-[14cqh] shrink-0 items-center justify-between">
+          <h1 className="text-[7.6cqh] font-extrabold leading-none tracking-[-0.025em]">Tonight’s Lineup</h1>
           {clock ? (
-            <p className="text-[7.8cqh] font-light leading-none tracking-[-0.03em]">
+            <p className="text-[8.4cqh] font-light leading-none tracking-[-0.03em]">
               {clock}
-              {meridiem ? <span className="ml-[0.6cqw] text-[3.3cqh] font-semibold tracking-[0.06em] text-[#93abff]">{meridiem}</span> : null}
+              {meridiem ? <span className="ml-[0.6cqw] text-[3.6cqh] font-semibold tracking-[0.06em] text-[#93abff]">{meridiem}</span> : null}
             </p>
           ) : null}
         </header>
-        <div className={`${COLUMNS} h-[4.1cqh] shrink-0 text-[1.67cqh] font-bold uppercase tracking-[0.28em] text-white/40`}>
+        <div className={`${COLUMNS} h-[4.8cqh] shrink-0 text-[2.2cqh] font-bold uppercase tracking-[0.22em] text-white/50`}>
           <div />
           <div>Name</div>
           <div>Set</div>
@@ -102,7 +102,7 @@ export function TvLineupBoard({ rows, time }: { rows: BoardRow[]; time?: string 
                 >
                   <div className={`text-[0.59em] font-bold ${tone.number}`}>{String(i + 1).padStart(2, "0")}</div>
                   <div className="flex min-w-0 items-center gap-[1.1cqw]">
-                    <span className={`truncate py-[0.2em] ${tone.name}`} style={{ fontSize: fit(row.name, 1, 23) }}>{row.name}</span>
+                    <span className={`truncate py-[0.2em] ${tone.name}`} style={{ fontSize: fit(row.name, 1, tone.tag ? 27 : 35) }}>{row.name}</span>
                     {tone.tag ? <span className={`rounded-full px-[0.9em] py-[0.5em] text-[0.47em] font-extrabold uppercase tracking-[0.18em] ${tone.tagColor}`}>{tone.tag}</span> : null}
                   </div>
                   <div className="text-[0.79em] font-medium text-white/60">{row.set}</div>
