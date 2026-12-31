@@ -13,6 +13,7 @@ import { HeaderClock } from "./HeaderClock";
 import { boardRows } from "@/lib/openmic/tv-board";
 import { useTvBoard } from "@/lib/openmic/tv-screen";
 import { TvLineupBoard } from "./TvLineupBoard";
+import { formatClock } from "@/lib/format-date";
 
 export const FOLLOW_HANDLE = "@therickshawhaha";
 
@@ -141,7 +142,7 @@ function TvBoardScreen({ client, config, instagramHandles }: { client: NonNullab
     : [];
   return (
     <div className="fixed inset-0 z-[100] bg-black">
-      <TvLineupBoard rows={rows} clock={<HeaderClock className="whitespace-nowrap text-[8cqh] font-black tabular-nums leading-none" />} />
+      <TvLineupBoard rows={rows} time={formatClock(now, window_.timeZone)} overline={[config.venue && `The ${config.venue}`, config.show_name].filter(Boolean).join(" · ")} />
     </div>
   );
 }
