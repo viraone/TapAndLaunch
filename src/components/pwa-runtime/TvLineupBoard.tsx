@@ -72,9 +72,7 @@ export function TvLineupBoard({ rows, time }: { rows: BoardRow[]; time?: string 
           <div>Name</div>
           <div>Set</div>
           <div>Time</div>
-          <div className="flex items-center gap-[0.6cqw]">
-            <InstagramLogo className="h-[3.5cqh] w-[3.5cqh]" />Follow
-          </div>
+          <div>Follow</div>
         </div>
         {rows.length === 0 ? (
           <p className="p-[4cqh] text-[4cqh] text-white/70">No lineup posted yet.</p>
