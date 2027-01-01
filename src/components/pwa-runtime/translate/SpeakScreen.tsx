@@ -9,7 +9,7 @@ import { createClipQueue, splitForSpeech } from "@/lib/voice/stream";
 import { sayPieces } from "@/lib/translate/say-pieces";
 import { encodeWav } from "@/lib/voice/wav";
 import { useTranslateMic } from "./useTranslateMic";
-import { TranslateResultCard } from "./TranslateResultCard";
+import { SpeakResult } from "./SpeakResult";
 import { SpeakButton } from "./SpeakButton";
 import { MESSAGES, errorMessage } from "@/lib/translate/messages";
 
@@ -120,13 +120,54 @@ export function SpeakScreen({
     };
   }, []);
 
-  return (
-    <div className="w-full bg-white text-neutral-900">
-      <div className="bg-[#3b78e7] px-4 py-4 text-white">
-        <h2 className="text-2xl">{config.title || "Lao Translate"}</h2>
-      </div>
+  const idle = !heard && !translation && !error && !mic.listening && !mic.busy && !working;
 
-      <div className="flex flex-col gap-3 p-4">
+  return (
+    <div className={`flex w-full flex-col bg-[#0b1020] bg-[radial-gradient(ellipse_at_top,rgba(59,120,231,0.28),transparent_60%)] text-white ${live ? "h-dvh" : "min-h-[640px]"}`}>
+      <h2 className="px-5 pt-[calc(env(safe-area-inset-top)+1.25rem)] pb-2 text-center text-sm font-medium uppercase tracking-[0.25em] text-white/60">{config.title || "Lao Translate"}</h2>
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 py-3">
+        <div className="my-auto flex flex-col items-center gap-5">
+          {idle && (
+            <div className="text-center">
+              <p className="text-2xl font-light text-white/85">Tap a button and talk</p>
+              <p lang="lo" className="mt-2 text-xl leading-relaxed text-white/50">ກົດປຸ່ມແລ້ວເວົ້າ</p>
+            </div>
+          )}
+          {mic.listening && (
+            <div aria-live="polite" className="flex flex-col items-center gap-4 text-center">
+              <div aria-hidden="true" className="flex h-14 items-center gap-1.5">
+                {(["40%", "70%", "100%", "70%", "40%"] as const).map((height, i) => (
+                  <span
+                    key={i}
+                    className="w-2 animate-pulse rounded-full bg-white/80"
+                    style={{ height, animationDelay: `${i * 150}ms` }}
+                  />
+                ))}
+              </div>
+              <p className="text-lg text-white/85">{MESSAGES.listening.en}</p>
+              <p lang="lo" className="text-lg leading-relaxed text-white/50">{MESSAGES.listening.lo}</p>
+            </div>
+          )}
+          {error && (
+            <div role="alert" className="w-full rounded-2xl bg-red-500/15 p-4 text-center text-red-200">
+              <p>{errorMessage(error).en}</p>
+              <p lang="lo" className="mt-1 leading-relaxed">{errorMessage(error).lo}</p>
+            </div>
+          )}
+          <SpeakResult
+            heard={heard}
+            heardLang={from}
+            translation={translation}
+            lang={otherLang(from)}
+            onSpeak={() => {
+              setError("");
+              unlock();
+              void play(translation, otherLang(from));
+            }}
+          />
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-3 px-4 pt-2 pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
         {(["en", "lo"] as const).map((lang) => (
           <SpeakButton
             key={lang}
@@ -144,38 +185,7 @@ export function SpeakScreen({
             onTap={() => tap(lang)}
           />
         ))}
-
-        {mic.listening && (
-          <div aria-live="polite" className="text-center text-neutral-500">
-            <p>{MESSAGES.listening.en}</p>
-            <p lang="lo">{MESSAGES.listening.lo}</p>
-          </div>
-        )}
-
-        {error && (
-          <div role="alert" className="text-center text-red-600">
-            <p>{errorMessage(error).en}</p>
-            <p lang="lo">{errorMessage(error).lo}</p>
-          </div>
-        )}
-
-        {heard && (
-          <p lang={from} className="text-center text-lg text-neutral-500">
-            {heard}
-          </p>
-        )}
       </div>
-
-      <TranslateResultCard
-        lang={otherLang(from)}
-        text={translation}
-        busy={false}
-        onSpeak={() => {
-          setError("");
-          unlock();
-          void play(translation, otherLang(from));
-        }}
-      />
     </div>
   );
 }
