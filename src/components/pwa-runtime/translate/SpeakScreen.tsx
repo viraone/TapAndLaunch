@@ -6,6 +6,8 @@ import type { VoiceChatBlockConfig } from "@/types/database";
 import { otherLang } from "@/lib/translate/translate";
 import type { TranslateLang } from "@/lib/translate/translate";
 import { requestTranslation, requestSpeech } from "@/lib/translate/client";
+import { createClipQueue, splitForSpeech } from "@/lib/voice/stream";
+import { sayPieces } from "@/lib/translate/say-pieces";
 import { encodeWav } from "@/lib/voice/wav";
 import { useTranslateMic } from "./useTranslateMic";
 import { TranslateLangBar } from "./TranslateLangBar";
@@ -25,6 +27,7 @@ export function SpeakScreen({
   const [error, setError] = useState("");
 
   const player = useRef<HTMLAudioElement | null>(null);
+  const speaking = useRef<ReturnType<typeof createClipQueue> | null>(null);
 
   const mic = useTranslateMic(onHeard, setError);
 
@@ -44,8 +47,14 @@ export function SpeakScreen({
   }
 
   function stopSound() {
+    speaking.current?.stop();
+    speaking.current = null;
     player.current?.pause();
     window.speechSynthesis?.cancel();
+  }
+
+  function showError(e: unknown) {
+    setError(e instanceof Error ? e.message : "Something went wrong.");
   }
 
   async function play(value: string, lang: TranslateLang) {
@@ -58,11 +67,17 @@ export function SpeakScreen({
       } else {
         const audio = player.current;
         if (!audio) return;
-        audio.src = `data:audio/mpeg;base64,${await requestSpeech(value)}`;
-        await audio.play();
+        const queue = createClipQueue((clip, ended) => {
+          audio.src = `data:audio/mpeg;base64,${clip}`;
+          audio.onended = ended;
+          audio.onerror = ended;
+          audio.play().catch(showError);
+        }, () => {});
+        speaking.current = queue;
+        await sayPieces({ pieces: splitForSpeech(value), fetchClip: requestSpeech, queue, stale: () => speaking.current !== queue, onError: showError });
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong.");
+      showError(e);
     }
   }
 
@@ -75,7 +90,7 @@ export function SpeakScreen({
       setTranslation(result);
       await play(result, otherLang(lang));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong.");
+      showError(e);
     } finally {
       setWorking(false);
     }
@@ -104,6 +119,8 @@ export function SpeakScreen({
 
   useEffect(() => {
     return () => {
+      speaking.current?.stop();
+      speaking.current = null;
       player.current?.pause();
       window.speechSynthesis?.cancel();
     };

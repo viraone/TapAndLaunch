@@ -16,7 +16,7 @@ export async function POST(request: Request, context: { params: Promise<{ appSlu
     return Response.json({ error: "This app has no translator" }, { status: 404 });
   }
 
-  if (!allowSearch(`translate-say:${clientAddress(request)}`, Date.now(), 30)) {
+  if (!allowSearch(`translate-say:${clientAddress(request)}`, Date.now(), 90)) {
     return Response.json({ error: "Too many requests. Wait a minute and try again." }, { status: 429 });
   }
 
