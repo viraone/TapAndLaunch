@@ -10,6 +10,18 @@ export function VoiceChatBlockEditor({ config, onChange }: { config: VoiceChatBl
   return (
     <div className="space-y-3">
       <div className="space-y-1">
+        <Label htmlFor="voice-mode">What it does</Label>
+        <select
+          id="voice-mode"
+          className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+          value={config.mode ?? "chat"}
+          onChange={(e) => onChange({ ...config, mode: e.target.value === "translate" ? "translate" : "chat" })}
+        >
+          <option value="chat">Voice chat in Lao</option>
+          <option value="translate">Translator (English and Lao)</option>
+        </select>
+      </div>
+      <div className="space-y-1">
         <Label htmlFor="voice-title">Title</Label>
         <Input id="voice-title" {...linked("title")} value={config.title ?? ""} maxLength={60} onChange={(e) => onChange({ ...config, title: e.target.value })} />
       </div>
