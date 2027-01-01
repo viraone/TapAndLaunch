@@ -82,6 +82,7 @@ export function useTranslateMic(
             recording.cancel();
             recordingRef.current = null;
             setListening(null);
+            onErrorRef.current("I didn't catch that. Try again.");
           }
         }
         return;
@@ -102,6 +103,7 @@ export function useTranslateMic(
           recordingRef.current = null;
           if (mountedRef.current) {
             setListening(null);
+            onErrorRef.current("I didn't catch that. Try again.");
           }
         }
       })

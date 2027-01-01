@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Mic, Square, Loader2 } from "lucide-react";
 import type { VoiceChatBlockConfig } from "@/types/database";
 import { otherLang } from "@/lib/translate/translate";
 import type { TranslateLang } from "@/lib/translate/translate";
@@ -10,8 +9,9 @@ import { createClipQueue, splitForSpeech } from "@/lib/voice/stream";
 import { sayPieces } from "@/lib/translate/say-pieces";
 import { encodeWav } from "@/lib/voice/wav";
 import { useTranslateMic } from "./useTranslateMic";
-import { TranslateLangBar } from "./TranslateLangBar";
 import { TranslateResultCard } from "./TranslateResultCard";
+import { SpeakButton } from "./SpeakButton";
+import { MESSAGES, errorMessage } from "@/lib/translate/messages";
 
 export function SpeakScreen({
   config,
@@ -71,7 +71,7 @@ export function SpeakScreen({
           audio.src = `data:audio/mpeg;base64,${clip}`;
           audio.onended = ended;
           audio.onerror = ended;
-          audio.play().catch(showError);
+          audio.play().catch(() => showError(new Error("Couldn't play the sound.")));
         }, () => {});
         speaking.current = queue;
         await sayPieces({ pieces: splitForSpeech(value), fetchClip: requestSpeech, queue, stale: () => speaking.current !== queue, onError: showError });
@@ -82,6 +82,8 @@ export function SpeakScreen({
   }
 
   async function onHeard(text: string, lang: TranslateLang) {
+    setFrom(lang);
+    setError("");
     setHeard(text);
     setTranslation("");
     setWorking(true);
@@ -96,25 +98,17 @@ export function SpeakScreen({
     }
   }
 
-  function tap() {
+  function tap(lang: TranslateLang) {
     if (!live) return;
     setError("");
     stopSound();
     unlock();
     if (!mic.listening) {
+      setFrom(lang);
       setHeard("");
       setTranslation("");
     }
-    mic.toggle(from);
-  }
-
-  function swap() {
-    if (mic.listening || mic.busy || working) return;
-    stopSound();
-    setFrom(otherLang(from));
-    setHeard("");
-    setTranslation("");
-    setError("");
+    mic.toggle(mic.listening ?? lang);
   }
 
   useEffect(() => {
@@ -132,50 +126,37 @@ export function SpeakScreen({
         <h2 className="text-2xl">{config.title || "Lao Translate"}</h2>
       </div>
 
-      <TranslateLangBar from={from} onSwap={swap} />
+      <div className="flex flex-col gap-3 p-4">
+        {(["en", "lo"] as const).map((lang) => (
+          <SpeakButton
+            key={lang}
+            lang={lang}
+            state={
+              mic.listening === lang
+                ? "listening"
+                : (mic.busy || working) && from === lang
+                  ? "working"
+                  : "idle"
+            }
+            disabled={
+              mic.busy || working || (mic.listening !== null && mic.listening !== lang)
+            }
+            onTap={() => tap(lang)}
+          />
+        ))}
 
-      <div className="flex flex-col items-center gap-4 p-6">
-        <button
-          type="button"
-          onClick={tap}
-          disabled={mic.busy || working}
-          className={`flex h-44 w-44 flex-col items-center justify-center gap-1 rounded-full text-white ${
-            mic.listening
-              ? "bg-red-600"
-              : mic.busy || working
-                ? "bg-[#3b78e7] opacity-70"
-                : "bg-[#3b78e7]"
-          }`}
-        >
-          {mic.busy || working ? (
-            <>
-              <Loader2 className="h-12 w-12 animate-spin" />
-              <span className="text-2xl">Translating…</span>
-            </>
-          ) : mic.listening ? (
-            <>
-              <Square className="h-12 w-12" />
-              <span className="text-2xl">Stop</span>
-            </>
-          ) : (
-            <>
-              <Mic className="h-12 w-12" />
-              <span className="text-2xl">Speak</span>
-              <span className="text-sm">
-                {from === "en" ? "in English" : "ເປັນພາສາລາວ"}
-              </span>
-            </>
-          )}
-        </button>
-
-        <p className="text-neutral-500" aria-live="polite">
-          {mic.listening ? "Listening… pause when you're done" : ""}
-        </p>
+        {mic.listening && (
+          <div aria-live="polite" className="text-center text-neutral-500">
+            <p>{MESSAGES.listening.en}</p>
+            <p lang="lo">{MESSAGES.listening.lo}</p>
+          </div>
+        )}
 
         {error && (
-          <p role="alert" className="text-red-600">
-            {error}
-          </p>
+          <div role="alert" className="text-center text-red-600">
+            <p>{errorMessage(error).en}</p>
+            <p lang="lo">{errorMessage(error).lo}</p>
+          </div>
         )}
 
         {heard && (
@@ -190,6 +171,7 @@ export function SpeakScreen({
         text={translation}
         busy={false}
         onSpeak={() => {
+          setError("");
           unlock();
           void play(translation, otherLang(from));
         }}

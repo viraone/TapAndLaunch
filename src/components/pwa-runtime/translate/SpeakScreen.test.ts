@@ -9,8 +9,9 @@ describe("SpeakScreen", () => {
       createElement(SpeakScreen, { config: {}, live: false }),
     );
     expect(html).toContain("Lao Translate");
-    expect(html).toContain("Speak");
-    expect(html).toContain("in English");
+    expect(html).toContain("Speak English");
+    expect(html).toContain("ເວົ້າລາວ");
+    expect(html).not.toContain("Swap languages");
     expect(html).not.toContain("Handwriting");
   });
 
