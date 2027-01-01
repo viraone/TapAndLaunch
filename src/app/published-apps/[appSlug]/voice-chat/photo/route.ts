@@ -20,7 +20,7 @@ export async function POST(request: Request, context: { params: Promise<{ appSlu
     return Response.json({ error: "Too many requests. Wait a minute and try again." }, { status: 429 });
   }
 
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = process.env.DEEPSEEK_API_KEY;
   if (!apiKey) {
     return Response.json({ error: "Photos aren't connected yet." }, { status: 503 });
   }
