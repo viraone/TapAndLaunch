@@ -72,7 +72,7 @@ export function TvLineupBoard({ rows, time }: { rows: BoardRow[]; time?: string 
           <div>Name</div>
           <div>Set</div>
           <div>Time</div>
-          <div>Follow</div>
+          <div>Follow us</div>
         </div>
         {rows.length === 0 ? (
           <p className="p-[4cqh] text-[4cqh] text-white/70">No lineup posted yet.</p>
