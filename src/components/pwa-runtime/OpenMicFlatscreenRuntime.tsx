@@ -14,6 +14,8 @@ import { boardRows } from "@/lib/openmic/tv-board";
 import { useTvBoard } from "@/lib/openmic/tv-screen";
 import { TvLineupBoard } from "./TvLineupBoard";
 import { formatClock } from "@/lib/format-date";
+import { tvSlide } from "@/lib/openmic/tv-rotate";
+import { TvRotation } from "./TvRotation";
 
 export const FOLLOW_HANDLE = "@therickshawhaha";
 
@@ -101,12 +103,8 @@ function InstagramIcon() {
   );
 }
 
-function TvTimerBox({ client, config, instagramHandles }: { client: NonNullable<ReturnType<typeof useOpenMicClient>>; config: OpenMicSignupBlockConfig; instagramHandles?: Record<string, string> }) {
+function timerFor({ feed, spotlight, now, config, instagramHandles }: { feed: ReturnType<typeof useLineup>["feed"]; spotlight: ReturnType<typeof useSpotlight>["spotlight"]; now: Date; config: OpenMicSignupBlockConfig; instagramHandles?: Record<string, string> }) {
   const window_ = windowOf(config);
-  const now = useSecond();
-  const { feed: sheetFeed } = useLineup(config.lineup_url, client, undefined, true);
-  const { spotlight } = useSpotlight(client);
-  const feed = useMemo(() => applyComicMinutes(sheetFeed, spotlight, config.host_row === true), [sheetFeed, spotlight, config.host_row]);
   if (!feed || feed.lineup.length === 0) return null;
   const showDay = ymd(showDateFor(window_, now));
   // Before the first START (or when the last START is hours old, a leftover from another day) the hosts are shown under a HOST label with their set length standing still. None after the last STOP.
@@ -121,6 +119,14 @@ function TvTimerBox({ client, config, instagramHandles }: { client: NonNullable<
   }
   if (clock.nextIndex === -1) return null;
   return <TvTimerPanel name={feed.lineup[clock.nextIndex]!.name} next={feed.lineup[clock.nextIndex + 1]?.name} ms={clock.nextMs} totalMs={clock.nextMs} running={false} instagram={instagramFor(instagramHandles, feed.lineup[clock.nextIndex]!.name)} />;
+}
+
+function TvTimerBox({ client, config, instagramHandles }: { client: NonNullable<ReturnType<typeof useOpenMicClient>>; config: OpenMicSignupBlockConfig; instagramHandles?: Record<string, string> }) {
+  const now = useSecond();
+  const { feed: sheetFeed } = useLineup(config.lineup_url, client, undefined, true);
+  const { spotlight } = useSpotlight(client);
+  const feed = useMemo(() => applyComicMinutes(sheetFeed, spotlight, config.host_row === true), [sheetFeed, spotlight, config.host_row]);
+  return timerFor({ feed, spotlight, now, config, instagramHandles });
 }
 
 function TvBoardScreen({ client, config, instagramHandles }: { client: NonNullable<ReturnType<typeof useOpenMicClient>>; config: OpenMicSignupBlockConfig; instagramHandles?: Record<string, string> }) {
@@ -140,9 +146,24 @@ function TvBoardScreen({ client, config, instagramHandles }: { client: NonNullab
         handleFor: (name) => instagramFor(instagramHandles, name),
       })
     : [];
+  // While a comic is on, the flyer and the timer take the screen instead of the board.
+  if (feed && showClock({ lineup: feed.lineup, spotlight, showDate: ymd(showDateFor(window_, now)), hostRow: config.host_row === true, now }).kind === "running") {
+    return (
+      <TvScreenFrame flyerUrl={config.flyer_url} showName={config.show_name}>
+        {timerFor({ feed, spotlight, now, config, instagramHandles })}
+      </TvScreenFrame>
+    );
+  }
+  const boardEl = <TvLineupBoard rows={rows} time={formatClock(now, window_.timeZone)} />;
   return (
     <div className="fixed inset-0 z-[100] bg-black">
-      <TvLineupBoard rows={rows} time={formatClock(now, window_.timeZone)} />
+      {config.promo_url ? (
+        <TvRotation slide={tvSlide(now.getTime())} promoUrl={config.promo_url}>
+          {boardEl}
+        </TvRotation>
+      ) : (
+        boardEl
+      )}
     </div>
   );
 }

@@ -439,6 +439,8 @@ export interface OpenMicSignupBlockConfig {
   lineup_url?: string;
   /** The show flyer for the venue TV (view "tv"): a public image URL, portrait or landscape. */
   flyer_url?: string;
+  /** A second picture the venue TV alternates with the lineup board (view "tv"). Without it the board stays up alone. */
+  promo_url?: string;
   /** List everyone on the lineup (names, set, time) for signed-in comics from show day 6 AM. On unless set to false. */
   show_lineup?: boolean;
   supabase_url?: string;
