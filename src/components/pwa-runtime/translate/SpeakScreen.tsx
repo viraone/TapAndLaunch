@@ -123,14 +123,14 @@ export function SpeakScreen({
   const idle = !heard && !translation && !error && !mic.listening && !mic.busy && !working;
 
   return (
-    <div className={`flex w-full flex-col bg-[#0b1020] bg-[radial-gradient(ellipse_at_top,rgba(59,120,231,0.28),transparent_60%)] text-white ${live ? "h-dvh" : "min-h-[640px]"}`}>
-      <h2 className="px-5 pt-[calc(env(safe-area-inset-top)+1.25rem)] pb-2 text-center text-sm font-medium uppercase tracking-[0.25em] text-white/60">{config.title || "Lao Translate"}</h2>
+    <div className={`flex w-full flex-col bg-[#0b1020] bg-[radial-gradient(ellipse_70%_40%_at_50%_40%,rgba(59,120,231,0.22),transparent)] text-white ${live ? "h-dvh" : "min-h-[640px]"}`}>
+      <h2 className="px-5 pt-[calc(env(safe-area-inset-top)+1.25rem)] pb-2 text-center text-lg font-bold uppercase tracking-[0.25em] text-white/60">{config.title || "Lao Translate"}</h2>
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 py-3">
         <div className="my-auto flex flex-col items-center gap-5">
           {idle && (
             <div className="text-center">
-              <p className="text-2xl font-light text-white/85">Tap a button and talk</p>
-              <p lang="lo" className="mt-2 text-xl leading-relaxed text-white/50">ກົດປຸ່ມແລ້ວເວົ້າ</p>
+              <p className="text-[1.75rem] font-bold leading-snug text-white/85">Tap a button and talk</p>
+              <p lang="lo" className="mt-2 text-2xl font-bold leading-relaxed text-white/50">ກົດປຸ່ມແລ້ວເວົ້າ</p>
             </div>
           )}
           {mic.listening && (
