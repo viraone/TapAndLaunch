@@ -67,7 +67,7 @@ export function TvLineupBoard({ rows, time }: { rows: BoardRow[]; time?: string 
             </p>
           ) : null}
         </header>
-        <div className={`${COLUMNS} h-[4.8cqh] shrink-0 text-[2.2cqh] font-bold uppercase tracking-[0.22em] text-white/50`}>
+        <div className={`${COLUMNS} h-[4.8cqh] shrink-0 text-[2.7cqh] font-bold uppercase tracking-[0.22em] text-white/85`}>
           <div />
           <div>Name</div>
           <div>Set</div>
