@@ -107,3 +107,14 @@ export async function shrinkImage(
   if (!blob) throw new Error("Couldn't open that picture.");
   return blob;
 }
+
+export async function requestSpeech(text: string): Promise<string> {
+  const res = await fetch("/voice-chat/say", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text } satisfies SayBody),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.error ?? "Something went wrong. Try again.");
+  return body.audio;
+}

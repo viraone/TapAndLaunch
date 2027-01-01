@@ -39,7 +39,7 @@ import type {
 import { GalleryBlockView, HeroBlockView, HoursBlockView, PriceListBlockView, ReviewsBlockView, StatsBlockView } from "@/components/pwa-runtime/ShowcaseBlocks";
 import { FilesBlockView } from "@/components/pwa-runtime/FilesBlock";
 import { VoiceChatBlockView } from "@/components/pwa-runtime/VoiceChatBlock";
-import { TranslateScreen } from "@/components/pwa-runtime/translate/TranslateScreen";
+import { SpeakScreen } from "@/components/pwa-runtime/translate/SpeakScreen";
 import { WebPageBlock } from "@/components/pwa-runtime/WebPageBlock";
 import { ButtonBlockView, FaqBlockView, QuoteBlockView } from "@/components/pwa-runtime/ExtraBlocks";
 import { AudioBlockView, ImageTextBlockView, MapBlockView, NewsletterBlockView, ShareBlockView } from "@/components/pwa-runtime/MoreBlocks";
@@ -264,7 +264,7 @@ function BlockBody({
     case "voice_chat": {
       const voice = block.config as VoiceChatBlockConfig;
       if (voice.mode === "translate") {
-        return <TranslateScreen config={voice} live={live} />;
+        return <SpeakScreen config={voice} live={live} />;
       }
       return <VoiceChatBlockView config={voice} live={live} />;
     }
