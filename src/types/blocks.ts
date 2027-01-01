@@ -110,6 +110,8 @@ export interface VoiceChatBlockConfig {
   persona?: string;
   /** After each spoken reply the microphone opens again by itself, so the chat goes on without another tap. */
   hands_free?: boolean;
+  /** "translate" turns the block into an English <-> Lao translator; missing means the voice chat. */
+  mode?: "chat" | "translate";
 }
 
 /** Another website shown inside the app in a tall iframe, with a link out for sites that refuse to be framed. */

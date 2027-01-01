@@ -86,8 +86,8 @@ export function parseHistory(raw: unknown): DeepSeekTurn[] {
 }
 
 /** Speech to text: sends a 16 kHz WAV and returns the Lao words heard, or "" when nothing was recognised. */
-export async function listen(wav: ArrayBuffer, speech: SpeechConfig): Promise<string> {
-  const res = await fetch(`${speech.sttUrl}?language=${VOICE_LANGUAGE}&format=simple`, {
+export async function listen(wav: ArrayBuffer, speech: SpeechConfig, language: string = VOICE_LANGUAGE): Promise<string> {
+  const res = await fetch(`${speech.sttUrl}?language=${language}&format=simple`, {
     method: "POST",
     headers: {
       "Ocp-Apim-Subscription-Key": speech.key,
