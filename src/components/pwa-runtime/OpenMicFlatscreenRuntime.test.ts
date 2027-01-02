@@ -56,7 +56,7 @@ describe("TvTimerPanel", () => {
     const html = renderToStaticMarkup(createElement(TvTimerPanel, { name: "Evan Hales", next: "Test Jones 1", ms: 180000, totalMs: 180000, running: false }));
 
     expect(html).toContain("On deck");
-    expect(html).toContain("Evan\nHales");
+    expect(html).toContain(">Evan<span");
     expect(html).toContain(">3</span>");
     expect(html).toContain(">Min<");
     expect(html).toContain(">Then<");
@@ -149,6 +149,14 @@ describe("TvTimerPanel", () => {
 
     expect(html).toContain('aria-label="Instagram"');
     expect(html).toContain("@evanhales");
+  });
+
+  it("gives the on-deck card the neon border and the running card none", () => {
+    const idle = renderToStaticMarkup(createElement(TvTimerPanel, { name: "Evan Hales", next: "Test Jones 1", ms: 180000, totalMs: 180000, running: false }));
+    const running = renderToStaticMarkup(createElement(TvTimerPanel, { name: "Evan Hales", next: "Test Jones 1", ms: 120000, totalMs: 180000, running: true }));
+
+    expect(idle).toContain("border-box");
+    expect(running).not.toContain("border-box");
   });
 
   it("shrinks Ken Wagner by its letters so the longest word fits", () => {
