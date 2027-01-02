@@ -274,9 +274,9 @@ export function TvTimerPanel({ name, next, ms, totalMs, running, label = "Perfor
       <TvClockStrip />
       <div data-fit-box className={`relative flex w-full flex-1 flex-col overflow-hidden rounded-[2rem] p-[12px] [container-type:size] ${t.panel}`}>
         <div className="flex h-full flex-col justify-evenly px-[3cqw] py-[1cqh]">
-          <div className="flex h-[7cqh] shrink-0 items-center">
+          <div className="flex h-[9cqh] shrink-0 items-center">
             {tone === "calm" ? (
-              <p className="flex items-center gap-[0.35em] text-[length:min(6.5cqh,7cqw)] font-semibold uppercase leading-none tracking-[0.2em] text-[color:#22c55e]">
+              <p className="flex items-center gap-[0.35em] text-[length:min(8.5cqh,9.4cqw)] font-semibold uppercase leading-none tracking-[0.2em] text-[color:#22c55e]">
                 <span className="h-[0.5em] w-[0.5em] shrink-0 animate-pulse rounded-full bg-[#22c55e]" />
                 {label}
               </p>
