@@ -197,11 +197,6 @@ export function tvNameSize(name: string, max: number, room: number): string {
   return `min(${max}cqh, ${(room / Math.max(tvNameEms(name), 0.01)).toFixed(2)}cqw)`;
 }
 
-// "Neon" colors of the On deck card, picked from mock-ups.
-const NEON_CARD = "radial-gradient(90% 60% at 0% 100%, #3b0764 0%, transparent 70%) padding-box, linear-gradient(160deg, #0b1c3d, #0c0c0e 60%) padding-box, linear-gradient(135deg, #38bdf8, #a855f7 35%, #ec4899 65%, #fb923c) border-box";
-const NEON_PILL = "linear-gradient(90deg, #a855f7, #ec4899, #fb923c)";
-const NEON_THEN = "linear-gradient(90deg, #4c1d95, #831843)";
-
 /** Roughly how wide a handle is, in em of the TV's handle font (Geist semibold): each letter's measured width, rounded up. */
 export function tvHandleEms(handle: string): number {
   let ems = 0;
@@ -233,18 +228,17 @@ export function TvTimerPanel({ name, next, ms, totalMs, running, label = "Perfor
     const lines = name.replace(" ", "\n");
     const longest = Math.max(0.01, ...lines.split("\n").map((line) => tvNameEms(line)));
     const nameStyle = { fontSize: `min(${lines.includes("\n") ? 21 : 36}cqh, ${(94 / longest).toFixed(2)}cqw)` };
-    const [first, ...rest] = lines.split("\n");
     return (
       <div className="relative flex min-w-0 flex-1 flex-col items-stretch p-3">
         <TvClockStrip />
-        <div data-fit-box className="flex w-full flex-1 flex-col overflow-hidden rounded-[2rem] border-[12px] border-solid border-transparent [container-type:size]" style={{ background: NEON_CARD }}>
+        <div data-fit-box className="flex w-full flex-1 flex-col overflow-hidden rounded-[2rem] bg-[#0c0c0e] p-[12px] ring-[12px] ring-inset ring-white [container-type:size]">
           <div className="flex h-full flex-col justify-between gap-[1.5cqh] px-[3cqw] py-[2.5cqh]">
             <div>
-              <span className="inline-block rounded-full px-[3cqw] py-[1.3cqh] text-[length:5.5cqh] font-black uppercase leading-none tracking-[0.22em] text-white" style={{ background: NEON_PILL }}>On deck</span>
+              <span className="inline-block rounded-full bg-white px-[3cqw] py-[1.3cqh] text-[length:5.5cqh] font-black uppercase leading-none tracking-[0.22em] text-black">On deck</span>
             </div>
-            <p className="whitespace-pre-line break-normal font-black leading-[0.98] tracking-[-0.01em]" style={nameStyle}>{first}{rest.length > 0 ? <span className="text-[#38bdf8]">{"\n" + rest.join("\n")}</span> : null}</p>
+            <p className="whitespace-pre-line break-normal font-black leading-[0.98] tracking-[-0.01em]" style={nameStyle}>{lines}</p>
             {instagram ? (
-              <p className="flex items-center gap-[0.4em] font-semibold leading-none text-[#f9a8d4]" style={{ fontSize: tvHandleSize(instagram, 94) }}>
+              <p className="flex items-center gap-[0.4em] font-semibold leading-none text-white/75" style={{ fontSize: tvHandleSize(instagram, 94) }}>
                 <InstagramIcon />
                 <span className="min-w-0 truncate -mb-[0.12em] pb-[0.12em]">{instagram}</span>
               </p>
@@ -252,13 +246,13 @@ export function TvTimerPanel({ name, next, ms, totalMs, running, label = "Perfor
               <span />
             )}
             <div className="flex items-stretch gap-[2cqw]">
-              <div className={`flex flex-col items-center justify-center rounded-[3.5cqh] bg-[#22c55e] px-[3.5cqw] py-[2cqh] text-[#03210f] ${next ? "shrink-0" : "flex-1"}`}>
+              <div className={`flex flex-col items-center justify-center rounded-[3.5cqh] bg-white px-[3.5cqw] py-[2cqh] text-black ${next ? "shrink-0" : "flex-1"}`}>
                 <span className="text-[length:13cqh] font-black leading-[0.9]">{Math.round(ms / 60000)}</span>
                 <span className="text-[length:3.6cqh] font-black uppercase tracking-[0.2em]">Min</span>
               </div>
               {next ? (
-                <div className="flex min-w-0 flex-1 flex-col items-start justify-center gap-[1.2cqh] rounded-[3.5cqh] text-white px-[3cqw] py-[2.5cqh]" style={{ background: NEON_THEN }}>
-                  <span className="text-[length:3.6cqh] font-black uppercase leading-none tracking-[0.25em] text-[#7dd3fc]">Then</span>
+                <div className="flex min-w-0 flex-1 flex-col items-start justify-center gap-[1.2cqh] rounded-[3.5cqh] bg-[#17171b] px-[3cqw] py-[2.5cqh]">
+                  <span className="text-[length:3.6cqh] font-black uppercase leading-none tracking-[0.25em] text-[#38bdf8]">Then</span>
                   <p className="line-clamp-2 break-normal -mb-[0.12em] pb-[0.12em] font-black leading-[1.1]" style={{ fontSize: `min(7cqh, 6cqw, ${(62 / tvNameEms(next)).toFixed(2)}cqw)` }}>{next}</p>
                 </div>
               ) : null}
