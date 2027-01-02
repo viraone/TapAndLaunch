@@ -2,13 +2,15 @@ import { useId, type CSSProperties } from "react";
 import type { BoardRow } from "@/lib/openmic/tv-board";
 
 // Sizes are in cqh/cqw of the board (drawn for 1920x1080), so it fits any screen.
-const COLUMNS = "grid grid-cols-[4.5cqw_1fr_9.5cqw_11.5cqw_29cqw] items-center px-[1.56cqw]";
+const COLUMNS = "grid grid-cols-[3.2cqw_minmax(0,1fr)_5.4cqw_8.6cqw] items-center gap-x-[0.7cqw] px-[0.9cqw]";
 
-/** A full row's height and text size in cqh; more comics than fit at this height shrink both together. */
-const ROW_HEIGHT = 6.75;
-const ROW_TEXT = 4.2;
-const ROW_GAP = 0.55;
-const LIST_HEIGHT = 79.5;
+/** A longer lineup goes in two columns, so the room can read it: rows get twice the height. */
+const ONE_COLUMN = 9;
+/** A full row's height and name size in cqh; more comics than fit at this height shrink both together. */
+const ROW_HEIGHT = 8.82;
+const ROW_TEXT = 4.5;
+const ROW_GAP = 0.45;
+const LIST_HEIGHT = 83.5;
 
 const ROW_STYLE: Record<BoardRow["state"], CSSProperties> = {
   performing: { background: "linear-gradient(90deg,rgba(34,197,94,.42),rgba(34,197,94,.08))", borderColor: "rgba(74,222,128,.75)", boxShadow: "0 0 4.3cqh rgba(34,197,94,.34)" },
@@ -52,13 +54,18 @@ function InstagramLogo({ className }: { className: string }) {
 }
 
 export function TvLineupBoard({ rows, time }: { rows: BoardRow[]; time?: string }) {
-  const height = Math.min(ROW_HEIGHT, LIST_HEIGHT / Math.max(rows.length, 1) - ROW_GAP);
+  const columns = rows.length > ONE_COLUMN ? 2 : 1;
+  const perColumn = Math.max(Math.ceil(rows.length / columns), 1);
+  const height = Math.min(ROW_HEIGHT, LIST_HEIGHT / perColumn - ROW_GAP);
   const text = (ROW_TEXT * height) / ROW_HEIGHT;
+  const room = columns === 2 ? 26 : 70;
   const [clock, meridiem] = (time ?? "").split(/\s+/);
+  const slots = Array.from({ length: columns }, (_, c) => rows.slice(c * perColumn, (c + 1) * perColumn));
+  const split = columns === 2 ? "grid grid-cols-2 gap-x-[1.2cqw]" : "grid grid-cols-1";
   return (
     <div className="h-full w-full overflow-hidden bg-[#06070c] bg-[radial-gradient(ellipse_68%_57%_at_8%_-12%,rgba(45,88,230,.62),transparent_62%),radial-gradient(ellipse_47%_46%_at_105%_110%,rgba(45,88,230,.25),transparent_60%)] text-white tabular-nums [container-type:size]">
-      <div className="flex h-full flex-col whitespace-nowrap px-[2.92cqw]">
-        <header className="flex h-[14cqh] shrink-0 items-center justify-between">
+      <div className="flex h-full flex-col whitespace-nowrap px-[1.4cqw]">
+        <header className="flex h-[11.5cqh] shrink-0 items-center justify-between px-[0.9cqw]">
           <h1 className="text-[7.6cqh] font-extrabold leading-none tracking-[-0.025em]">Tonight’s Lineup</h1>
           {clock ? (
             <p className="text-[8.4cqh] font-light leading-none tracking-[-0.03em]">
@@ -67,45 +74,56 @@ export function TvLineupBoard({ rows, time }: { rows: BoardRow[]; time?: string 
             </p>
           ) : null}
         </header>
-        <div className={`${COLUMNS} h-[4.8cqh] shrink-0 text-[2.7cqh] font-bold uppercase tracking-[0.22em] text-white/85`}>
-          <div />
-          <div>Name</div>
-          <div>Set</div>
-          <div>Time</div>
-          <div>Follow us</div>
+        <div className={`${split} h-[3.8cqh] shrink-0 text-[2.5cqh] font-bold uppercase tracking-[0.2em] text-white/85`}>
+          {slots.map((_, c) => (
+            <div key={c} className={COLUMNS}>
+              <div />
+              <div className="flex gap-[1.4cqw]">
+                <span>Name</span>
+                <span className="text-white/50">Follow us</span>
+              </div>
+              <div className="text-right">Set</div>
+              <div className="text-right">Time</div>
+            </div>
+          ))}
         </div>
         {rows.length === 0 ? (
           <p className="p-[4cqh] text-[4cqh] text-white/70">No lineup posted yet.</p>
         ) : (
-          <div className="flex min-h-0 flex-1 flex-col" style={{ gap: `${ROW_GAP}cqh` }}>
-            {rows.map((row, i) => {
-              const tone = ROW_TONE[row.state];
-              const handle = (row.instagram ?? "").replace(/^@/, "");
-              return (
-                <div
-                  key={`${i}-${row.name}`}
-                  data-state={row.state}
-                  className={`${COLUMNS} shrink-0 rounded-[1.85cqh] border font-semibold leading-none`}
-                  style={{ ...ROW_STYLE[row.state], height: `${height.toFixed(2)}cqh`, fontSize: `${text.toFixed(2)}cqh` }}
-                >
-                  <div className={`text-[0.59em] font-bold ${tone.number}`}>{String(i + 1).padStart(2, "0")}</div>
-                  <div className="flex min-w-0 items-center gap-[1.1cqw]">
-                    <span className={`truncate py-[0.2em] ${tone.name}`} style={{ fontSize: fit(row.name, 1, tone.tag ? 27 : 35) }}>{row.name}</span>
-                    {tone.tag ? <span className={`rounded-full px-[0.9em] py-[0.5em] text-[0.47em] font-extrabold uppercase tracking-[0.18em] ${tone.tagColor}`}>{tone.tag}</span> : null}
-                  </div>
-                  <div className="text-[0.79em] font-medium text-white/60">{row.set}</div>
-                  <div className={`font-bold ${tone.time}`}>{row.time.replace(/\s*[AP]M$/i, "")}</div>
-                  <div className="min-w-0 font-medium text-white/80">
-                    {handle ? (
-                      <span className="flex items-center gap-[0.45em]" style={{ fontSize: fit(handle, 0.82, 26) }}>
-                        <InstagramLogo className="h-[1.05em] w-[1.05em]" />
-                        <span className="truncate py-[0.2em]">{handle}</span>
-                      </span>
-                    ) : null}
-                  </div>
-                </div>
-              );
-            })}
+          <div className={`${split} min-h-0 flex-1 content-start`}>
+            {slots.map((slot, c) => (
+              <div key={c} className="flex min-w-0 flex-col" style={{ gap: `${ROW_GAP}cqh` }}>
+                {slot.map((row, j) => {
+                  const i = c * perColumn + j;
+                  const tone = ROW_TONE[row.state];
+                  const handle = (row.instagram ?? "").replace(/^@/, "");
+                  return (
+                    <div
+                      key={`${i}-${row.name}`}
+                      data-state={row.state}
+                      className={`${COLUMNS} shrink-0 rounded-[1.85cqh] border font-semibold leading-none`}
+                      style={{ ...ROW_STYLE[row.state], height: `${height.toFixed(2)}cqh`, fontSize: `${text.toFixed(2)}cqh` }}
+                    >
+                      <div className={`text-[0.52em] font-bold ${tone.number}`}>{String(i + 1).padStart(2, "0")}</div>
+                      <div className="flex min-w-0 flex-col">
+                        <div className="flex min-w-0 items-center gap-[0.8cqw]">
+                          <span className={`truncate leading-[1.12] ${tone.name}`} style={{ fontSize: fit(row.name, 1, tone.tag ? room - 7.5 : room) }}>{row.name}</span>
+                          {tone.tag ? <span className={`rounded-full px-[0.7em] py-[0.35em] text-[0.42em] font-extrabold uppercase tracking-[0.14em] ${tone.tagColor}`}>{tone.tag}</span> : null}
+                        </div>
+                        {handle ? (
+                          <span className="flex min-w-0 items-center gap-[0.35em] font-medium text-white/85" style={{ fontSize: fit(handle, 0.7, room - 2) }}>
+                            <InstagramLogo className="h-[0.95em] w-[0.95em]" />
+                            <span className="truncate leading-[1.12]">{handle}</span>
+                          </span>
+                        ) : null}
+                      </div>
+                      <div className="text-right text-[0.62em] font-medium text-white/65">{row.set}</div>
+                      <div className={`text-right text-[1.12em] font-bold ${tone.time}`}>{row.time.replace(/\s*[AP]M$/i, "")}</div>
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
           </div>
         )}
       </div>
