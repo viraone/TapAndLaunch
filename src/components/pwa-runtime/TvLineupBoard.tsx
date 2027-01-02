@@ -78,10 +78,7 @@ export function TvLineupBoard({ rows, time }: { rows: BoardRow[]; time?: string 
           {slots.map((_, c) => (
             <div key={c} className={COLUMNS}>
               <div />
-              <div className="flex gap-[1.4cqw]">
-                <span>Name</span>
-                <span className="text-white/50">Follow us</span>
-              </div>
+              <div>Name</div>
               <div className="text-right">Set</div>
               <div className="text-right">Time</div>
             </div>

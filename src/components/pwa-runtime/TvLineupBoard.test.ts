@@ -10,9 +10,10 @@ describe("TvLineupBoard", () => {
       { name: "Bob", set: "5 min", time: "7:08 PM", instagram: null, state: "deck" as const },
     ];
     const markup = renderToStaticMarkup(createElement(TvLineupBoard, { rows, time: "7:09 PM" }));
-    for (const text of [">Name<", ">Set<", ">Time<", ">Follow us<",">Ann<", ">Bob<", ">3 min<", ">7:05<", ">ann<", ">7:09<", ">PM<", ">On stage<", ">On deck<", 'data-state="performing"']) {
+    for (const text of [">Name<", ">Set<", ">Time<", ">Ann<", ">Bob<", ">3 min<", ">7:05<", ">ann<", ">7:09<", ">PM<", ">On stage<", ">On deck<", 'data-state="performing"']) {
       expect(markup).toContain(text);
     }
+    expect(markup).not.toContain("Follow us");
   });
 
   it("says so when there is no lineup", () => {
