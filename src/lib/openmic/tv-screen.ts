@@ -10,10 +10,19 @@ export async function readTvBoard(client: SupabaseClient): Promise<boolean | nul
   return data.board === true;
 }
 
+/** A save that has had no answer by now is given up, so the switch cannot stay disabled. */
+export const TV_SAVE_DEADLINE_MS = 8000;
+export const TV_SAVE_FAILED = "The TV didn't answer. Check your connection and tap again.";
+
 /** Switch the TV (hosts only). Returns an error message, or null when it worked. */
 export async function setTvBoard(client: SupabaseClient, board: boolean): Promise<string | null> {
-  const { data, error } = await client.from("tv_screen").update({ board }).eq("id", 1).select("board");
-  if (error) return error.message;
+  const { data, error } = await client
+    .from("tv_screen")
+    .update({ board })
+    .eq("id", 1)
+    .select("board")
+    .abortSignal(AbortSignal.timeout(TV_SAVE_DEADLINE_MS));
+  if (error) return TV_SAVE_FAILED;
   // The database refuses a non-host by changing no row, not with an error.
   return data && data.length > 0 ? null : "Only the hosts can change the TV.";
 }
